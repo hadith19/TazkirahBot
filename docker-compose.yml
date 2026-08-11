@@ -1,0 +1,19 @@
+version: '3.8'
+
+services:
+  tazkirahbot:
+    build: .
+    container_name: tazkirahbot
+    restart: unless-stopped
+    environment:
+      - TOKEN=${TOKEN}
+      - OWNER_ID=${OWNER_ID}
+      - YTDLP_PATH=/usr/local/bin/yt-dlp
+      - DENO_PATH=/root/.deno/bin/deno
+      - DB_PATH=reminders.db
+    volumes:
+      - ./data:/app/data
+      - /tmp:/tmp
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpu_shares: 256

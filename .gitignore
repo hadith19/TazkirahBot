@@ -1,0 +1,10 @@
+.env
+__pycache__/
+*.pyc
+*.pyo
+reminders.db
+reminders.db-shm
+reminders.db-wal
+/tmp/
+.DS_Store
+*.log

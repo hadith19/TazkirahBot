@@ -1,0 +1,393 @@
+# 🕌 TazkirahBot — Complete Documentation
+
+> *Authentic Islamic reminders from Quran & Sunnah.*  
+> **Prefix:** `!` | **Slash Commands:** `/`  
+> **15 slash commands** | **3 daily automation loops** | **46 authentic dhikrs** | **12 Quran translations** | **8 reciters** | **10 tafsir editions**
+
+---
+
+## 📁 Project Structure
+
+```
+islamic_bot/
+├── .env                 # Environment variables (TOKEN, OWNER_ID, paths)
+├── requirements.txt     # discord.py, yt-dlp, Pillow, python-dotenv
+├── main.py              # Bot class, DB, emojis, helpers, shared data (239 lines)
+├── reminder.py          # YouTube scraper, yt-dlp downloader, ReminderView (130 lines)
+├── commands.py          # All commands & views (830 lines)
+├── dhikr.json           # 46 authentic adhkar with Arabic/transliteration/translation/source
+├── emojis.json          # 35 custom animated emoji IDs
+├── reminders.db         # SQLite database (WAL mode, auto-capped at 500 rows)
+├── emoji_final/         # 30 animated emoji GIFs
+├── bm_icons/            # 5 bookmark-related icons
+├── banner.png           # Server banner (PNG)
+├── banner.gif           # Server banner (GIF)
+├── pfp.gif              # Profile picture
+└── welcome_banner.gif   # Welcome embed GIF banner
+```
+
+---
+
+## 🚀 Setup & Installation
+
+### Requirements
+```
+discord.py>=2.3        # Discord API wrapper
+yt-dlp>=2024.0         # YouTube video downloader
+Pillow>=10.0           # Image processing
+python-dotenv>=1.0     # Environment variable loader
+```
+
+### Quick Start
+```bash
+cd /home/user/islamic_bot
+pip install -r requirements.txt
+python3 main.py
+```
+
+### `.env` Configuration
+```env
+TOKEN=your_discord_bot_token
+OWNER_ID=your_discord_user_id
+YTDLP_PATH=/usr/local/bin/yt-dlp
+DENO_PATH=/home/user/.deno/bin/deno
+DB_PATH=reminders.db
+```
+
+---
+
+## 📋 All Commands
+
+### ✨ Reminder (Video Shorts)
+| Command | Description |
+|---------|-------------|
+| `!reminder` / `!r` / `!next` | Fetch a random Islamic YouTube short as a playable video |
+| `/reminder` | Same — slash command version |
+
+> ⚠️ **Rate limited:** 10-second cooldown between reminders  
+> 🎬 **Video delivery:** Downloads format 160 (144p MP4 ~2MB) then format 18 (360p + audio). Falls back to URL link if download fails.  
+> 🔖 **Bookmark button:** Save any reminder to your personal collection.
+
+---
+
+### ⭐ Hadith
+| Command | Description |
+|---------|-------------|
+| `!hadith Bukhari 1` | Get Hadith #1 from Sahih Bukhari |
+| `/hadith` | Slash version with autocomplete |
+
+**8 Available Collections:**
+`Bukhari` `Muslim` `Abu Dawud` `Tirmidhi` `Nasai` `Ibn Majah` `Malik` `Nawawi`
+
+**Buttons:** 🇸🇦 Arabic | 📋 Copy (ephemeral)
+
+**API:** Fawaz Ahmed Hadith API (jsDelivr CDN)
+
+---
+
+### 📖 Quran
+| Command | Description |
+|---------|-------------|
+| `!quran 2:255` | Ayat Al-Kursi (single verse) |
+| `!quran 1:1-7` | Surah Al-Fatihah (range, max 10 verses) |
+| `/quran surah:2 verse:255` | Slash version |
+
+**12 Translations (Dropdown):**
+| Translation | API |
+|-------------|-----|
+| Saheeh International *(default)* | alquran.cloud |
+| Mustafa Khattab (Clear Quran) | Fawaz API |
+| Hilali & Khan | Fawaz API |
+| Abdel Haleem | Fawaz API |
+| Pickthall | Fawaz API |
+| Maududi | Fawaz API |
+| Qarai | Fawaz API |
+| Ahmed Ali | Fawaz API |
+| Arberry | Fawaz API |
+| Asad | Fawaz API |
+| Dawood | Fawaz API |
+| Sarwar | Fawaz API |
+
+**8 Reciters (Dropdown — Merged MP3):**
+`Yasser Al-Dossari` `Abdul Basit (Murattal)` `Mishary Al-Afasy` `Sudais`
+`Abu Bakr Al-Shatri` `Hani Ar-Rifai` `Nasser Al-Qatami` `Mahmoud Al-Husary`
+
+**Buttons:** 🇸🇦 Arabic | 📋 Copy | 📖 Translation | 🎙️ Listen
+
+> 🎵 **Audio:** Multiple ayahs are merged into a **single MP3 file** using raw binary concatenation (no ffmpeg needed).
+
+---
+
+### 📚 Tafsir
+| Command | Description |
+|---------|-------------|
+| `!tafsir 2 255` | Al-Muyassar (default Arabic) |
+| `!tafsir 2 255 al-jalalayn` | Specific Arabic edition |
+| `!tafsir 2 255 ibn-kathir` | Ibn Kathir Arabic (full) |
+| `!tafsir 2 255 en` | Ibn Kathir English |
+| `/tafsir` | Slash version with dropdown |
+
+**7 Arabic Editions:**
+| Edition | Source |
+|---------|--------|
+| Al-Muyassar | alquran.cloud |
+| Al-Jalalayn | alquran.cloud |
+| Al-Qurtubi | alquran.cloud (17,680 chars for 2:255!) |
+| Ibn Abbas (Tanwir) | alquran.cloud |
+| Al-Waseet | alquran.cloud |
+| Al-Baghawi | alquran.cloud |
+| **Ibn Kathir (Arabic)** | quran.com API — **21,392 chars** |
+
+**3 English Editions:**
+| Edition | Source |
+|---------|--------|
+| **Ibn Kathir (English)** | quranapi.pages.dev — **14,636 chars** |
+| Maarif Ul Quran | quranapi.pages.dev |
+| Tazkirul Quran | quranapi.pages.dev |
+
+> 📄 **Pagination:** ◀ Prev | Page X/Y | Next ▶ navigation buttons for long tafsirs.
+
+---
+
+### ✨ Dhikr
+| Command | Description |
+|---------|-------------|
+| `!dhikr` / `!dz` / `!azkar` | Random authentic dhikr |
+| `/dhikr` | Slash version |
+
+**Displays:** Arabic text • Transliteration • Translation • Virtue/Hadith • Source citation
+
+**Database:** 46 authentic dhikrs sourced from Bukhari, Muslim, Tirmidhi, Abu Dawud with confirmed Sahih/Hasan gradings.
+
+> 🔄 **New Dhikr button** — refresh for another random dhikr.
+
+---
+
+### 🔖 Bookmarks
+| Command | Description |
+|---------|-------------|
+| `!bookmarks` / `!bm` | View saved reminders with playable video |
+| `!bookmarks title My Name` | Rename the most recent bookmark |
+| `!bookmarks remove` | Delete most recent bookmark |
+| `/bookmarks` | Slash version |
+
+**Buttons:** ◀ Prev | Page 1/5 | Next ▶ | 🔍 Jump | 🗑️ Remove
+
+**Jump:** Opens an ephemeral dropdown listing all 25 most recent bookmarks by title — click to jump.
+
+**Storage:** Up to 50 bookmarks per user. Auto-removes oldest when limit reached.
+
+---
+
+### 📞 Contact / Support
+| Command | Description |
+|---------|-------------|
+| `!contact` / `!support` / `!report` | Opens a DM panel to contact the bot owner |
+
+**Flow:**
+1. User types `!contact`
+2. Bot sends a DM with an **Open Ticket** button
+3. User clicks, types their message in a modal
+4. Owner receives the message with **Reply** and **Done/Close** buttons
+5. Owner can reply via button (opens modal) or via `!contact reply <user_id> <message>`
+6. **Limit:** 3 messages per ticket. One ticket per user at a time.
+
+**Owner Quick Reply:**
+```
+!contact reply 1472815760199127256 Your reply message here
+```
+
+---
+
+### 📅 Daily Automation (Admins)
+| Command | Description |
+|---------|-------------|
+| `!dailychannel #channel` | Set channel for daily reminder videos |
+| `!quranchannel #channel` | Set channel for daily Quran verse |
+| `!hadithchannel #channel` | Set channel for daily Saheeh hadith |
+| Add `off` to disable (e.g. `!dailychannel off`) |
+
+**Schedule:**
+| Feed | Time (UTC) | Content |
+|------|------------|---------|
+| 📅 Reminders | 8:00 AM | Islamic short video |
+| 📖 Quran | 9:00 AM | Random verse (Saheeh International) |
+| ⭐ Hadith | 10:00 AM | Random Sahih Bukhari hadith |
+
+> All three `/` slash versions available with autocomplete.
+
+---
+
+### 📺 YouTube Channels (Owner)
+| Command | Description |
+|---------|-------------|
+| `!channels` | View tracked YouTube channels |
+| `!chadd @channel` | Add a YouTube channel to scrape |
+| `!chremove @channel` | Remove a channel |
+
+**Default channels:** `scholarly_subtitles` `gardenofilm` `abu.hashim_1`
+
+---
+
+### 📊 Stats
+| Command | Description |
+|---------|-------------|
+| `!stats` / `/stats` | Bot statistics dashboard |
+
+**Shows:** Videos sent • Channels tracked • Servers • Ping latency • Daily channels status
+
+---
+
+### ℹ️ Help
+| Command | Description |
+|---------|-------------|
+| `!help` / `!commands` | Prefix command list |
+| `/help` | Slash command list |
+
+**Owner-only section visible:** `!chadd` `!chremove` daily channel commands
+
+---
+
+### 🏓 Ping
+| Command | Description |
+|---------|-------------|
+| `!ping` / `/ping` | Bot latency check |
+
+---
+
+## 🎨 Custom Emojis (35 Total)
+
+All icons sourced from Flaticon (Freepik Lineal Color packs). 30 main icons + 5 bookmark-specific icons.
+
+| Key | Emoji | Use |
+|-----|-------|-----|
+| mosque | 🕌 | Reminder, Help, Welcome, Stats |
+| quran | 📖 | Quran, Help, Tafsir |
+| star | ⭐ | Hadith, Channels, Stats |
+| book | 📚 | Tafsir, Bookmarks, Help |
+| play | ▶️ | Reminder, Stats, Help |
+| sparkle | ✨ | Dhikr, Tafsir, Help |
+| crown | 👑 | Owner commands, Help |
+| chart | 📊 | Stats, Help |
+| mic | 🎙️ | Audio, Quran, Help |
+| shield | 🛡️ | Hadith, Stats |
+| bell | 🔔 | Contact notifications |
+| clock | ⏳ | Ping, Rate limits, Stats |
+| check | ✅ | Success confirmations |
+| cross | ❌ | Errors, removals |
+| bmsearch | 🔍 | Bookmark jump search |
+| bmtrash | 🗑️ | Bookmark remove |
+| bmsave | 🔖 | Bookmark save |
+| bmfill | ✅ | Bookmark saved state |
+
+---
+
+## 🗄️ Database Schema
+
+### `sent` — Viewed video tracking
+| Column | Type | Description |
+|--------|------|-------------|
+| vid | TEXT PK | YouTube video ID |
+| title | TEXT | Video title |
+| url | TEXT | Full URL |
+| channel | TEXT | YouTube channel handle |
+| sent | TEXT | Timestamp |
+
+### `channels` — YouTube sources
+| Column | Type | Description |
+|--------|------|-------------|
+| handle | TEXT PK | YouTube @handle |
+
+### `config` — Key-value configuration
+| Column | Type | Description |
+|--------|------|-------------|
+| key | TEXT PK | Config key (e.g. `daily_channel`) |
+| value | TEXT | Config value (e.g. `1525035135693754423`) |
+
+### `bookmarks` — User-saved reminders
+| Column | Type | Description |
+|--------|------|-------------|
+| id | INTEGER PK | Auto-increment |
+| user_id | INTEGER | Discord user ID |
+| vid | TEXT | YouTube video ID |
+| title | TEXT | Original video title |
+| custom_title | TEXT | User-renamed title |
+| url | TEXT | Video URL |
+| channel | TEXT | YouTube channel |
+| saved | TEXT | Timestamp |
+| UNIQUE | (user_id, vid) | No duplicate bookmarks |
+
+### `tickets` — Contact/support tickets
+| Column | Type | Description |
+|--------|------|-------------|
+| user_id | INTEGER PK | Discord user ID |
+| msg_count | INTEGER | Messages sent (max 3) |
+| created | TEXT | Timestamp |
+
+---
+
+## ⚙️ Performance Optimizations
+
+| Optimization | Detail |
+|-------------|--------|
+| **DB capped** | `sent` table auto-caps at 500 rows |
+| **WAL mode** | SQLite WAL journal — concurrent reads, fewer writes |
+| **Audio limit** | Merged MP3 capped at 25MB |
+| **Video limit** | Downloads capped at 12MB (formats 160→18→worst) |
+| **GC collection** | `gc.collect()` after video sends |
+| **Temp cleanup** | `/tmp/tzr_*` files purged on startup + hourly |
+| **Connection close** | HTTP `Connection: close` — no socket leaks |
+| **Rate limiting** | Per-user cooldowns (10s on reminder) |
+| **Bookmark cap** | 50 per user, auto-removes oldest |
+
+---
+
+## 🚪 Welcome System
+
+When the bot joins a new server:
+1. Finds the system announcement channel (or first writable text channel)
+2. Identifies the inviter from audit logs and pings them
+3. Sends a rich embed with:
+   - 🕌 Welcome message
+   - 📖 Quick Start commands
+   - 👑 All features listed
+   - 🖼️ `welcome_banner.gif` as the embed image
+4. **5 persistent quick-setup buttons:**
+   - **Quran** — `/quran` example
+   - **Tafsir** — `/tafsir` example
+   - **Reminder** — `!reminder` + bookmark tip
+   - **Dhikr** — `/dhikr` info
+   - **Admin Setup** — `/dailychannel` `/quranchannel` `/hadithchannel` guide
+
+---
+
+## 🔐 Permission Tiers
+
+| Tier | Commands |
+|------|----------|
+| **@everyone** | `reminder` `hadith` `quran` `tafsir` `dhikr` `bookmarks` `contact` `channels` `stats` `help` `ping` |
+| **Administrator** | Above + `dailychannel` `quranchannel` `hadithchannel` |
+| **Bot Owner** | Above + `chadd` `chremove` `!contact reply` |
+
+---
+
+## 🌐 External APIs
+
+| API | Used For |
+|-----|----------|
+| `api.alquran.cloud` | Quran translations (`en.sahih`), Arabic tafsirs, edition lists |
+| `cdn.jsdelivr.net/gh/fawazahmed0/quran-api` | 11 Quran translations, hadith collections |
+| `cdn.jsdelivr.net/gh/fawazahmed0/hadith-api` | 8 hadith collections |
+| `api.quran.com/api/v4` | Ibn Kathir Arabic tafsir (resource ID 14) |
+| `quranapi.pages.dev` | Ibn Kathir English, Maarif Ul Quran, Tazkirul Quran |
+| `everyayah.com` | MP3 recitations (8 reciters) |
+| `youtube.com/@handle/shorts` | Video scraping (regex-based) |
+| `youtube.com/shorts/{vid}` | yt-dlp video download |
+
+---
+
+## 🔗 Invite & Support
+
+- **Prefix:** `!` (also supports `/` slash commands)
+- **Contact:** `!contact` in any server the bot is in
+- **JazakAllah Khair!**
