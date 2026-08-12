@@ -35,9 +35,9 @@ def yt_dl(vid):
         if os.path.exists(fp): os.remove(fp)
     except: pass
     url = f"https://www.youtube.com/shorts/{vid}"
-    deno_bin = "/home/user/.deno/bin/deno"
-    env = {"PATH": "/home/user/.deno/bin:" + os.environ.get("PATH", ""),
-           "HOME": os.environ.get("HOME", "/home/user")}
+    deno_bin = m.DENO_PATH
+    env = {"PATH": os.path.dirname(deno_bin) + ":" + os.environ.get("PATH", ""),
+           "HOME": os.environ.get("HOME", "/root")}
 
     # Format 18 = 360p H.264 + AAC audio (plays with sound, ~5-12MB)
     # Format 160 = 144p video-only (no audio, ~1-2MB, fallback)

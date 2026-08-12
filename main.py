@@ -137,7 +137,7 @@ def db_bm_save(uid, vid, title, url, channel, custom_title=None):
     with sqlite3.connect(DB) as c:
         c.execute("INSERT OR REPLACE INTO bookmarks(user_id,vid,title,custom_title,url,channel,saved) VALUES(?,?,?,?,?,?,?)",
                   (uid, vid, title, custom_title or title, url, channel, datetime.now(timezone.utc).isoformat()))
-        excess = max(0, c.execute(f"SELECT COUNT(*)-? FROM bookmarks WHERE user_id=?", (uid,)).fetchone()[0] - (BM_MAX - 1))
+        excess = max(0, c.execute(f"SELECT COUNT(*)-? FROM bookmarks WHERE user_id=?", (uid, BM_MAX - 1)).fetchone()[0])
         if excess > 0: c.execute("DELETE FROM bookmarks WHERE id IN (SELECT id FROM bookmarks WHERE user_id=? ORDER BY saved ASC LIMIT ?)", (uid, excess))
         c.commit()
 def db_bm_has(uid, vid):
