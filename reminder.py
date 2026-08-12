@@ -6,7 +6,7 @@ from discord.ext import commands, tasks
 
 import main as m
 
-log = logging.getLogger("TazkirahBot")
+log = logging.getLogger(m.BOT_NAME)
 
 # ─── YOUTUBE SCRAPING ────────────────────────────────────────
 def yt_get(url):
@@ -29,33 +29,37 @@ def yt_title(vid):
     return m.group(1).replace(" - YouTube", "").strip()[:200] if m else "Islamic Reminder"
 
 def yt_dl(vid):
-    """Download a YouTube short. Tries format 160 (144p mp4 ~2MB), then 18 (360p+audio ~11MB)."""
+    """Download a YouTube short with audio+video. Format 18 (360p+audio) first, then 160 (144p video-only) fallback."""
     fp = f"/tmp/tzr_{vid}.mp4"
     try:
         if os.path.exists(fp): os.remove(fp)
     except: pass
     url = f"https://www.youtube.com/shorts/{vid}"
-    env = {"PATH": os.path.dirname(m.DENO_PATH) + ":" + os.environ.get("PATH", ""),
+    deno_bin = "/home/user/.deno/bin/deno"
+    env = {"PATH": "/home/user/.deno/bin:" + os.environ.get("PATH", ""),
            "HOME": os.environ.get("HOME", "/home/user")}
 
-    for fmt in ["160", "18", "worst[ext=mp4]", "worst"]:
+    # Format 18 = 360p H.264 + AAC audio (plays with sound, ~5-12MB)
+    # Format 160 = 144p video-only (no audio, ~1-2MB, fallback)
+    for fmt in ["18", "160"]:
         try:
             if os.path.exists(fp): os.remove(fp)
         except: pass
         try:
-            cmd = [m.YTDLP, "-f", fmt,
-                   "--js-runtimes", f"deno:{m.DENO_PATH}",
-                   "--remote-components", "ejs:github",
-                   "--no-playlist", "--no-cache-dir", "--rm-cache-dir",
-                   "-o", fp, url]
-            r = subprocess.run(cmd, capture_output=True, timeout=30, env=env)
+            r = subprocess.run([m.YTDLP, "-f", fmt,
+                "--js-runtimes", f"deno:{deno_bin}",
+                "--remote-components", "ejs:github",
+                "--no-playlist", "--no-cache-dir", "--rm-cache-dir",
+                "-o", fp, url], capture_output=True, timeout=30, env=env)
             if os.path.exists(fp) and os.path.getsize(fp) > 500:
                 sz = os.path.getsize(fp)
-                if sz < 12_000_000:
+                if sz < m.MAX_VIDEO_BYTES:
                     log.info("yt-dl OK: %d bytes (%s)", sz, fmt)
                     return fp
                 else:
                     log.info("yt-dl TOO BIG: %d bytes (%s)", sz, fmt)
+                    try: os.remove(fp)
+                    except: pass
         except Exception as ex:
             log.info("yt-dl try fail (%s): %s", fmt, str(ex)[:60])
     return None
@@ -112,7 +116,7 @@ async def do_reminder(target, is_ctx):
     sent = False
     if fp and os.path.exists(fp):
         sz = os.path.getsize(fp)
-        if 500 < sz < 12_000_000:
+        if 500 < sz < 25_000_000:
             try:
                 fl = discord.File(fp, "reminder.mp4")
                 if is_ctx: await target.reply(embed=emb, file=fl, view=ReminderView(v))
@@ -142,7 +146,7 @@ async def ack_embed(ctx, label):
 def setup_reminder(bot):
     @bot.command(name="reminder", aliases=["remind", "r", "next"])
     async def p_rem(ctx):
-        if not m.rate_check(ctx.author.id, "reminder", 10):
+        if not m.rate_check(ctx.author.id, "reminder", m.REM_COOLDOWN):
             return await ctx.send(embed=discord.Embed(title=f"{m.e('clock')} Slow down!",
                 description="Wait 10 seconds between reminders.", colour=m.RED), delete_after=5)
         ack = await ack_embed(ctx, "Finding a reminder for you...")

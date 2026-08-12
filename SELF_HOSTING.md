@@ -1,0 +1,155 @@
+# 🛠️ Self-Hosting Guide — TazkirahBot
+
+Follow these 4 steps to host your own instance on any server (VPS, home server, Coolify, Railway, etc).
+
+---
+
+## 📋 Minimum Requirements
+
+| Resource | Minimum |
+|----------|---------|
+| RAM | 512 MB |
+| Disk | 1 GB |
+| CPU | 1 vCPU |
+| Python | 3.11+ |
+| Deno | latest (for yt-dlp JS challenges) |
+| ffmpeg | optional (for some video formats) |
+
+---
+
+## 📁 Only These Files Are Needed
+
+You only need these **8 core files** (plus 4 asset folders). Everything else is optional:
+
+```
+tazkirahbot/
+├── .env              ← Your token + owner ID (create from .env.example)
+├── .env.example      ← Template
+├── config.json        ← Customise bot name, colors, schedule, limits
+├── requirements.txt   ← Python dependencies
+├── Dockerfile         ← Docker deployment
+├── docker-compose.yml ← Docker Compose deployment
+├── main.py            ← Bot entry point
+├── reminder.py        ← YouTube + reminder logic
+├── commands.py        ← All commands (Hadith, Quran, Tafsir, etc.)
+├── emojis.json        ← Custom emoji IDs (delete if not using custom emojis)
+├── dhikr.json         ← 46 authentic adhkar
+├── emoji_final/       ← Animated emoji GIFs (optional)
+├── bm_icons/          ← Bookmark icon GIFs (optional)
+├── welcome_banner.gif ← Welcome embed image (optional)
+├── banner.gif         ← Server banner (optional)
+├── banner.png         ← Server banner PNG (optional)
+└── pfp.gif            ← Profile picture (optional)
+```
+
+**If you delete `emojis.json`:** All custom emoji references fall back to Unicode (🕌, 📖, ⭐, etc.) — the bot still works perfectly.
+
+
+## 🐳 Step 1: Deploy with Docker (Recommended)
+
+```bash
+git clone https://github.com/hadith19/TazkirahBot.git
+cd TazkirahBot
+cp .env.example .env
+# Edit .env with your bot TOKEN and OWNER_ID
+nano .env
+docker compose up -d
+```
+
+---
+
+## 🐍 Step 2: Deploy without Docker
+
+```bash
+git clone https://github.com/hadith19/TazkirahBot.git
+cd TazkirahBot
+pip install -r requirements.txt
+
+# Install deno (required by yt-dlp)
+curl -fsSL https://deno.land/install.sh | sh
+export PATH="$HOME/.deno/bin:$PATH"
+
+cp .env.example .env
+# Edit .env with your TOKEN and OWNER_ID
+nano .env
+
+python3 main.py
+```
+
+---
+
+## ⚙️ Step 3: Configuration (`config.json`)
+
+Edit `config.json` to customize the bot:
+
+| Section | Key | Default | Description |
+|---------|-----|---------|-------------|
+| `bot` | `name` | `"TazkirahBot"` | Bot display name |
+| `bot` | `prefix` | `"!"` | Command prefix |
+| `bot` | `activity` | `"!reminder | 🕌 Tazkirah"` | Bot status message |
+| `colors` | `gold`, `teal`, etc. | `"DAA520"` etc. | Embed colors in hex (no `#`) |
+| `reminder` | `cooldown_seconds` | `10` | Seconds between reminders |
+| `reminder` | `max_video_size_mb` | `25` | Max downloaded video size |
+| `reminder` | `channels` | `["scholarly_subtitles",...]` | YouTube channels to scrape |
+| `daily` | `reminder_time_utc` | `8` | UTC hour for daily reminder |
+| `daily` | `quran_time_utc` | `9` | UTC hour for daily Quran |
+| `daily` | `hadith_time_utc` | `10` | UTC hour for daily hadith |
+| `quran` | `default_translation` | `"Saheeh International"` | Default translation |
+| `tickets` | `max_messages` | `3` | Max messages per support ticket |
+| `bookmarks` | `max_per_user` | `50` | Max bookmarks per user |
+| `database` | `sent_table_max_rows` | `500` | Max rows in video tracking table |
+
+---
+
+## 🔐 Step 4: Discord Setup
+
+1. Go to https://discord.com/developers/applications
+2. Create a **New Application** → name it `TazkirahBot`
+3. Go to **Bot** → enable **Message Content Intent**, **Server Members Intent**
+4. Copy the bot **Token** → paste into `.env` as `TOKEN`
+5. Go to **OAuth2 → URL Generator** → select `bot` + `applications.commands`
+   - Permissions: `Send Messages`, `Embed Links`, `Attach Files`, `Read Message History`, `Use External Emojis`, `Add Reactions`
+6. Use the generated URL to invite the bot
+
+---
+
+## ☁️ Deploy on Coolify
+
+1. Add new **Service → Docker Compose** (or Dockerfile)
+2. Point at your GitHub repo
+3. Set environment variables:
+   - `TOKEN=your_discord_token`
+   - `OWNER_ID=your_discord_user_id`
+4. Deploy — the Dockerfile handles Deno + ffmpeg automatically
+
+---
+
+## ✅ Verification
+
+After starting, check the logs — you should see:
+
+```
+TazkirahBot - 1 servers
+15 slash cmds
+yt-dl OK: 4401626 bytes (18)
+video sent: 4401626 bytes for XXXXXXX
+```
+
+Try `!reminder` in your server. If video plays with sound, everything works.
+
+---
+
+## ❓ Troubleshooting
+
+| Problem | Fix |
+|---------|-----|
+| `ModuleNotFoundError: No module named 'discord'` | `pip install -r requirements.txt` |
+| `ModuleNotFoundError: No module named 'dotenv'` | `pip install python-dotenv` |
+| Videos show as URL links, not embedded | Format 18 (audio+video) may be > `max_video_size_mb`. Reduce that value or increase it in config.json. |
+| No audio in videos | Make sure format 18 is accessible. yt-dlp needs Deno for YouTube JS challenges. |
+| `yt-dlp: command not found` | `pip install yt-dlp` |
+| Custom emojis show as `<a:...>` | Edit `emojis.json` with your server's emoji IDs, or delete the file for Unicode fallbacks. |
+
+---
+
+**JazakAllah Khair!** Made with ❤️ by @hadith19

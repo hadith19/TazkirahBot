@@ -8,18 +8,56 @@ load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
 TOKEN = os.getenv("TOKEN")
 OWNER_ID = int(os.getenv("OWNER_ID", "0"))
 YTDLP = os.getenv("YTDLP_PATH", "/usr/local/bin/yt-dlp")
-DENO_PATH = os.getenv("DENO_PATH", "/home/user/.deno/bin/deno")
+DENO_PATH = os.getenv("DENO_PATH", "/root/.deno/bin/deno")
 _BASE = os.path.dirname(__file__)
 DB = os.path.join(_BASE, os.getenv("DB_PATH", "reminders.db"))
 EMOJI_FILE = os.path.join(_BASE, "emojis.json")
+CONFIG_FILE = os.path.join(_BASE, "config.json")
+
+# ─── CONFIG ──────────────────────────────────────────────────
+_CFG = json.load(open(CONFIG_FILE)) if os.path.exists(CONFIG_FILE) else {}
+BOT_NAME = _CFG.get("bot", {}).get("name", "TazkirahBot")
+PREFIX = _CFG.get("bot", {}).get("prefix", "!")
+ACTIVITY = _CFG.get("bot", {}).get("activity", "!reminder | 🕌 Tazkirah")
+
+_c = _CFG.get("colors", {})
+GOLD = int(_c.get("gold", "DAA520"), 16)
+TEAL = int(_c.get("teal", "1ABC9C"), 16)
+GREEN = int(_c.get("green", "2ECC71"), 16)
+RED = int(_c.get("red", "E74C3C"), 16)
+PURPLE = int(_c.get("purple", "9B59B6"), 16)
+BROWN = int(_c.get("brown", "8B4513"), 16)
+BLUE = int(_c.get("blue", "3498DB"), 16)
+
+REM_COOLDOWN = _CFG.get("reminder", {}).get("cooldown_seconds", 10)
+MAX_VIDEO_MB = _CFG.get("reminder", {}).get("max_video_size_mb", 25)
+MAX_VIDEO_BYTES = MAX_VIDEO_MB * 1_000_000
+DEFAULT_CHANNELS = _CFG.get("reminder", {}).get("channels", ["scholarly_subtitles", "gardenofilm", "abu.hashim_1"])
+
+REM_HOUR = _CFG.get("daily", {}).get("reminder_time_utc", 8)
+QURAN_HOUR = _CFG.get("daily", {}).get("quran_time_utc", 9)
+HADITH_HOUR = _CFG.get("daily", {}).get("hadith_time_utc", 10)
+DEFAULT_TRANSLATION = _CFG.get("quran", {}).get("default_translation", "Saheeh International")
+HADITH_MAX_CHARS = _CFG.get("hadith", {}).get("max_characters", 2000)
+HADITH_RANGE = _CFG.get("hadith", {}).get("daily_range", [1, 5000])
+TAFSIR_CHUNK = _CFG.get("tafsir", {}).get("chunk_size", 1900)
+_MAX_MERGE_BYTES = _CFG.get("audio", {}).get("max_merge_bytes", 25_000_000)
+TICKET_MAX_MSGS = _CFG.get("tickets", {}).get("max_messages", 3)
+BM_MAX = _CFG.get("bookmarks", {}).get("max_per_user", 50)
+_MAX_SENT = _CFG.get("database", {}).get("sent_table_max_rows", 500)
+
+H = {"User-Agent": "Mozilla/5.0"}
 
 import discord
 from discord.ext import commands, tasks
 from discord import app_commands
 import urllib.request, random, asyncio, shutil
 
+ADMIN = commands.has_permissions(administrator=True)
+ADMIN_S = app_commands.default_permissions(administrator=True)
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(message)s", datefmt="%H:%M:%S")
-log = logging.getLogger("TazkirahBot")
+log = logging.getLogger(BOT_NAME)
 
 # ─── EMOJIS ──────────────────────────────────────────────────
 _E = json.load(open(EMOJI_FILE)) if os.path.exists(EMOJI_FILE) else {}
@@ -39,15 +77,7 @@ def pe(n):
         if m: return discord.PartialEmoji(name=m.group(1), id=int(m.group(2)), animated=s.startswith('<a:'))
     return None
 
-# ─── CONSTANTS ───────────────────────────────────────────────
-GOLD = 0xDAA520; TEAL = 0x1ABC9C; GREEN = 0x2ECC71; RED = 0xE74C3C
-PURPLE = 0x9B59B6; BROWN = 0x8B4513; BLUE = 0x3498DB
-H = {"User-Agent": "Mozilla/5.0"}
-_MAX_SENT = 500
-_MAX_MERGE_BYTES = 25_000_000
-ADMIN = commands.has_permissions(administrator=True)
-ADMIN_S = app_commands.default_permissions(administrator=True)
-
+# ─── SSL ─────────────────────────────────────────────────────
 _SSL = None
 def ssl_ctx():
     global _SSL
@@ -73,9 +103,9 @@ with sqlite3.connect(DB) as c:
     c.execute("CREATE TABLE IF NOT EXISTS tickets(user_id INTEGER PRIMARY KEY, msg_count INTEGER DEFAULT 0, created TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS bookmarks(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, vid TEXT NOT NULL, title TEXT, custom_title TEXT, url TEXT, channel TEXT, saved TEXT, UNIQUE(user_id, vid))")
     if not c.execute("SELECT COUNT(*) FROM channels").fetchone()[0]:
-        for ch in ["scholarly_subtitles", "gardenofilm", "abu.hashim_1"]:
+        for ch in DEFAULT_CHANNELS:
             c.execute("INSERT OR IGNORE INTO channels VALUES(?)", (ch,))
-    excess = max(0, c.execute("SELECT COUNT(*)-? FROM sent", (_MAX_SENT,)).fetchone()[0])
+    excess = max(0, c.execute(f"SELECT COUNT(*)-? FROM sent", (_MAX_SENT,)).fetchone()[0])
     if excess > 0: c.execute("DELETE FROM sent WHERE vid IN (SELECT vid FROM sent ORDER BY sent ASC LIMIT ?)", (excess,))
     c.commit()
 
@@ -91,7 +121,7 @@ def db_seen(vid):
 def db_save(vid, title, url, ch):
     with sqlite3.connect(DB) as c:
         c.execute("INSERT OR IGNORE INTO sent VALUES(?,?,?,?,?)", (vid, title, url, ch, datetime.now(timezone.utc).isoformat()))
-        excess = max(0, c.execute("SELECT COUNT(*)-? FROM sent", (_MAX_SENT,)).fetchone()[0])
+        excess = max(0, c.execute(f"SELECT COUNT(*)-? FROM sent", (_MAX_SENT,)).fetchone()[0])
         if excess > 0: c.execute("DELETE FROM sent WHERE vid IN (SELECT vid FROM sent ORDER BY sent ASC LIMIT ?)", (excess,))
         c.commit()
 def db_cnt():
@@ -107,7 +137,7 @@ def db_bm_save(uid, vid, title, url, channel, custom_title=None):
     with sqlite3.connect(DB) as c:
         c.execute("INSERT OR REPLACE INTO bookmarks(user_id,vid,title,custom_title,url,channel,saved) VALUES(?,?,?,?,?,?,?)",
                   (uid, vid, title, custom_title or title, url, channel, datetime.now(timezone.utc).isoformat()))
-        excess = max(0, c.execute("SELECT COUNT(*)-50 FROM bookmarks WHERE user_id=?", (uid,)).fetchone()[0])
+        excess = max(0, c.execute(f"SELECT COUNT(*)-? FROM bookmarks WHERE user_id=?", (uid,)).fetchone()[0] - (BM_MAX - 1))
         if excess > 0: c.execute("DELETE FROM bookmarks WHERE id IN (SELECT id FROM bookmarks WHERE user_id=? ORDER BY saved ASC LIMIT ?)", (uid, excess))
         c.commit()
 def db_bm_has(uid, vid):
@@ -130,9 +160,8 @@ def db_ticket_open(uid):
 def db_ticket_close(uid):
     with sqlite3.connect(DB) as c: c.execute("DELETE FROM tickets WHERE user_id=?", (uid,)); c.commit()
 def db_ticket_count(uid):
-    with sqlite3.connect(DB) as c:
-        r = c.execute("SELECT msg_count FROM tickets WHERE user_id=?", (uid,)).fetchone()
-        return r[0] if r else None
+    with sqlite3.connect(DB) as c: r = c.execute("SELECT msg_count FROM tickets WHERE user_id=?", (uid,)).fetchone()
+    return r[0] if r else None
 def db_ticket_inc(uid):
     with sqlite3.connect(DB) as c: c.execute("UPDATE tickets SET msg_count = msg_count + 1 WHERE user_id=?", (uid,)); c.commit()
 
@@ -146,7 +175,7 @@ RECITERS = {"Yasser Al-Dossari": "Yasser_Ad-Dussary_128kbps", "Abdul Basit (Mura
 
 from collections import defaultdict
 _RL = defaultdict(lambda: 0.0)
-def rate_check(uid, cmd, cooldown=5):
+def rate_check(uid, cmd, cooldown=REM_COOLDOWN):
     key = f"{uid}:{cmd}"
     now = _time.time()
     last = _RL[key]
@@ -158,7 +187,7 @@ def rate_check(uid, cmd, cooldown=5):
 class TazkirahBot(commands.Bot):
     def __init__(self):
         intents = discord.Intents.default(); intents.message_content = True; intents.members = True
-        super().__init__(command_prefix="!", intents=intents, help_command=None)
+        super().__init__(command_prefix=PREFIX, intents=intents, help_command=None)
 
     async def setup_hook(self):
         from reminder import setup_reminder
@@ -182,7 +211,7 @@ class TazkirahBot(commands.Bot):
             pycache = os.path.join(_BASE, "__pycache__")
             if os.path.exists(pycache): shutil.rmtree(pycache)
         except: pass
-        await self.change_presence(activity=discord.Activity(type=discord.ActivityType.watching, name="!reminder | 🕌 Tazkirah"))
+        await self.change_presence(activity=discord.Activity(type=discord.ActivityType.watching, name=ACTIVITY))
 
     async def on_guild_join(self, guild: discord.Guild):
         log.info("Joined guild: %s (%d members)", guild.name, guild.member_count)
@@ -199,20 +228,20 @@ class TazkirahBot(commands.Bot):
         banner_path = os.path.join(_BASE, "welcome_banner.gif")
         banner_file = discord.File(banner_path, "welcome.gif") if os.path.exists(banner_path) else None
         nl = chr(10)
-        emb = discord.Embed(title=f"{e('mosque')}  Welcome to TazkirahBot!",
+        emb = discord.Embed(title=f"{e('mosque')}  Welcome to {BOT_NAME}!",
             description=f"*Alhamdulillah — authentic Islamic reminders from Quran & Sunnah, now in **{guild.name}**.*",
             colour=GOLD, timestamp=datetime.now(timezone.utc))
         emb.add_field(name=f"{e('quran')}  Quick Start", value=nl.join([
-            f"{e('play')} `!reminder` — Islamic short video", f"{e('star')} `!hadith Bukhari 1` — Authentic Hadith",
-            f"{e('quran')} `!quran 17:9` — Quran with audio", f"{e('book')} `!tafsir 2 255 en` — Tafsir",
-            f"{e('sparkle')} `!dhikr` — Random dhikr", f"{e('chart')} `!stats` — Bot statistics",
+            f"{e('play')} `{PREFIX}reminder` — Islamic short video", f"{e('star')} `{PREFIX}hadith Bukhari 1` — Authentic Hadith",
+            f"{e('quran')} `{PREFIX}quran 17:9` — Quran with audio", f"{e('book')} `{PREFIX}tafsir 2 255 en` — Tafsir",
+            f"{e('sparkle')} `{PREFIX}dhikr` — Random dhikr", f"{e('chart')} `{PREFIX}stats` — Bot statistics",
         ]), inline=False)
         emb.add_field(name=f"{e('crown')}  Features", value=nl.join([
             f"{e('mic')} 8 reciters + audio", f"{e('book')} 10 tafsir editions", "📖 12 translations",
             "🔖 Bookmarks + titles", "📅 Auto daily reminders, Quran & Hadith",
         ]), inline=False)
         emb.set_image(url="attachment://welcome.gif")
-        emb.set_footer(text="JazakAllah Khair for inviting me! • TazkirahBot")
+        emb.set_footer(text=f"JazakAllah Khair for inviting me! • {BOT_NAME}")
         ping_text = f">>> Welcome {inviter.mention}! 🕌" if inviter else ""
         from commands import WelcomeSetupView
         if banner_file: await ch.send(content=ping_text, embed=emb, file=banner_file, view=WelcomeSetupView())
@@ -221,18 +250,18 @@ class TazkirahBot(commands.Bot):
     async def on_command_error(self, ctx, error):
         if isinstance(error, commands.MissingRequiredArgument):
             cmd = ctx.command.name
-            if cmd == "chadd": msg = "`!chadd @channel_handle`"
-            elif cmd == "chremove": msg = "`!chremove @channel_handle`"
-            elif cmd == "dailychannel": msg = "`!dailychannel #channel` or `!dailychannel off`"
-            elif cmd == "quranchannel": msg = "`!quranchannel #channel` or `!quranchannel off`"
-            elif cmd == "hadithchannel": msg = "`!hadithchannel #channel` or `!hadithchannel off`"
-            else: msg = f"Missing argument. Try `!help {cmd}`"
+            if cmd == "chadd": msg = f"`{PREFIX}chadd @channel_handle`"
+            elif cmd == "chremove": msg = f"`{PREFIX}chremove @channel_handle`"
+            elif cmd == "dailychannel": msg = f"`{PREFIX}dailychannel #channel` or `{PREFIX}dailychannel off`"
+            elif cmd == "quranchannel": msg = f"`{PREFIX}quranchannel #channel` or `{PREFIX}quranchannel off`"
+            elif cmd == "hadithchannel": msg = f"`{PREFIX}hadithchannel #channel` or `{PREFIX}hadithchannel off`"
+            else: msg = f"Missing argument. Try `{PREFIX}help {cmd}`"
             await ctx.send(embed=discord.Embed(title=f"{e('cross')} Usage", description=msg, colour=RED))
         else:
             log.error("cmd error: %s", error)
 
 if __name__ == "__main__":
-    log.info("Starting TazkirahBot...")
+    log.info("Starting %s...", BOT_NAME)
     bot = TazkirahBot()
     try: bot.run(TOKEN, log_handler=None)
     except Exception as ex: log.critical("%s", ex)

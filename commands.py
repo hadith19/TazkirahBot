@@ -250,6 +250,7 @@ class BookmarksView(discord.ui.View):
         self._update_btns()
         b = self._current()
         emb = self._embed(b); emb.add_field(name="📺 Source", value=f"[@{b['channel']}]({b['url']})")
+        emb.set_footer(text=f"!bookmarks title Name | !bookmarks remove")
         await i.response.edit_message(embed=emb, view=self)
 
     async def on_next(self, i: discord.Interaction):
@@ -258,6 +259,7 @@ class BookmarksView(discord.ui.View):
         self._update_btns()
         b = self._current()
         emb = self._embed(b); emb.add_field(name="📺 Source", value=f"[@{b['channel']}]({b['url']})")
+        emb.set_footer(text=f"!bookmarks title Name | !bookmarks remove")
         await i.response.edit_message(embed=emb, view=self)
 
     def _update_btns(self):
@@ -278,6 +280,7 @@ class BookmarksView(discord.ui.View):
                 self.idx = int(s.values[0]); self._update_btns()
                 b = self._current()
                 emb = self._embed(b); emb.add_field(name="📺 Source", value=f"[@{b['channel']}]({b['url']})")
+                emb.set_footer(text=f"!bookmarks title Name | !bookmarks remove")
                 await i.message.edit(embed=emb, view=self)
         v = discord.ui.View(timeout=120); v.add_item(JumpSelect())
         await i.response.send_message("🔍 **Jump to bookmark:**", view=v, ephemeral=True)
@@ -295,6 +298,7 @@ class BookmarksView(discord.ui.View):
         self._update_btns()
         b = self._current()
         emb = self._embed(b); emb.add_field(name="📺 Source", value=f"[@{b['channel']}]({b['url']})")
+        emb.set_footer(text=f"!bookmarks title Name | !bookmarks remove")
         await i.response.edit_message(embed=emb, view=self)
 
 from reminder import yt_dl
@@ -577,7 +581,7 @@ def setup_commands(bot):
         try: await a.delete()
         except: pass
         view = BookmarksView(ctx.author.id, ctx.author.id, 0)
-        if fp and os.path.exists(fp) and 500 < os.path.getsize(fp) < 12_000_000:
+        if fp and os.path.exists(fp) and 500 < os.path.getsize(fp) < 25000000:
             await ctx.send(embed=emb, file=discord.File(fp, f"bm_{b['vid']}.mp4"), view=view)
         else:
             await ctx.send(embed=emb, content=b["url"], view=view)
@@ -596,7 +600,7 @@ def setup_commands(bot):
         emb = _bm_send_embed(i.user.id, b, 0, len(bms))
         emb.add_field(name="📺 Source", value=f"[@{b['channel']}]({b['url']})")
         view = BookmarksView(i.user.id, i.user.id, 0)
-        if fp and os.path.exists(fp) and 500 < os.path.getsize(fp) < 12_000_000:
+        if fp and os.path.exists(fp) and 500 < os.path.getsize(fp) < 25000000:
             await i.followup.send(embed=emb, file=discord.File(fp, f"bm_{b['vid']}.mp4"), view=view)
         else:
             await i.followup.send(embed=emb, content=b["url"], view=view)
@@ -693,7 +697,7 @@ def setup_commands(bot):
     @bot.command(name="dailychannel", aliases=["daily"])
     @m.ADMIN
     async def _p_dc(ctx, *, q=""):
-        k = "daily_channel"; t = "Daily Reminder"; ts = "8:00 AM UTC"; ek = "📅"
+        k = "daily_channel"; t = "Daily Reminder"; ts = "8:00 UTC"; ek = "📅"
         if q.strip().lower() in ["off", "none", "disable", "stop"]:
             m.db_cfg_del(k); return await ctx.send(embed=discord.Embed(title=f"{m.e('cross')} {t} Disabled", colour=m.RED))
         if not q.strip():
@@ -710,7 +714,7 @@ def setup_commands(bot):
     @app_commands.describe(channel="Target channel")
     @m.ADMIN_S
     async def _s_dc(i: discord.Interaction, channel: str = None):
-        k = "daily_channel"; t = "Daily Reminder"; ts = "8:00 AM UTC"; ek = "📅"
+        k = "daily_channel"; t = "Daily Reminder"; ts = "8:00 UTC"; ek = "📅"
         if channel and channel.strip().lower() in ["off", "none", "disable", "stop"]:
             m.db_cfg_del(k); return await i.response.send_message(embed=discord.Embed(title=f"{m.e('cross')} {t} Disabled", colour=m.RED))
         if not channel:
@@ -725,7 +729,7 @@ def setup_commands(bot):
     @bot.command(name="quranchannel")
     @m.ADMIN
     async def _p_qc(ctx, *, q=""):
-        k = "quran_channel"; t = "Daily Quran"; ts = "9:00 AM UTC"; ek = m.e("quran")
+        k = "quran_channel"; t = "Daily Quran"; ts = "9:00 UTC"; ek = m.e("quran")
         if q.strip().lower() in ["off", "none", "disable", "stop"]:
             m.db_cfg_del(k); return await ctx.send(embed=discord.Embed(title=f"{m.e('cross')} {t} Disabled", colour=m.RED))
         if not q.strip():
@@ -742,7 +746,7 @@ def setup_commands(bot):
     @app_commands.describe(channel="Target channel")
     @m.ADMIN_S
     async def _s_qc(i: discord.Interaction, channel: str = None):
-        k = "quran_channel"; t = "Daily Quran"; ts = "9:00 AM UTC"; ek = m.e("quran")
+        k = "quran_channel"; t = "Daily Quran"; ts = "9:00 UTC"; ek = m.e("quran")
         if channel and channel.strip().lower() in ["off", "none", "disable", "stop"]:
             m.db_cfg_del(k); return await i.response.send_message(embed=discord.Embed(title=f"{m.e('cross')} {t} Disabled", colour=m.RED))
         if not channel:
@@ -757,7 +761,7 @@ def setup_commands(bot):
     @bot.command(name="hadithchannel")
     @m.ADMIN
     async def _p_hc(ctx, *, q=""):
-        k = "hadith_channel"; t = "Daily Hadith"; ts = "10:00 AM UTC"; ek = m.e("star")
+        k = "hadith_channel"; t = "Daily Hadith"; ts = "10:00 UTC"; ek = m.e("star")
         if q.strip().lower() in ["off", "none", "disable", "stop"]:
             m.db_cfg_del(k); return await ctx.send(embed=discord.Embed(title=f"{m.e('cross')} {t} Disabled", colour=m.RED))
         if not q.strip():
@@ -774,7 +778,7 @@ def setup_commands(bot):
     @app_commands.describe(channel="Target channel")
     @m.ADMIN_S
     async def _s_hc(i: discord.Interaction, channel: str = None):
-        k = "hadith_channel"; t = "Daily Hadith"; ts = "10:00 AM UTC"; ek = m.e("star")
+        k = "hadith_channel"; t = "Daily Hadith"; ts = "10:00 UTC"; ek = m.e("star")
         if channel and channel.strip().lower() in ["off", "none", "disable", "stop"]:
             m.db_cfg_del(k); return await i.response.send_message(embed=discord.Embed(title=f"{m.e('cross')} {t} Disabled", colour=m.RED))
         if not channel:
@@ -800,7 +804,7 @@ def setup_commands(bot):
             emb = discord.Embed(title="🕌 Daily Islamic Reminder", description=v["title"], colour=m.GOLD, timestamp=now)
             emb.add_field(name="▶️ Source", value=f"[@{v['channel']}]({v['url']})")
             fp = await asyncio.get_event_loop().run_in_executor(None, yt_dl, v["vid"])
-            if fp and os.path.exists(fp) and 500 < os.path.getsize(fp) < 12_000_000:
+            if fp and os.path.exists(fp) and 500 < os.path.getsize(fp) < 25000000:
                 await ch.send(embed=emb, file=discord.File(fp, "daily_reminder.mp4"))
             else:
                 await ch.send(embed=emb, content=v["url"])
@@ -841,7 +845,7 @@ def setup_commands(bot):
             num = random.randint(1, 5000); d = fetch_hadith("bukhari", num)
             if not d: return
             emb = discord.Embed(title=f"{m.e('star')} Daily Hadith — {d['book']}", colour=m.GOLD, timestamp=now)
-            emb.add_field(name=f"Hadith #{d['num']}", value=d["text"][:1024], inline=False)
+            emb.add_field(name=f"Hadith #{d['num']}", value=d["text"][:2000], inline=False)
             emb.add_field(name=f"{m.e('shield')} Grading", value=d["grades"], inline=False)
             emb.set_footer(text="TazkirahBot • Daily Hadith")
             await ch.send(embed=emb); m.db_cfg_set("hadith_last", today)

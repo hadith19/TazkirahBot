@@ -1,0 +1,49 @@
+{
+  "bot": {
+    "name": "TazkirahBot",
+    "prefix": "!",
+    "activity": "!reminder | 🕌 Tazkirah"
+  },
+  "colors": {
+    "gold": "DAA520",
+    "teal": "1ABC9C",
+    "green": "2ECC71",
+    "red": "E74C3C",
+    "purple": "9B59B6",
+    "brown": "8B4513",
+    "blue": "3498DB"
+  },
+  "reminder": {
+    "cooldown_seconds": 10,
+    "max_video_size_mb": 25,
+    "channels": ["scholarly_subtitles", "gardenofilm", "abu.hashim_1"]
+  },
+  "daily": {
+    "reminder_time_utc": 8,
+    "quran_time_utc": 9,
+    "hadith_time_utc": 10
+  },
+  "quran": {
+    "default_translation": "Saheeh International",
+    "max_verses": 10
+  },
+  "hadith": {
+    "max_characters": 2000,
+    "daily_range": [1, 5000]
+  },
+  "tafsir": {
+    "chunk_size": 1900
+  },
+  "audio": {
+    "max_merge_bytes": 25000000
+  },
+  "tickets": {
+    "max_messages": 3
+  },
+  "bookmarks": {
+    "max_per_user": 50
+  },
+  "database": {
+    "sent_table_max_rows": 500
+  }
+}
