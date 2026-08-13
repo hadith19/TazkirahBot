@@ -145,7 +145,7 @@ Try `!reminder` in your server. If video plays with sound, everything works.
 |---------|-----|
 | `ModuleNotFoundError: No module named 'discord'` | `pip install -r requirements.txt` |
 | `ModuleNotFoundError: No module named 'dotenv'` | `pip install python-dotenv` |
-| **YouTube blocks your server IP** ("Sign in to confirm you're not a bot") | Add a `cookies.txt` file (see below). YouTube blocks datacenter/VPS IPs — cookies fix this. |
+| **YouTube blocks your server IP** ("Sign in to confirm you're not a bot") | Add a `cookies.txt` file (see below). YouTube blocks datacenter/VPS IPs — cookies fix this. If download still fails, the bot auto-falls-back to sending a plain YouTube URL which Discord renders as a rich video embed. You can also set `COBALT_API_URL` to a self-hosted Cobalt instance. |
 | Videos show as URL links, not embedded | Format 18 (audio+video) may be > `max_video_size_mb`. Adjust in config.json. |
 | No audio in videos | Make sure format 18 is accessible. yt-dlp needs Deno for YouTube JS challenges. |
 | `yt-dlp: command not found` | `pip install yt-dlp` |
@@ -169,6 +169,28 @@ YouTube blocks datacenter/VPS IPs. Adding browser cookies fixes this:
 Add `COOKIES_PATH=chrome` (or `firefox`, `edge`) in `.env` — yt-dlp reads cookies directly from the browser on the same machine.
 
 > **Note:** The bot works WITHOUT cookies if your server has a residential IP. Only datacenter/VPS IPs need cookies.
+
+### Video delivery fallback order
+1. **Cookies** (`cookies.txt` if present) → downloads `.mp4` and sends as a playable file
+2. **Cobalt** (if `COBALT_API_URL` set) → downloads via a self-hosted Cobalt instance
+3. **Plain URL** → sends the YouTube link as plain text so Discord auto-generates a rich video embed preview
+
+---
+
+## 🎬 Optional: Self-host Cobalt (extra download fallback)
+
+[Cobalt](https://github.com/imputnet/cobalt) is a free, self-hostable media downloader. Add it as a fallback:
+
+```bash
+# Run Cobalt in Docker
+docker run -d -p 9000:9000 ghcr.io/imputnet/cobalt:latest
+```
+
+Then in `.env`:
+```env
+COBALT_API_URL=http://your-server-ip:9000
+COBALT_JWT=          # leave empty unless your Cobalt requires auth
+```
 
 ---
 

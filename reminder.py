@@ -1,5 +1,5 @@
 """TazkirahBot — Reminder module: yt-dlp download, YouTube shorts scrapers, bookmark view"""
-import os, gc, io, re, random, asyncio, logging, subprocess
+import os, gc, io, re, json, random, asyncio, logging, subprocess
 from datetime import datetime, timezone
 import discord
 from discord.ext import commands, tasks
@@ -38,8 +38,46 @@ def yt_title(vid):
     log.info("yt_title: %s -> %s", vid, title[:80])
     return title
 
+def yt_dl_cobalt(vid):
+    """Fallback: download via a (self-hosted) Cobalt instance. Disabled if COBALT_API_URL is empty."""
+    if not m.COBALT_API:
+        log.info("yt-dl COBALT: disabled (COBALT_API_URL not set)")
+        return None
+    url = f"https://www.youtube.com/shorts/{vid}"
+    fp = f"/tmp/tzr_{vid}.mp4"
+    try:
+        import urllib.request
+        headers = {"Content-Type": "application/json", "Accept": "application/json",
+                   "User-Agent": "Mozilla/5.0 (TazkirahBot)"}
+        if m.COBALT_JWT:
+            headers["Authorization"] = f"Bearer {m.COBALT_JWT}"
+        payload = json.dumps({"url": url, "downloadMode": "auto"}).encode()
+        req = urllib.request.Request(m.COBALT_API.rstrip("/") + "/", data=payload, headers=headers)
+        with urllib.request.urlopen(req, timeout=30, context=m.ssl_ctx()) as resp:
+            result = json.loads(resp.read())
+        log.info("yt-dl COBALT resp: status=%s", result.get("status", "?"))
+        dl_url = result.get("url")
+        if not dl_url:
+            log.warning("yt-dl COBALT: no download url in response: %s", str(result)[:120])
+            return None
+        try:
+            if os.path.exists(fp): os.remove(fp)
+        except: pass
+        req2 = urllib.request.Request(dl_url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req2, timeout=60, context=m.ssl_ctx()) as r2:
+            raw = r2.read()
+        with open(fp, "wb") as f:
+            f.write(raw)
+        if os.path.exists(fp) and os.path.getsize(fp) > 500:
+            log.info("yt-dl COBALT OK: %d bytes", os.path.getsize(fp))
+            return fp
+    except Exception as ex:
+        log.warning("yt-dl COBALT fail: %s", str(ex)[:100])
+    return None
+
+
 def yt_dl(vid):
-    """Download a YouTube short with layered fallback strategies to dodge datacenter-IP blocks."""
+    """Download a YouTube short. Cookies first, then Cobalt API."""
     fp = f"/tmp/tzr_{vid}.mp4"
     try:
         if os.path.exists(fp): os.remove(fp)
@@ -57,60 +95,57 @@ def yt_dl(vid):
              vid, deno_bin, os.path.exists(deno_bin), env["HOME"], m.YTDLP, m.MAX_VIDEO_BYTES)
 
     has_cookies = os.path.exists(m.COOKIES_PATH)
+    log.info("yt-dl COOKIES: %s", ("using " + m.COOKIES_PATH) if has_cookies else "not found")
 
-    # Layered strategies: cookies first, then alternate player clients, then mweb, then IPv6
-    strategies = []
-    if has_cookies:
-        strategies.append(("cookies", ["--cookies", m.COOKIES_PATH], []))
-    strategies += [
-        ("android,ios,tv", [], ["--extractor-args", "youtube:player_client=android,ios,tv"]),
-        ("mweb", [], ["--extractor-args", "youtube:player_client=mweb"]),
-        ("force-ipv6", [], ["--force-ipv6"]),
-    ]
+    cookie_args = ["--cookies", m.COOKIES_PATH] if has_cookies else []
 
-    for strat_name, cookie_args, strat_args in strategies:
-        log.info("yt-dl STRATEGY: %s", strat_name)
-        for fmt in ["18", "160"]:
-            try:
-                if os.path.exists(fp): os.remove(fp)
-            except Exception as ex:
-                log.warning("yt-dl pre-remove fail (%s/%s): %s", strat_name, fmt, ex)
-            try:
-                cmd = [m.YTDLP, "-f", fmt,
-                       "--js-runtimes", f"deno:{deno_bin}",
-                       "--remote-components", "ejs:github",
-                       *cookie_args,
-                       *strat_args,
-                       "--no-playlist", "--no-cache-dir", "--rm-cache-dir",
-                       "-o", fp, url]
-                log.info("yt-dl RUN (%s/%s): %s", strat_name, fmt, " ".join(cmd))
-                r = subprocess.run(cmd, capture_output=True, timeout=25, env=env)
-                stderr_tail = (r.stderr.decode(errors="replace").strip()[-200:] if r.stderr else "(none)")
-                log.info("yt-dl EXIT (%s/%s): rc=%d | %s", strat_name, fmt, r.returncode, stderr_tail[-100:])
+    for fmt in ["18", "160"]:
+        try:
+            if os.path.exists(fp): os.remove(fp)
+        except Exception as ex:
+            log.warning("yt-dl pre-remove fail (%s): %s", fmt, ex)
+        try:
+            cmd = [m.YTDLP, "-f", fmt,
+                   "--js-runtimes", f"deno:{deno_bin}",
+                   "--remote-components", "ejs:github",
+                   *cookie_args,
+                   "--no-playlist", "--no-cache-dir", "--rm-cache-dir",
+                   "-o", fp, url]
+            log.info("yt-dl RUN (%s): %s", fmt, " ".join(cmd))
+            r = subprocess.run(cmd, capture_output=True, timeout=25, env=env)
+            stderr_tail = (r.stderr.decode(errors="replace").strip()[-200:] if r.stderr else "(none)")
+            log.info("yt-dl EXIT (%s): rc=%d | %s", fmt, r.returncode, stderr_tail[-100:])
 
-                if os.path.exists(fp):
-                    sz = os.path.getsize(fp)
-                    log.info("yt-dl FILE (%s/%s): %d bytes", strat_name, fmt, sz)
-                    if sz > 500:
-                        if sz < m.MAX_VIDEO_BYTES:
-                            log.info("yt-dl ACCEPT (%s/%s): %d bytes", strat_name, fmt, sz)
-                            return fp
-                        else:
-                            log.warning("yt-dl REJECT TOO BIG (%s/%s): %d bytes (limit %d)", strat_name, fmt, sz, m.MAX_VIDEO_BYTES)
-                            try: os.remove(fp)
-                            except: pass
+            if os.path.exists(fp):
+                sz = os.path.getsize(fp)
+                log.info("yt-dl FILE (%s): %d bytes", fmt, sz)
+                if sz > 500:
+                    if sz < m.MAX_VIDEO_BYTES:
+                        log.info("yt-dl ACCEPT (%s): %d bytes", fmt, sz)
+                        return fp
                     else:
-                        log.warning("yt-dl REJECT TOO SMALL (%s/%s): %d bytes", strat_name, fmt, sz)
+                        log.warning("yt-dl REJECT TOO BIG (%s): %d bytes (limit %d)", fmt, sz, m.MAX_VIDEO_BYTES)
                         try: os.remove(fp)
                         except: pass
                 else:
-                    log.warning("yt-dl NO FILE (%s/%s): output not found", strat_name, fmt)
-            except subprocess.TimeoutExpired:
-                log.error("yt-dl TIMEOUT (%s/%s): 25s limit exceeded", strat_name, fmt)
-            except Exception as ex:
-                log.error("yt-dl CRASH (%s/%s): %s", strat_name, fmt, ex)
+                    log.warning("yt-dl REJECT TOO SMALL (%s): %d bytes", fmt, sz)
+                    try: os.remove(fp)
+                    except: pass
+            else:
+                log.warning("yt-dl NO FILE (%s): output not found", fmt)
+        except subprocess.TimeoutExpired:
+            log.error("yt-dl TIMEOUT (%s): 25s limit exceeded", fmt)
+        except Exception as ex:
+            log.error("yt-dl CRASH (%s): %s", fmt, ex)
 
-    log.error("yt-dl EXHAUSTED: all strategies+formats failed for %s", vid)
+    # Final fallback: Cobalt API
+    log.info("yt-dl trying COBALT fallback for %s", vid)
+    fp2 = yt_dl_cobalt(vid)
+    if fp2 and os.path.exists(fp2) and os.path.getsize(fp2) > 500:
+        log.info("yt-dl COBALT ACCEPT: %d bytes", os.path.getsize(fp2))
+        return fp2
+
+    log.error("yt-dl EXHAUSTED: all methods failed for %s", vid)
     return None
 
 def yt_discover():
@@ -193,9 +228,10 @@ async def do_reminder(target, is_ctx):
         log.warning("do_reminder: yt_dl returned None for %s", v["vid"])
 
     if not sent:
-        log.warning("do_reminder: FALLBACK URL for %s", v["vid"])
-        if is_ctx: await target.reply(embed=emb, content=v["url"], view=ReminderView(v))
-        else: await target.followup.send(embed=emb, content=v["url"], view=ReminderView(v))
+        log.warning("do_reminder: FALLBACK URL for %s (Discord will auto-embed)", v["vid"])
+        # Send plain URL (no custom embed) so Discord auto-generates a rich video embed
+        if is_ctx: await target.reply(content=v["url"], view=ReminderView(v))
+        else: await target.followup.send(content=v["url"], view=ReminderView(v))
 
     try:
         if fp and os.path.exists(fp): os.remove(fp)
