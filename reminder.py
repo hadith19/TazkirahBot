@@ -56,6 +56,10 @@ def yt_dl(vid):
     log.info("yt-dl START: vid=%s deno_bin=%s exists=%s HOME=%s YTDLP=%s MAX=%d",
              vid, deno_bin, os.path.exists(deno_bin), env["HOME"], m.YTDLP, m.MAX_VIDEO_BYTES)
 
+    # Cookies support: if a cookies.txt exists, use it (avoids YouTube datacenter-IP blocks)
+    cookies_arg = ["--cookies", m.COOKIES_PATH] if os.path.exists(m.COOKIES_PATH) else []
+    log.info("yt-dl COOKIES: %s", ("using " + m.COOKIES_PATH) if cookies_arg else "not found, trying without")
+
     for fmt in ["18", "160"]:
         try:
             if os.path.exists(fp): os.remove(fp)
@@ -65,6 +69,7 @@ def yt_dl(vid):
             cmd = [m.YTDLP, "-f", fmt,
                    "--js-runtimes", f"deno:{deno_bin}",
                    "--remote-components", "ejs:github",
+                   *cookies_arg,
                    "--no-playlist", "--no-cache-dir", "--rm-cache-dir",
                    "-o", fp, url]
             log.info("yt-dl RUN (%s): %s", fmt, " ".join(cmd))

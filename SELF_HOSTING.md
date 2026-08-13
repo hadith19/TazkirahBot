@@ -145,10 +145,30 @@ Try `!reminder` in your server. If video plays with sound, everything works.
 |---------|-----|
 | `ModuleNotFoundError: No module named 'discord'` | `pip install -r requirements.txt` |
 | `ModuleNotFoundError: No module named 'dotenv'` | `pip install python-dotenv` |
-| Videos show as URL links, not embedded | Format 18 (audio+video) may be > `max_video_size_mb`. Reduce that value or increase it in config.json. |
+| **YouTube blocks your server IP** ("Sign in to confirm you're not a bot") | Add a `cookies.txt` file (see below). YouTube blocks datacenter/VPS IPs — cookies fix this. |
+| Videos show as URL links, not embedded | Format 18 (audio+video) may be > `max_video_size_mb`. Adjust in config.json. |
 | No audio in videos | Make sure format 18 is accessible. yt-dlp needs Deno for YouTube JS challenges. |
 | `yt-dlp: command not found` | `pip install yt-dlp` |
 | Custom emojis show as `<a:...>` | Edit `emojis.json` with your server's emoji IDs, or delete the file for Unicode fallbacks. |
+
+---
+
+## 🍪 Adding YouTube Cookies (fixes "Sign in to confirm you're not a bot")
+
+YouTube blocks datacenter/VPS IPs. Adding browser cookies fixes this:
+
+### Option A: Export cookies manually
+1. Install the "Get cookies.txt LOCALLY" browser extension
+2. Log into YouTube in your browser
+3. Export `cookies.txt`
+4. Place it in the bot directory as `cookies.txt`
+5. Set `COOKIES_PATH=/app/cookies.txt` in `.env`
+6. Restart the bot
+
+### Option B: Let yt-dlp read from browser (local only)
+Add `COOKIES_PATH=chrome` (or `firefox`, `edge`) in `.env` — yt-dlp reads cookies directly from the browser on the same machine.
+
+> **Note:** The bot works WITHOUT cookies if your server has a residential IP. Only datacenter/VPS IPs need cookies.
 
 ---
 
