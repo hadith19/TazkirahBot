@@ -39,7 +39,7 @@ def yt_title(vid):
     return title
 
 def yt_dl(vid):
-    """Download a YouTube short with audio+video."""
+    """Download a YouTube short with layered fallback strategies to dodge datacenter-IP blocks."""
     fp = f"/tmp/tzr_{vid}.mp4"
     try:
         if os.path.exists(fp): os.remove(fp)
@@ -56,50 +56,61 @@ def yt_dl(vid):
     log.info("yt-dl START: vid=%s deno_bin=%s exists=%s HOME=%s YTDLP=%s MAX=%d",
              vid, deno_bin, os.path.exists(deno_bin), env["HOME"], m.YTDLP, m.MAX_VIDEO_BYTES)
 
-    # Cookies support: if a cookies.txt exists, use it (avoids YouTube datacenter-IP blocks)
-    cookies_arg = ["--cookies", m.COOKIES_PATH] if os.path.exists(m.COOKIES_PATH) else []
-    log.info("yt-dl COOKIES: %s", ("using " + m.COOKIES_PATH) if cookies_arg else "not found, trying without")
+    has_cookies = os.path.exists(m.COOKIES_PATH)
 
-    for fmt in ["18", "160"]:
-        try:
-            if os.path.exists(fp): os.remove(fp)
-        except Exception as ex:
-            log.warning("yt-dl pre-remove fail (%s): %s", fmt, ex)
-        try:
-            cmd = [m.YTDLP, "-f", fmt,
-                   "--js-runtimes", f"deno:{deno_bin}",
-                   "--remote-components", "ejs:github",
-                   *cookies_arg,
-                   "--no-playlist", "--no-cache-dir", "--rm-cache-dir",
-                   "-o", fp, url]
-            log.info("yt-dl RUN (%s): %s", fmt, " ".join(cmd))
-            r = subprocess.run(cmd, capture_output=True, timeout=30, env=env)
-            stderr_tail = (r.stderr.decode(errors="replace").strip()[-200:] if r.stderr else "(none)")
-            log.info("yt-dl EXIT (%s): rc=%d | %s", fmt, r.returncode, stderr_tail[-120:])
+    # Layered strategies: cookies first, then alternate player clients, then mweb, then IPv6
+    strategies = []
+    if has_cookies:
+        strategies.append(("cookies", ["--cookies", m.COOKIES_PATH], []))
+    strategies += [
+        ("android,ios,tv", [], ["--extractor-args", "youtube:player_client=android,ios,tv"]),
+        ("mweb", [], ["--extractor-args", "youtube:player_client=mweb"]),
+        ("force-ipv6", [], ["--force-ipv6"]),
+    ]
 
-            if os.path.exists(fp):
-                sz = os.path.getsize(fp)
-                log.info("yt-dl FILE (%s): %d bytes", fmt, sz)
-                if sz > 500:
-                    if sz < m.MAX_VIDEO_BYTES:
-                        log.info("yt-dl ACCEPT (%s): %d bytes", fmt, sz)
-                        return fp
+    for strat_name, cookie_args, strat_args in strategies:
+        log.info("yt-dl STRATEGY: %s", strat_name)
+        for fmt in ["18", "160"]:
+            try:
+                if os.path.exists(fp): os.remove(fp)
+            except Exception as ex:
+                log.warning("yt-dl pre-remove fail (%s/%s): %s", strat_name, fmt, ex)
+            try:
+                cmd = [m.YTDLP, "-f", fmt,
+                       "--js-runtimes", f"deno:{deno_bin}",
+                       "--remote-components", "ejs:github",
+                       *cookie_args,
+                       *strat_args,
+                       "--no-playlist", "--no-cache-dir", "--rm-cache-dir",
+                       "-o", fp, url]
+                log.info("yt-dl RUN (%s/%s): %s", strat_name, fmt, " ".join(cmd))
+                r = subprocess.run(cmd, capture_output=True, timeout=25, env=env)
+                stderr_tail = (r.stderr.decode(errors="replace").strip()[-200:] if r.stderr else "(none)")
+                log.info("yt-dl EXIT (%s/%s): rc=%d | %s", strat_name, fmt, r.returncode, stderr_tail[-100:])
+
+                if os.path.exists(fp):
+                    sz = os.path.getsize(fp)
+                    log.info("yt-dl FILE (%s/%s): %d bytes", strat_name, fmt, sz)
+                    if sz > 500:
+                        if sz < m.MAX_VIDEO_BYTES:
+                            log.info("yt-dl ACCEPT (%s/%s): %d bytes", strat_name, fmt, sz)
+                            return fp
+                        else:
+                            log.warning("yt-dl REJECT TOO BIG (%s/%s): %d bytes (limit %d)", strat_name, fmt, sz, m.MAX_VIDEO_BYTES)
+                            try: os.remove(fp)
+                            except: pass
                     else:
-                        log.warning("yt-dl REJECT TOO BIG (%s): %d bytes (limit %d)", fmt, sz, m.MAX_VIDEO_BYTES)
+                        log.warning("yt-dl REJECT TOO SMALL (%s/%s): %d bytes", strat_name, fmt, sz)
                         try: os.remove(fp)
                         except: pass
                 else:
-                    log.warning("yt-dl REJECT TOO SMALL (%s): %d bytes", fmt, sz)
-                    try: os.remove(fp)
-                    except: pass
-            else:
-                log.warning("yt-dl NO FILE (%s): output not found at %s", fmt, fp)
-        except subprocess.TimeoutExpired:
-            log.error("yt-dl TIMEOUT (%s): 30s limit exceeded", fmt)
-        except Exception as ex:
-            log.error("yt-dl CRASH (%s): %s", fmt, ex)
+                    log.warning("yt-dl NO FILE (%s/%s): output not found", strat_name, fmt)
+            except subprocess.TimeoutExpired:
+                log.error("yt-dl TIMEOUT (%s/%s): 25s limit exceeded", strat_name, fmt)
+            except Exception as ex:
+                log.error("yt-dl CRASH (%s/%s): %s", strat_name, fmt, ex)
 
-    log.error("yt-dl EXHAUSTED: all formats failed for %s", vid)
+    log.error("yt-dl EXHAUSTED: all strategies+formats failed for %s", vid)
     return None
 
 def yt_discover():
