@@ -584,7 +584,7 @@ def setup_commands(bot):
         if fp and os.path.exists(fp) and 500 < os.path.getsize(fp) < 25000000:
             await ctx.send(embed=emb, file=discord.File(fp, f"bm_{b['vid']}.mp4"), view=view)
         else:
-            await ctx.send(embed=emb, content=b["url"], view=view)
+            await ctx.send(embed=emb, content=m.koutube_url(b["url"]), view=view)
         try:
             if fp and os.path.exists(fp): os.remove(fp)
         except: pass
@@ -603,7 +603,7 @@ def setup_commands(bot):
         if fp and os.path.exists(fp) and 500 < os.path.getsize(fp) < 25000000:
             await i.followup.send(embed=emb, file=discord.File(fp, f"bm_{b['vid']}.mp4"), view=view)
         else:
-            await i.followup.send(embed=emb, content=b["url"], view=view)
+            await i.followup.send(embed=emb, content=m.koutube_url(b["url"]), view=view)
         try:
             if fp and os.path.exists(fp): os.remove(fp)
         except: pass
@@ -807,7 +807,7 @@ def setup_commands(bot):
             if fp and os.path.exists(fp) and 500 < os.path.getsize(fp) < 25000000:
                 await ch.send(embed=emb, file=discord.File(fp, "daily_reminder.mp4"))
             else:
-                await ch.send(embed=emb, content=v["url"])
+                await ch.send(embed=emb, content=m.koutube_url(v["url"]))
             try:
                 if fp and os.path.exists(fp): os.remove(fp)
             except: pass

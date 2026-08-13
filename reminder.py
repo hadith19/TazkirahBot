@@ -228,10 +228,10 @@ async def do_reminder(target, is_ctx):
         log.warning("do_reminder: yt_dl returned None for %s", v["vid"])
 
     if not sent:
-        log.warning("do_reminder: FALLBACK URL for %s (Discord will auto-embed)", v["vid"])
-        # Send plain URL (no custom embed) so Discord auto-generates a rich video embed
-        if is_ctx: await target.reply(content=v["url"], view=ReminderView(v))
-        else: await target.followup.send(content=v["url"], view=ReminderView(v))
+        kurl = m.koutube_url(v["url"])
+        log.warning("do_reminder: FALLBACK koutube URL for %s -> %s", v["vid"], kurl)
+        if is_ctx: await target.reply(content=kurl, view=ReminderView(v))
+        else: await target.followup.send(content=kurl, view=ReminderView(v))
 
     try:
         if fp and os.path.exists(fp): os.remove(fp)

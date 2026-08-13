@@ -186,6 +186,10 @@ def rate_check(uid, cmd, cooldown=REM_COOLDOWN):
     _RL[key] = now
     return True
 
+def koutube_url(url):
+    """Replace youtube.com with koutube.com so the link auto-embeds as a playable video."""
+    return url.replace("youtube.com", "koutube.com", 1) if url else url
+
 # ═══════ BOT SETUP ═══════
 class TazkirahBot(commands.Bot):
     def __init__(self):
