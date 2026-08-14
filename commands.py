@@ -21,6 +21,15 @@ def fetch_quran(s, st, en, ed=None):
             if d: verses.append((v, d.get("text", "")))
     return verses
 
+def fetch_quran_arabic_fast(s, st, en):
+    """Fetch Arabic Quran text in ONE request (whole surah) then slice — much faster."""
+    d = m.http_get(f"https://api.alquran.cloud/v1/surah/{s}/quran-simple")
+    if d and d.get("code") == 200:
+        ayahs = d.get("data", {}).get("ayahs", [])
+        return [(a["numberInSurah"], a["text"]) for a in ayahs if st <= a["numberInSurah"] <= en]
+    # Fallback: per-ayah
+    return fetch_quran(s, st, en, ARABIC_ED)
+
 def make_audio_url(rec, surah, ayah):
     return f"https://everyayah.com/data/{m.RECITERS[rec]}/{surah:03d}{ayah:03d}.mp3"
 
@@ -128,7 +137,7 @@ class QuranView(discord.ui.View):
     @discord.ui.button(label="🇸🇦 Arabic", style=discord.ButtonStyle.secondary, row=2)
     async def arabic(self, i: discord.Interaction, btn):
         await i.response.defer(ephemeral=True)
-        verses = fetch_quran(self.surah, self.start, self.end, ARABIC_ED)
+        verses = await asyncio.get_event_loop().run_in_executor(None, fetch_quran_arabic_fast, self.surah, self.start, self.end)
         sn = m.SNAMES.get(self.surah, str(self.surah))
         txt = chr(10).join(f"**{v}.** {t}" for v, t in verses)[:4096] if verses else "Arabic unavailable"
         emb = discord.Embed(title=f"🇸🇦 {sn} ({self.surah}:{self.start}-{self.end})", description=txt, colour=m.GOLD)
@@ -185,7 +194,7 @@ class HadithView(discord.ui.View):
     async def arabic(self, i: discord.Interaction, btn):
         await i.response.defer(ephemeral=True)
         key = HMAP.get(self.coll, ""); ar_ed = key.replace("eng-", "ara-")
-        d = fetch_hadith(self.coll, self.num, ar_ed)
+        d = await asyncio.get_event_loop().run_in_executor(None, fetch_hadith, self.coll, self.num, ar_ed)
         if not d: return await i.followup.send(f"{m.e('cross')} Arabic not available.", ephemeral=True)
         emb = discord.Embed(title=f"🇸🇦 {d['book']}", description=d["text"][:4096], colour=m.GOLD)
         emb.set_footer(text=f"Hadith #{d['num']}")
@@ -221,9 +230,10 @@ def _dhikr_embed(d):
 
 # ═══════ BOOKMARKS ═══════
 class BookmarksView(discord.ui.View):
-    def __init__(self, user_id, author_id, current_idx=0):
+    def __init__(self, user_id, author_id, current_idx=0, url_msg=None):
         super().__init__(timeout=600)
         self.user_id = user_id; self.author_id = author_id
+        self.url_msg = url_msg  # the separate plain-URL message that Discord auto-embeds as video
         self.bms = m.db_bm_all(user_id); self.idx = current_idx; self.total = len(self.bms)
 
         self.prev_btn = discord.ui.Button(label="◀ Prev", style=discord.ButtonStyle.secondary, disabled=True)
@@ -244,6 +254,14 @@ class BookmarksView(discord.ui.View):
         return discord.Embed(title=f"{m.e('book')} Bookmark {self.idx + 1}/{self.total}",
             description=(b.get("custom_title") or b["title"])[:200], colour=m.BLUE, timestamp=datetime.now(timezone.utc))
 
+    async def _update_url_msg(self, b):
+        """Update the separate video-URL message so Discord re-embeds the new bookmark."""
+        if self.url_msg:
+            try:
+                await self.url_msg.edit(content=m.koutube_url(b["url"]))
+            except Exception as ex:
+                log.warning("bookmark url_msg edit fail: %s", str(ex)[:60])
+
     async def on_prev(self, i: discord.Interaction):
         if i.user.id != self.author_id: return await i.response.send_message("Not yours.", ephemeral=True)
         if self.idx > 0: self.idx -= 1
@@ -252,6 +270,7 @@ class BookmarksView(discord.ui.View):
         emb = self._embed(b); emb.add_field(name="📺 Source", value=f"[@{b['channel']}]({b['url']})")
         emb.set_footer(text=f"!bookmarks title Name | !bookmarks remove")
         await i.response.edit_message(embed=emb, view=self)
+        await self._update_url_msg(b)
 
     async def on_next(self, i: discord.Interaction):
         if i.user.id != self.author_id: return await i.response.send_message("Not yours.", ephemeral=True)
@@ -261,6 +280,7 @@ class BookmarksView(discord.ui.View):
         emb = self._embed(b); emb.add_field(name="📺 Source", value=f"[@{b['channel']}]({b['url']})")
         emb.set_footer(text=f"!bookmarks title Name | !bookmarks remove")
         await i.response.edit_message(embed=emb, view=self)
+        await self._update_url_msg(b)
 
     def _update_btns(self):
         self.page_btn.label = f"{self.idx + 1}/{self.total}"
@@ -282,6 +302,7 @@ class BookmarksView(discord.ui.View):
                 emb = self._embed(b); emb.add_field(name="📺 Source", value=f"[@{b['channel']}]({b['url']})")
                 emb.set_footer(text=f"!bookmarks title Name | !bookmarks remove")
                 await i.message.edit(embed=emb, view=self)
+                await self._update_url_msg(b)
         v = discord.ui.View(timeout=120); v.add_item(JumpSelect())
         await i.response.send_message("🔍 **Jump to bookmark:**", view=v, ephemeral=True)
 
@@ -292,6 +313,9 @@ class BookmarksView(discord.ui.View):
         m.db_bm_remove_by_id(self.user_id, b["id"])
         self.bms = m.db_bm_all(self.user_id); self.total = len(self.bms)
         if self.total == 0:
+            if self.url_msg:
+                try: await self.url_msg.edit(content="All bookmarks removed.")
+                except: pass
             return await i.response.edit_message(content=None, embed=discord.Embed(title=f"{m.e('book')} Bookmarks",
                 description="All removed.", colour=m.BLUE), view=None)
         if self.idx >= self.total: self.idx = self.total - 1
@@ -300,6 +324,7 @@ class BookmarksView(discord.ui.View):
         emb = self._embed(b); emb.add_field(name="📺 Source", value=f"[@{b['channel']}]({b['url']})")
         emb.set_footer(text=f"!bookmarks title Name | !bookmarks remove")
         await i.response.edit_message(embed=emb, view=self)
+        await self._update_url_msg(b)
 
 from reminder import yt_dl
 
@@ -580,15 +605,17 @@ def setup_commands(bot):
         emb.add_field(name="📺 Source", value=f"[@{b['channel']}]({b['url']})")
         try: await a.delete()
         except: pass
-        view = BookmarksView(ctx.author.id, ctx.author.id, 0)
         if fp and os.path.exists(fp) and 500 < os.path.getsize(fp) < 25000000:
+            view = BookmarksView(ctx.author.id, ctx.author.id, 0)
             await ctx.send(embed=emb, file=discord.File(fp, f"bm_{b['vid']}.mp4"), view=view)
         else:
-            await ctx.send(embed=emb, content=m.koutube_url(b["url"]), view=view)
+            # Separate the plain URL (auto-embeds video) from the embed (info + buttons)
+            url_msg = await ctx.send(content=m.koutube_url(b["url"]))
+            view = BookmarksView(ctx.author.id, ctx.author.id, 0, url_msg=url_msg)
+            await ctx.send(embed=emb, view=view)
         try:
             if fp and os.path.exists(fp): os.remove(fp)
         except: pass
-        os.makedirs("/tmp", exist_ok=True)
     
 
     @bot.tree.command(name="bookmarks", description="🔖 View your bookmarked reminders")
@@ -599,11 +626,13 @@ def setup_commands(bot):
         b = bms[0]; fp = await asyncio.get_event_loop().run_in_executor(None, yt_dl, b["vid"])
         emb = _bm_send_embed(i.user.id, b, 0, len(bms))
         emb.add_field(name="📺 Source", value=f"[@{b['channel']}]({b['url']})")
-        view = BookmarksView(i.user.id, i.user.id, 0)
         if fp and os.path.exists(fp) and 500 < os.path.getsize(fp) < 25000000:
+            view = BookmarksView(i.user.id, i.user.id, 0)
             await i.followup.send(embed=emb, file=discord.File(fp, f"bm_{b['vid']}.mp4"), view=view)
         else:
-            await i.followup.send(embed=emb, content=m.koutube_url(b["url"]), view=view)
+            url_msg = await i.followup.send(content=m.koutube_url(b["url"]))
+            view = BookmarksView(i.user.id, i.user.id, 0, url_msg=url_msg)
+            await i.followup.send(embed=emb, view=view)
         try:
             if fp and os.path.exists(fp): os.remove(fp)
         except: pass
