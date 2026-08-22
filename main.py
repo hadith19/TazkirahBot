@@ -194,7 +194,7 @@ def koutube_url(url):
 class TazkirahBot(commands.Bot):
     def __init__(self):
         intents = discord.Intents.default(); intents.message_content = True; intents.members = True
-        super().__init__(command_prefix=PREFIX, intents=intents, help_command=None)
+        super().__init__(command_prefix=PREFIX, intents=intents, help_command=None, case_insensitive=True)
 
     async def setup_hook(self):
         from reminder import setup_reminder

@@ -38,7 +38,7 @@ HMAP = {"bukhari": "eng-bukhari", "muslim": "eng-muslim", "abudawud": "eng-abuda
         "malik": "eng-malik", "nawawi": "eng-nawawi"}
 TRANSLATIONS = {"Saheeh International": "en.sahih", "Mustafa Khattab": "eng-mustafakhattaba",
     "Hilali & Khan": "eng-muhammadtaqiudd", "Abdel Haleem": "eng-abdelhaleem",
-    "Pickthall": "eng-mohammedmarmadu", "Maududi": "eng-abulalamaududi",
+    "Pickthall": "eng-mohammedmarmadu",
     "Qarai": "eng-aliquliqarai", "Ahmed Ali": "eng-ahmedali", "Arberry": "eng-ajarberry",
     "Asad": "eng-muhammadasad", "Dawood": "eng-njdawood", "Sarwar": "eng-muhammadsarwar"}
 ARABIC_ED = "ara-quransimple"
@@ -836,7 +836,9 @@ def setup_commands(bot):
             if fp and os.path.exists(fp) and 500 < os.path.getsize(fp) < 25000000:
                 await ch.send(embed=emb, file=discord.File(fp, "daily_reminder.mp4"))
             else:
-                await ch.send(embed=emb, content=m.koutube_url(v["url"]))
+                # Separate URL (auto video embed) from the info embed
+                await ch.send(content=m.koutube_url(v["url"]))
+                await ch.send(embed=emb)
             try:
                 if fp and os.path.exists(fp): os.remove(fp)
             except: pass
