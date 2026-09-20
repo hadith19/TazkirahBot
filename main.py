@@ -59,6 +59,13 @@ import urllib.request, random, asyncio, shutil
 ADMIN = commands.has_permissions(administrator=True)
 ADMIN_S = app_commands.default_permissions(administrator=True)
 
+# ─── APP COMMAND CONTEXTS / INSTALLS (discord.py 2.4+) ───────
+# DM_CTX + USER_APP  -> slash command works in servers, bot DMs AND other DMs (user-installed app)
+# GUILD_CTX          -> slash command only usable inside servers (bot DMs excluded)
+DM_CTX = app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+USER_APP = app_commands.allowed_installs(guilds=True, users=True)
+GUILD_CTX = app_commands.allowed_contexts(guilds=True, dms=False, private_channels=False)
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(message)s", datefmt="%H:%M:%S")
 log = logging.getLogger(BOT_NAME)
 
@@ -136,6 +143,10 @@ def db_cfg_get(k):
     return r[0] if r else None
 def db_cfg_del(k):
     with sqlite3.connect(DB) as c: c.execute("DELETE FROM config WHERE key=?", (k,)); c.commit()
+def db_cfg_all(prefix):
+    """Return {key: value} for all config keys starting with prefix (e.g. 'daily_channel:')."""
+    with sqlite3.connect(DB) as c:
+        return {k: v for k, v in c.execute("SELECT key, value FROM config WHERE key LIKE ?", (prefix + "%",)).fetchall()}
 def db_bm_save(uid, vid, title, url, channel, custom_title=None):
     with sqlite3.connect(DB) as c:
         c.execute("INSERT OR REPLACE INTO bookmarks(user_id,vid,title,custom_title,url,channel,saved) VALUES(?,?,?,?,?,?,?)",

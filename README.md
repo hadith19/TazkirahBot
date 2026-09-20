@@ -2,7 +2,7 @@
 
 > *Authentic Islamic reminders from Quran & Sunnah.*  
 > **Prefix:** `!` | **Slash Commands:** `/`  
-> **15 slash commands** | **3 daily automation loops** | **46 authentic dhikrs** | **12 Quran translations** | **8 reciters** | **10 tafsir editions**
+> **16 slash commands** | **3 daily automation loops** | **46 authentic dhikrs** | **12 Quran translations** | **8 reciters** | **10 tafsir editions**
 
 ---
 
@@ -28,11 +28,29 @@ islamic_bot/
 
 ---
 
+## 📱 Slash Commands in DMs (User Apps)
+
+All public slash commands work **everywhere** — servers, the bot's DMs, **and DMs/group chats with other people**:
+
+| Command | Works in other DMs? |
+|---------|--------------------|
+| `/reminder` `/quran` `/hadith` `/tafsir` `/dhikr` `/bookmarks` `/channels` `/stats` `/help` `/ping` `/add` | ✅ Yes (user-installable) |
+| `/chadd` `/chremove` `/dailychannel` `/quranchannel` `/hadithchannel` | ❌ Server only |
+
+**How to install as a personal app:**
+1. Run `!add` or `/add`
+2. Click **Install as App** (📱)
+3. Authorize once — the commands now appear in your app launcher in **any DM, group chat, or server**
+
+> Server admins should instead use **Add to Server** (🕌) for full features + daily automation.
+
+---
+
 ## 🚀 Setup & Installation
 
 ### Requirements
 ```
-discord.py>=2.3        # Discord API wrapper
+discord.py>=2.4        # Discord API wrapper (user apps / DM slash commands)
 yt-dlp>=2024.0         # YouTube video downloader
 Pillow>=10.0           # Image processing
 python-dotenv>=1.0     # Environment variable loader
@@ -179,6 +197,13 @@ DB_PATH=reminders.db
 
 ---
 
+### 🔗 Invite / Add Bot
+| Command | Description |
+|---------|-------------|
+| `!add` / `!invite` / `/add` | Sends links to add the bot to a server or install as a personal app |
+
+---
+
 ### 📞 Contact / Support
 | Command | Description |
 |---------|-------------|
@@ -206,6 +231,8 @@ DB_PATH=reminders.db
 | `!quranchannel #channel` | Set channel for daily Quran verse |
 | `!hadithchannel #channel` | Set channel for daily Saheeh hadith |
 | Add `off` to disable (e.g. `!dailychannel off`) |
+
+> 🖥️ **Per-server config** — every server sets its **own** daily channels. Daily feeds are no longer global; each guild's admin controls their server's channels independently. Server-only commands (cannot be used in DMs).
 
 **Schedule:**
 | Feed | Time (UTC) | Content |

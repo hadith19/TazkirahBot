@@ -443,6 +443,8 @@ def setup_commands(bot):
         await ctx.send(embed=emb, view=HadithView(p[0].lower(), int(p[1]), d))
 
     @bot.tree.command(name="hadith", description="⭐ Get a hadith by collection and number")
+    @m.USER_APP
+    @m.DM_CTX
     @app_commands.describe(collection="Hadith collection", number="Hadith number")
     @app_commands.choices(collection=[app_commands.Choice(name=k.title(), value=k) for k in HMAP])
     async def s_had(i: discord.Interaction, collection: app_commands.Choice[str], number: int):
@@ -472,6 +474,8 @@ def setup_commands(bot):
         await ctx.send(embed=emb, view=QuranView(s, st, en, ed, verses))
 
     @bot.tree.command(name="quran", description="📖 Get Quran verses with translations, audio & copy")
+    @m.USER_APP
+    @m.DM_CTX
     @app_commands.describe(surah="Surah number (1-114)", verse="Verse e.g. 9 or range 9-12")
     async def s_qr(i: discord.Interaction, surah: int, verse: str):
         await i.response.defer()
@@ -531,6 +535,8 @@ def setup_commands(bot):
         await ctx.send(embed=emb, view=TafsirView(s, a, ed_name, "ar", pages) if len(pages) > 1 else None)
 
     @bot.tree.command(name="tafsir", description="📚 Get Tafsir for a verse")
+    @m.USER_APP
+    @m.DM_CTX
     @app_commands.describe(surah="Surah number (1-114)", ayah="Ayah number", edition="Tafsir edition")
     @app_commands.choices(edition=[
         app_commands.Choice(name="🇸🇦 Al-Muyassar", value="ar.muyassar"), app_commands.Choice(name="🇸🇦 Al-Jalalayn", value="ar.jalalayn"),
@@ -578,6 +584,8 @@ def setup_commands(bot):
         await ctx.send(embed=_dhikr_embed(d), view=DhikrView())
 
     @bot.tree.command(name="dhikr", description="🕌 Get a random authentic dhikr")
+    @m.USER_APP
+    @m.DM_CTX
     async def s_dkr(i: discord.Interaction):
         await i.response.defer()
         if not _DHIKR: return await i.followup.send(embed=discord.Embed(title=f"{m.e('cross')} Error", description="Dhikr database not found.", colour=m.RED))
@@ -619,6 +627,8 @@ def setup_commands(bot):
     
 
     @bot.tree.command(name="bookmarks", description="🔖 View your bookmarked reminders")
+    @m.USER_APP
+    @m.DM_CTX
     async def s_bm(i: discord.Interaction):
         await i.response.defer()
         bms = m.db_bm_all(i.user.id)
@@ -701,6 +711,8 @@ def setup_commands(bot):
         await ctx.send(embed=discord.Embed(title=f"{m.e('cross')} Removed", description=f"**@{h2}**", colour=m.RED))
 
     @bot.tree.command(name="channels", description="⭐ View tracked YouTube channels")
+    @m.USER_APP
+    @m.DM_CTX
     async def s_ch(i: discord.Interaction):
         chs = m.db_chs()
         emb = discord.Embed(title=f"{m.e('star')} YouTube Channels", colour=m.GOLD)
@@ -710,177 +722,175 @@ def setup_commands(bot):
         emb.set_footer(text=f"{len(chs)} channels"); await i.response.send_message(embed=emb)
 
     @bot.tree.command(name="chadd", description="✅ Add a YouTube channel (Owner)")
+    @m.GUILD_CTX
     @app_commands.describe(handle="YouTube @handle")
     @app_commands.default_permissions(administrator=True)
     @OWN_S
     async def s_ca(i: discord.Interaction, handle: str): h = handle.strip().lstrip("@"); m.db_add(h); await i.response.send_message(embed=discord.Embed(title=f"{m.e('check')} Added", description=f"**@{h}**", colour=m.GREEN))
 
     @bot.tree.command(name="chremove", description="❌ Remove a YouTube channel (Owner)")
+    @m.GUILD_CTX
     @app_commands.describe(handle="YouTube @handle")
     @app_commands.default_permissions(administrator=True)
     @OWN_S
     async def s_cr(i: discord.Interaction, handle: str): h = handle.strip().lstrip("@"); m.db_rm(h); await i.response.send_message(embed=discord.Embed(title=f"{m.e('cross')} Removed", description=f"**@{h}**", colour=m.RED))
 
-    # ─── DAILY CHANNELS ───
-    # dailychannel
-    @bot.command(name="dailychannel", aliases=["daily"])
-    @m.ADMIN
-    async def _p_dc(ctx, *, q=""):
-        k = "daily_channel"; t = "Daily Reminder"; ts = "8:00 UTC"; ek = "📅"
+    # ─── DAILY CHANNELS (per-server config) ───
+    # Keys are stored as "<kind>_channel:<guild_id>" so every server has its own daily settings.
+    _DAILY_KINDS = [
+        # cmd_name, alias, title, config key prefix, hour (UTC), emoji key
+        ("dailychannel", ["daily"], "Daily Reminder", "daily_channel", m.REM_HOUR, "📅"),
+        ("quranchannel", None, "Daily Quran", "quran_channel", m.QURAN_HOUR, None),
+        ("hadithchannel", None, "Daily Hadith", "hadith_channel", m.HADITH_HOUR, None),
+    ]
+
+    def _daily_embed(ctx_guild, title, ts, ek, q, kind):
+        """Shared logic for all 3 daily-channel prefix commands. Returns embed."""
+        k = f"{kind}:{ctx_guild.id}"
         if q.strip().lower() in ["off", "none", "disable", "stop"]:
-            m.db_cfg_del(k); return await ctx.send(embed=discord.Embed(title=f"{m.e('cross')} {t} Disabled", colour=m.RED))
+            m.db_cfg_del(k)
+            return discord.Embed(title=f"{m.e('cross')} {title} Disabled", colour=m.RED)
         if not q.strip():
             ch_id = m.db_cfg_get(k)
             if ch_id:
-                ch = bot.get_channel(int(ch_id)); ch_name = f"<#{ch_id}>" if ch else f"ID:{ch_id}"
-                return await ctx.send(embed=discord.Embed(title=f"{ek} {t}", description=f"Channel: {ch_name}\nSends at: **{ts} daily**", colour=m.BLUE))
-            return await ctx.send(embed=discord.Embed(title=f"{ek} {t}", description=f"Not set. Use `!dailychannel #channel`.", colour=m.BLUE))
-        m2 = re.search(r'<#(\d+)>', q)
-        if m2: ch_id = m2.group(1); m.db_cfg_set(k, ch_id); return await ctx.send(embed=discord.Embed(title=f"{m.e('check')} {t} Set", description=f"Channel: <#{ch_id}>\nSends at: **{ts} daily**", colour=m.GREEN))
-        await ctx.send(embed=discord.Embed(title=f"{m.e('cross')} Usage", description="`!dailychannel #channel` or `!dailychannel off`", colour=m.RED))
+                return discord.Embed(title=f"{ek} {title}", description=f"Channel: <#{ch_id}>\nSends at: **{ts} daily**", colour=m.BLUE)
+            return discord.Embed(title=f"{ek} {title}", description=f"Not set. Use this command with a channel mention.", colour=m.BLUE)
+        mt = re.search(r'<#(\d+)>', q)
+        if mt:
+            ch_id = mt.group(1)
+            m.db_cfg_set(k, ch_id)
+            return discord.Embed(title=f"{m.e('check')} {title} Set", description=f"Channel: <#{ch_id}>\nSends at: **{ts} daily**", colour=m.GREEN)
+        return discord.Embed(title=f"{m.e('cross')} Usage", description="`#channel` or `off`", colour=m.RED)
 
-    @bot.tree.command(name="dailychannel", description="📅 Set the daily reminder channel (Admin)")
-    @app_commands.describe(channel="Target channel")
-    @m.ADMIN_S
-    async def _s_dc(i: discord.Interaction, channel: str = None):
-        k = "daily_channel"; t = "Daily Reminder"; ts = "8:00 UTC"; ek = "📅"
-        if channel and channel.strip().lower() in ["off", "none", "disable", "stop"]:
-            m.db_cfg_del(k); return await i.response.send_message(embed=discord.Embed(title=f"{m.e('cross')} {t} Disabled", colour=m.RED))
-        if not channel:
-            ch_id = m.db_cfg_get(k)
-            if ch_id: return await i.response.send_message(embed=discord.Embed(title=f"{ek} {t}", description=f"Channel: <#{ch_id}>\nSends at: **{ts} daily**", colour=m.BLUE))
-            return await i.response.send_message(embed=discord.Embed(title=f"{ek} {t}", description="Not set. Use `/dailychannel #channel`.", colour=m.BLUE))
-        m2 = re.search(r'<#(\d+)>', channel)
-        if m2: ch_id = m2.group(1); m.db_cfg_set(k, ch_id); return await i.response.send_message(embed=discord.Embed(title=f"{m.e('check')} {t} Set", description=f"Channel: <#{ch_id}>\nSends at: **{ts} daily**", colour=m.GREEN))
-        await i.response.send_message(embed=discord.Embed(title=f"{m.e('cross')} Usage", description="`/dailychannel #channel` or `/dailychannel off`", colour=m.RED))
+    def _mk_daily_prefix(name, aliases, title, kind, hour, ek):
+        @bot.command(name=name, aliases=aliases or [])
+        async def _dc(ctx, *, q=""):
+            if not ctx.guild:
+                return await ctx.send(embed=discord.Embed(title=f"{m.e('cross')} Server Only", description="Daily channels are per-server. Run this in a server.", colour=m.RED))
+            if not ctx.author.guild_permissions.administrator:
+                return await ctx.send(embed=discord.Embed(title=f"{m.e('cross')} Admins Only", description="You need the **Administrator** permission for this command.", colour=m.RED))
+            ts = f"{hour}:00 UTC"
+            emb = _daily_embed(ctx.guild, title, ts, ek, q, kind)
+            await ctx.send(embed=emb)
 
-    # quranchannel
-    @bot.command(name="quranchannel")
-    @m.ADMIN
-    async def _p_qc(ctx, *, q=""):
-        k = "quran_channel"; t = "Daily Quran"; ts = "9:00 UTC"; ek = m.e("quran")
-        if q.strip().lower() in ["off", "none", "disable", "stop"]:
-            m.db_cfg_del(k); return await ctx.send(embed=discord.Embed(title=f"{m.e('cross')} {t} Disabled", colour=m.RED))
-        if not q.strip():
-            ch_id = m.db_cfg_get(k)
-            if ch_id:
-                ch = bot.get_channel(int(ch_id)); ch_name = f"<#{ch_id}>" if ch else f"ID:{ch_id}"
-                return await ctx.send(embed=discord.Embed(title=f"{ek} {t}", description=f"Channel: {ch_name}\nSends at: **{ts} daily**", colour=m.BLUE))
-            return await ctx.send(embed=discord.Embed(title=f"{ek} {t}", description="Not set. Use `!quranchannel #channel`.", colour=m.BLUE))
-        m2 = re.search(r'<#(\d+)>', q)
-        if m2: ch_id = m2.group(1); m.db_cfg_set(k, ch_id); return await ctx.send(embed=discord.Embed(title=f"{m.e('check')} {t} Set", description=f"Channel: <#{ch_id}>\nSends at: **{ts} daily**", colour=m.GREEN))
-        await ctx.send(embed=discord.Embed(title=f"{m.e('cross')} Usage", description="`!quranchannel #channel` or `!quranchannel off`", colour=m.RED))
+    def _mk_daily_slash(name, aliases, title, kind, hour, ek):
+        @bot.tree.command(name=name, description=f"Set the {title.lower()} channel for THIS server (Admin)")
+        @app_commands.describe(channel="Channel mention, or 'off' to disable, empty to view")
+        @m.GUILD_CTX
+        @m.ADMIN_S
+        async def _sdc(i: discord.Interaction, channel: str = None):
+            ts = f"{hour}:00 UTC"
+            emb = _daily_embed(i.guild, title, ts, ek, channel or "", kind)
+            await i.response.send_message(embed=emb)
 
-    @bot.tree.command(name="quranchannel", description="📖 Set the daily Quran channel (Admin)")
-    @app_commands.describe(channel="Target channel")
-    @m.ADMIN_S
-    async def _s_qc(i: discord.Interaction, channel: str = None):
-        k = "quran_channel"; t = "Daily Quran"; ts = "9:00 UTC"; ek = m.e("quran")
-        if channel and channel.strip().lower() in ["off", "none", "disable", "stop"]:
-            m.db_cfg_del(k); return await i.response.send_message(embed=discord.Embed(title=f"{m.e('cross')} {t} Disabled", colour=m.RED))
-        if not channel:
-            ch_id = m.db_cfg_get(k)
-            if ch_id: return await i.response.send_message(embed=discord.Embed(title=f"{ek} {t}", description=f"Channel: <#{ch_id}>\nSends at: **{ts} daily**", colour=m.BLUE))
-            return await i.response.send_message(embed=discord.Embed(title=f"{ek} {t}", description="Not set. Use `/quranchannel #channel`.", colour=m.BLUE))
-        m2 = re.search(r'<#(\d+)>', channel)
-        if m2: ch_id = m2.group(1); m.db_cfg_set(k, ch_id); return await i.response.send_message(embed=discord.Embed(title=f"{m.e('check')} {t} Set", description=f"Channel: <#{ch_id}>\nSends at: **{ts} daily**", colour=m.GREEN))
-        await i.response.send_message(embed=discord.Embed(title=f"{m.e('cross')} Usage", description="`/quranchannel #channel` or `/quranchannel off`", colour=m.RED))
+    for _name, _al, _title, _kind, _hour, _ekey in _DAILY_KINDS:
+        _ek = m.e("quran") if _ekey is None else _ekey
+        _mk_daily_prefix(_name, _al, _title, _kind, _hour, _ek)
+        _mk_daily_slash(_name, _al, _title, _kind, _hour, _ek)
 
-    # hadithchannel
-    @bot.command(name="hadithchannel")
-    @m.ADMIN
-    async def _p_hc(ctx, *, q=""):
-        k = "hadith_channel"; t = "Daily Hadith"; ts = "10:00 UTC"; ek = m.e("star")
-        if q.strip().lower() in ["off", "none", "disable", "stop"]:
-            m.db_cfg_del(k); return await ctx.send(embed=discord.Embed(title=f"{m.e('cross')} {t} Disabled", colour=m.RED))
-        if not q.strip():
-            ch_id = m.db_cfg_get(k)
-            if ch_id:
-                ch = bot.get_channel(int(ch_id)); ch_name = f"<#{ch_id}>" if ch else f"ID:{ch_id}"
-                return await ctx.send(embed=discord.Embed(title=f"{ek} {t}", description=f"Channel: {ch_name}\nSends at: **{ts} daily**", colour=m.BLUE))
-            return await ctx.send(embed=discord.Embed(title=f"{ek} {t}", description="Not set. Use `!hadithchannel #channel`.", colour=m.BLUE))
-        m2 = re.search(r'<#(\d+)>', q)
-        if m2: ch_id = m2.group(1); m.db_cfg_set(k, ch_id); return await ctx.send(embed=discord.Embed(title=f"{m.e('check')} {t} Set", description=f"Channel: <#{ch_id}>\nSends at: **{ts} daily**", colour=m.GREEN))
-        await ctx.send(embed=discord.Embed(title=f"{m.e('cross')} Usage", description="`!hadithchannel #channel` or `!hadithchannel off`", colour=m.RED))
+    # ─── DAILY TASKS (per-server) ───
+    async def _migrate_daily_cfg():
+        """One-time migration: move legacy global daily_channel keys to per-guild keys."""
+        await bot.wait_until_ready()
+        for ck, lk in [("daily_channel", "daily_last"), ("quran_channel", "quran_last"), ("hadith_channel", "hadith_last")]:
+            ch_id = m.db_cfg_get(ck)
+            if not ch_id: continue
+            try:
+                ch = bot.get_channel(int(ch_id)) or await bot.fetch_channel(int(ch_id))
+                gid = ch.guild.id if ch and getattr(ch, "guild", None) else None
+                if gid:
+                    m.db_cfg_set(f"{ck}:{gid}", ch_id)
+                    last = m.db_cfg_get(lk)
+                    if last: m.db_cfg_set(f"{lk}:{gid}", last)
+                    log.info("migrated %s -> guild %s (channel %s)", ck, gid, ch_id)
+            except Exception as ex:
+                log.warning("migrate %s failed: %s", ck, ex)
+            m.db_cfg_del(ck); m.db_cfg_del(lk)
 
-    @bot.tree.command(name="hadithchannel", description="⭐ Set the daily Hadith channel (Admin)")
-    @app_commands.describe(channel="Target channel")
-    @m.ADMIN_S
-    async def _s_hc(i: discord.Interaction, channel: str = None):
-        k = "hadith_channel"; t = "Daily Hadith"; ts = "10:00 UTC"; ek = m.e("star")
-        if channel and channel.strip().lower() in ["off", "none", "disable", "stop"]:
-            m.db_cfg_del(k); return await i.response.send_message(embed=discord.Embed(title=f"{m.e('cross')} {t} Disabled", colour=m.RED))
-        if not channel:
-            ch_id = m.db_cfg_get(k)
-            if ch_id: return await i.response.send_message(embed=discord.Embed(title=f"{ek} {t}", description=f"Channel: <#{ch_id}>\nSends at: **{ts} daily**", colour=m.BLUE))
-            return await i.response.send_message(embed=discord.Embed(title=f"{ek} {t}", description="Not set. Use `/hadithchannel #channel`.", colour=m.BLUE))
-        m2 = re.search(r'<#(\d+)>', channel)
-        if m2: ch_id = m2.group(1); m.db_cfg_set(k, ch_id); return await i.response.send_message(embed=discord.Embed(title=f"{m.e('check')} {t} Set", description=f"Channel: <#{ch_id}>\nSends at: **{ts} daily**", colour=m.GREEN))
-        await i.response.send_message(embed=discord.Embed(title=f"{m.e('cross')} Usage", description="`/hadithchannel #channel` or `/hadithchannel off`", colour=m.RED))
-
-    # ─── DAILY TASKS ───    # ─── DAILY TASKS ───
     @tasks.loop(minutes=1)
     async def daily_loop():
-        now = datetime.now(timezone.utc); ch_id = m.db_cfg_get("daily_channel")
-        if not ch_id or now.hour != 8 or now.minute != 0: return
+        now = datetime.now(timezone.utc)
+        if now.hour != m.REM_HOUR or now.minute != 0: return
         today = now.strftime("%Y-%m-%d")
-        if m.db_cfg_get("daily_last") == today: return
-        try:
-            ch = bot.get_channel(int(ch_id)) or await bot.fetch_channel(int(ch_id))
-            if not ch: return m.db_cfg_del("daily_channel")
-            from reminder import fetch_video, yt_dl, ReminderView
-            v = await fetch_video()
-            emb = discord.Embed(title="🕌 Daily Islamic Reminder", description=v["title"], colour=m.GOLD, timestamp=now)
-            emb.add_field(name="▶️ Source", value=f"[@{v['channel']}]({v['url']})")
-            fp = await asyncio.get_event_loop().run_in_executor(None, yt_dl, v["vid"])
-            if fp and os.path.exists(fp) and 500 < os.path.getsize(fp) < 25000000:
-                await ch.send(embed=emb, file=discord.File(fp, "daily_reminder.mp4"))
-            else:
-                # Separate URL (auto video embed) from the info embed
-                await ch.send(content=m.koutube_url(v["url"]))
-                await ch.send(embed=emb)
+        cfgs = m.db_cfg_all("daily_channel:")
+        if not cfgs: return
+        targets = []
+        for key, ch_id in cfgs.items():
+            gid = key.split(":", 1)[1]
+            if m.db_cfg_get(f"daily_last:{gid}") == today: continue
             try:
-                if fp and os.path.exists(fp): os.remove(fp)
-            except: pass
-            m.db_cfg_set("daily_last", today)
-            log.info("daily reminder sent to %s", ch_id)
-        except Exception as ex: log.error("daily task: %s", ex)
+                ch = bot.get_channel(int(ch_id)) or await bot.fetch_channel(int(ch_id))
+                if not ch:
+                    m.db_cfg_del(f"daily_channel:{gid}"); continue
+                targets.append((gid, ch))
+            except Exception as ex:
+                log.error("daily resolve %s: %s", ch_id, ex)
+        if not targets: return
+        from reminder import fetch_video, yt_dl
+        v = await fetch_video()
+        emb = discord.Embed(title="🕌 Daily Islamic Reminder", description=v["title"], colour=m.GOLD, timestamp=now)
+        emb.add_field(name="▶️ Source", value=f"[@{v['channel']}]({v['url']})")
+        fp = await asyncio.get_event_loop().run_in_executor(None, yt_dl, v["vid"])
+        ok_file = fp and os.path.exists(fp) and 500 < os.path.getsize(fp) < 25000000
+        for gid, ch in targets:
+            try:
+                if ok_file:
+                    await ch.send(embed=emb, file=discord.File(fp, "daily_reminder.mp4"))
+                else:
+                    # Separate URL (auto video embed) from the info embed
+                    await ch.send(content=m.koutube_url(v["url"]))
+                    await ch.send(embed=emb)
+                m.db_cfg_set(f"daily_last:{gid}", today)
+                log.info("daily reminder sent to %s (guild %s)", ch.id, gid)
+            except Exception as ex: log.error("daily task guild %s: %s", gid, ex)
+        try:
+            if fp and os.path.exists(fp): os.remove(fp)
+        except: pass
 
     @tasks.loop(minutes=1)
     async def quran_loop():
-        now = datetime.now(timezone.utc); ch_id = m.db_cfg_get("quran_channel")
-        if not ch_id or now.hour != 9 or now.minute != 0: return
+        now = datetime.now(timezone.utc)
+        if now.hour != m.QURAN_HOUR or now.minute != 0: return
         today = now.strftime("%Y-%m-%d")
-        if m.db_cfg_get("quran_last") == today: return
-        try:
-            ch = bot.get_channel(int(ch_id)) or await bot.fetch_channel(int(ch_id))
-            if not ch: return m.db_cfg_del("quran_channel")
-            s = random.randint(1, 114); a = random.randint(1, 7)
-            verses = fetch_quran(s, a, a, "en.sahih")
-            if not verses: return
-            sn = m.SNAMES.get(s, str(s))
-            emb = discord.Embed(title=f"{m.e('quran')} Daily Quran — {sn} ({s}:{a})", description=f"**{a}.** {verses[0][1]}"[:4096], colour=m.TEAL, timestamp=now)
-            emb.set_footer(text="TazkirahBot • Daily Quran • Saheeh International")
-            await ch.send(embed=emb); m.db_cfg_set("quran_last", today)
-        except Exception as ex: log.error("quran task: %s", ex)
+        for key, ch_id in m.db_cfg_all("quran_channel:").items():
+            gid = key.split(":", 1)[1]
+            if m.db_cfg_get(f"quran_last:{gid}") == today: continue
+            try:
+                ch = bot.get_channel(int(ch_id)) or await bot.fetch_channel(int(ch_id))
+                if not ch:
+                    m.db_cfg_del(f"quran_channel:{gid}"); continue
+                s = random.randint(1, 114); a = random.randint(1, 7)
+                verses = fetch_quran(s, a, a, "en.sahih")
+                if not verses: continue
+                sn = m.SNAMES.get(s, str(s))
+                emb = discord.Embed(title=f"{m.e('quran')} Daily Quran — {sn} ({s}:{a})", description=f"**{a}.** {verses[0][1]}"[:4096], colour=m.TEAL, timestamp=now)
+                emb.set_footer(text="TazkirahBot • Daily Quran • Saheeh International")
+                await ch.send(embed=emb)
+                m.db_cfg_set(f"quran_last:{gid}", today)
+            except Exception as ex: log.error("quran task guild %s: %s", gid, ex)
 
     @tasks.loop(minutes=1)
     async def hadith_loop():
-        now = datetime.now(timezone.utc); ch_id = m.db_cfg_get("hadith_channel")
-        if not ch_id or now.hour != 10 or now.minute != 0: return
+        now = datetime.now(timezone.utc)
+        if now.hour != m.HADITH_HOUR or now.minute != 0: return
         today = now.strftime("%Y-%m-%d")
-        if m.db_cfg_get("hadith_last") == today: return
-        try:
-            ch = bot.get_channel(int(ch_id)) or await bot.fetch_channel(int(ch_id))
-            if not ch: return m.db_cfg_del("hadith_channel")
-            num = random.randint(1, 5000); d = fetch_hadith("bukhari", num)
-            if not d: return
-            emb = discord.Embed(title=f"{m.e('star')} Daily Hadith — {d['book']}", colour=m.GOLD, timestamp=now)
-            emb.add_field(name=f"Hadith #{d['num']}", value=d["text"][:2000], inline=False)
-            emb.add_field(name=f"{m.e('shield')} Grading", value=d["grades"], inline=False)
-            emb.set_footer(text="TazkirahBot • Daily Hadith")
-            await ch.send(embed=emb); m.db_cfg_set("hadith_last", today)
-        except Exception as ex: log.error("hadith task: %s", ex)
+        for key, ch_id in m.db_cfg_all("hadith_channel:").items():
+            gid = key.split(":", 1)[1]
+            if m.db_cfg_get(f"hadith_last:{gid}") == today: continue
+            try:
+                ch = bot.get_channel(int(ch_id)) or await bot.fetch_channel(int(ch_id))
+                if not ch:
+                    m.db_cfg_del(f"hadith_channel:{gid}"); continue
+                lo, hi = (m.HADITH_RANGE + [1, 5000])[:2]
+                num = random.randint(lo, hi); d = fetch_hadith("bukhari", num)
+                if not d: continue
+                emb = discord.Embed(title=f"{m.e('star')} Daily Hadith — {d['book']}", colour=m.GOLD, timestamp=now)
+                emb.add_field(name=f"Hadith #{d['num']}", value=d["text"][:2000], inline=False)
+                emb.add_field(name=f"{m.e('shield')} Grading", value=d["grades"], inline=False)
+                emb.set_footer(text="TazkirahBot • Daily Hadith")
+                await ch.send(embed=emb)
+                m.db_cfg_set(f"hadith_last:{gid}", today)
+            except Exception as ex: log.error("hadith task guild %s: %s", gid, ex)
 
     @daily_loop.before_loop
     async def _b1(): await bot.wait_until_ready()
@@ -890,37 +900,40 @@ def setup_commands(bot):
     async def _b3(): await bot.wait_until_ready()
 
     daily_loop.start(); quran_loop.start(); hadith_loop.start()
+    asyncio.get_event_loop().create_task(_migrate_daily_cfg())
+
 
     # ─── STATS ───
+    def _stats_embed(guild):
+        n, c = m.db_cnt(), len(m.db_chs())
+        emb = discord.Embed(title=f"{m.e('chart')} TazkirahBot", colour=m.TEAL, timestamp=datetime.now(timezone.utc))
+        emb.add_field(name=f"{m.e('play')} Videos Sent", value=f"**{n}**", inline=True)
+        emb.add_field(name=f"{m.e('star')} Channels", value=f"**{c}**", inline=True)
+        emb.add_field(name=f"{m.e('shield')} Servers", value=f"**{len(bot.guilds)}**", inline=True)
+        emb.add_field(name=f"{m.e('clock')} Ping", value=f"**{round(bot.latency * 1000)}ms**", inline=True)
+        if guild:
+            gid = guild.id
+            d1, d2, d3 = (m.db_cfg_get(f"daily_channel:{gid}"), m.db_cfg_get(f"quran_channel:{gid}"), m.db_cfg_get(f"hadith_channel:{gid}"))
+        else:
+            d1, d2, d3 = (f"{len(m.db_cfg_all('daily_channel:'))} servers" if m.db_cfg_all("daily_channel:") else None,
+                          f"{len(m.db_cfg_all('quran_channel:'))} servers" if m.db_cfg_all("quran_channel:") else None,
+                          f"{len(m.db_cfg_all('hadith_channel:'))} servers" if m.db_cfg_all("hadith_channel:") else None)
+        emb.add_field(name="📅 Daily", value=f"<#{d1}>" if d1 and str(d1).isdigit() else (str(d1) if d1 else "Off"), inline=True)
+        emb.add_field(name=f"{m.e('quran')} Quran", value=f"<#{d2}>" if d2 and str(d2).isdigit() else (str(d2) if d2 else "Off"), inline=True)
+        emb.add_field(name=f"{m.e('star')} Hadith", value=f"<#{d3}>" if d3 and str(d3).isdigit() else (str(d3) if d3 else "Off"), inline=True)
+        emb.add_field(name="Commands", value="/reminder /hadith /quran /tafsir /dhikr /bookmarks /channels /stats /add /help", inline=False)
+        return emb
+
     @bot.command(name="stats")
     async def p_st(ctx):
-        n, c = m.db_cnt(), len(m.db_chs())
-        d1, d2, d3 = m.db_cfg_get("daily_channel"), m.db_cfg_get("quran_channel"), m.db_cfg_get("hadith_channel")
-        emb = discord.Embed(title=f"{m.e('chart')} TazkirahBot", colour=m.TEAL, timestamp=datetime.now(timezone.utc))
-        emb.add_field(name=f"{m.e('play')} Videos Sent", value=f"**{n}**", inline=True)
-        emb.add_field(name=f"{m.e('star')} Channels", value=f"**{c}**", inline=True)
-        emb.add_field(name=f"{m.e('shield')} Servers", value=f"**{len(bot.guilds)}**", inline=True)
-        emb.add_field(name=f"{m.e('clock')} Ping", value=f"**{round(bot.latency * 1000)}ms**", inline=True)
-        emb.add_field(name="📅 Daily", value=f"<#{d1}>" if d1 else "Off", inline=True)
-        emb.add_field(name=f"{m.e('quran')} Quran", value=f"<#{d2}>" if d2 else "Off", inline=True)
-        emb.add_field(name=f"{m.e('star')} Hadith", value=f"<#{d3}>" if d3 else "Off", inline=True)
-        emb.add_field(name="Commands", value="/reminder /hadith /quran /tafsir /dhikr /bookmarks /channels /stats /help", inline=False)
-        await ctx.send(embed=emb)
+        await ctx.send(embed=_stats_embed(ctx.guild))
 
     @bot.tree.command(name="stats", description="📊 View bot statistics")
+    @m.USER_APP
+    @m.DM_CTX
     async def s_st(i: discord.Interaction):
-        n, c = m.db_cnt(), len(m.db_chs())
-        d1, d2, d3 = m.db_cfg_get("daily_channel"), m.db_cfg_get("quran_channel"), m.db_cfg_get("hadith_channel")
-        emb = discord.Embed(title=f"{m.e('chart')} TazkirahBot", colour=m.TEAL, timestamp=datetime.now(timezone.utc))
-        emb.add_field(name=f"{m.e('play')} Videos Sent", value=f"**{n}**", inline=True)
-        emb.add_field(name=f"{m.e('star')} Channels", value=f"**{c}**", inline=True)
-        emb.add_field(name=f"{m.e('shield')} Servers", value=f"**{len(bot.guilds)}**", inline=True)
-        emb.add_field(name=f"{m.e('clock')} Ping", value=f"**{round(bot.latency * 1000)}ms**", inline=True)
-        emb.add_field(name="📅 Daily", value=f"<#{d1}>" if d1 else "Off", inline=True)
-        emb.add_field(name=f"{m.e('quran')} Quran", value=f"<#{d2}>" if d2 else "Off", inline=True)
-        emb.add_field(name=f"{m.e('star')} Hadith", value=f"<#{d3}>" if d3 else "Off", inline=True)
-        emb.add_field(name="Commands", value="/reminder /hadith /quran /tafsir /dhikr /bookmarks /channels /stats /help", inline=False)
-        await i.response.send_message(embed=emb)
+        await i.response.send_message(embed=_stats_embed(i.guild))
+
 
     # ─── HELP ───
     @bot.command(name="help", aliases=["commands"])
@@ -931,7 +944,7 @@ def setup_commands(bot):
             f"{m.e('play')} `!reminder` — Video", f"{m.e('star')} `!hadith Bukhari 1` — Hadith",
             f"{m.e('quran')} `!quran 17:9-12` — Quran", f"{m.e('book')} `!tafsir 2 255` — Tafsir",
             f"{m.e('chart')} `!stats` — Stats", f"{m.e('sparkle')} `!dhikr` — Dhikr",
-            f"{m.e('info')} `!help` — Menu"]), inline=False)
+            "🔗 `!add` — Invite Bot", f"{m.e('info')} `!help` — Menu"]), inline=False)
         emb.add_field(name=f"{m.e('crown')} Hadith", value=", ".join(k.title() for k in HMAP), inline=False)
         emb.add_field(name=f"{m.e('quran')} Quran", value=nl.join([f"{m.e('check')} 12 Translations", f"{m.e('mic')} 8 Reciters", f"{m.e('sparkle')} Copy & Arabic"]), inline=True)
         emb.add_field(name=f"{m.e('book')} Tafsir", value=nl.join(["7 Arabic + 3 English editions", "Ibn Kathir full tafsir"]), inline=True)
@@ -940,6 +953,8 @@ def setup_commands(bot):
         emb.set_footer(text="JazakAllah Khair • TazkirahBot"); await ctx.send(embed=emb)
 
     @bot.tree.command(name="help", description="ℹ️ Show help menu")
+    @m.USER_APP
+    @m.DM_CTX
     async def s_hlp(i: discord.Interaction):
         await i.response.defer()
         nl = chr(10)
@@ -948,7 +963,7 @@ def setup_commands(bot):
             f"{m.e('play')} `/reminder` — Video", f"{m.e('star')} `/hadith` — Hadith",
             f"{m.e('quran')} `/quran` — Quran", f"{m.e('book')} `/tafsir` — Tafsir",
             f"{m.e('chart')} `/stats` — Stats", f"{m.e('sparkle')} `/dhikr` — Dhikr",
-            f"{m.e('info')} `/help` — Menu"]), inline=False)
+            "🔗 `/add` — Invite Bot", f"{m.e('info')} `/help` — Menu"]), inline=False)
         emb.add_field(name=f"{m.e('crown')} Hadith", value=", ".join(k.title() for k in HMAP), inline=False)
         emb.add_field(name=f"{m.e('quran')} Quran", value=nl.join([f"{m.e('check')} 12 Translations", f"{m.e('mic')} 8 Reciters"]), inline=True)
         emb.add_field(name=f"{m.e('book')} Tafsir", value=nl.join(["7 Arabic + 3 English editions"]), inline=True)
@@ -961,4 +976,38 @@ def setup_commands(bot):
     async def p_ping(ctx): await ctx.send(embed=discord.Embed(title=f"{m.e('check')} Pong!", description=f"**{round(bot.latency * 1000)}ms**", colour=m.GREEN))
 
     @bot.tree.command(name="ping", description="⏳ Check bot latency")
+    @m.USER_APP
+    @m.DM_CTX
     async def s_ping(i: discord.Interaction): await i.response.send_message(embed=discord.Embed(title=f"{m.e('check')} Pong!", description=f"**{round(bot.latency * 1000)}ms**", colour=m.GREEN))
+
+    # ─── ADD / INVITE ───
+    def _add_embed_view():
+        perms = discord.Permissions(view_channel=True, send_messages=True, embed_links=True,
+                                    attach_files=True, read_message_history=True,
+                                    add_reactions=True, use_external_emojis=True)
+        cid = bot.user.id
+        server_url = f"https://discord.com/oauth2/authorize?client_id={cid}&permissions={perms.value}&integration_type=0&scope=bot+applications.commands"
+        user_url = f"https://discord.com/oauth2/authorize?client_id={cid}&integration_type=1&scope=applications.commands"
+        nl = chr(10)
+        emb = discord.Embed(title=f"{m.e('mosque')} Add TazkirahBot",
+            description="*Authentic Islamic reminders, Quran, Hadith & Tafsir — anywhere on Discord.*", colour=m.GOLD,
+            timestamp=datetime.now(timezone.utc))
+        emb.add_field(name=f"{m.e('shield')} Add to a Server", value="Full features + daily automated reminders, Quran & Hadith channels.", inline=False)
+        emb.add_field(name=f"{m.e('sparkle')} Install as Personal App", value="Use `/reminder` `/quran` `/hadith` `/tafsir` `/dhikr` — in your DMs, group chats, or any server!", inline=False)
+        emb.set_footer(text="JazakAllah Khair • TazkirahBot")
+        view = discord.ui.View(timeout=None)
+        view.add_item(discord.ui.Button(label="Add to Server", emoji="🕌", style=discord.ButtonStyle.link, url=server_url))
+        view.add_item(discord.ui.Button(label="Install as App", emoji="📱", style=discord.ButtonStyle.link, url=user_url))
+        return emb, view
+
+    @bot.command(name="add", aliases=["invite"])
+    async def p_add(ctx):
+        emb, view = _add_embed_view()
+        await ctx.send(embed=emb, view=view)
+
+    @bot.tree.command(name="add", description="🕌 Add TazkirahBot to your server or install as personal app")
+    @m.USER_APP
+    @m.DM_CTX
+    async def s_add(i: discord.Interaction):
+        emb, view = _add_embed_view()
+        await i.response.send_message(embed=emb, view=view)

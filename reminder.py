@@ -257,6 +257,8 @@ def setup_reminder(bot):
         except: pass
 
     @bot.tree.command(name="reminder", description="Get a random Islamic reminder video")
+    @m.USER_APP
+    @m.DM_CTX
     async def s_rem(i: discord.Interaction):
         log.info("/reminder from %s in %s", i.user, i.guild.name if i.guild else "DM")
         await i.response.defer(); await do_reminder(i, False)
