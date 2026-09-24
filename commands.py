@@ -205,6 +205,224 @@ class HadithView(discord.ui.View):
         txt = f"**{self.hd['book']}** — Hadith #{self.hd['num']}\n\n{self.hd['text']}\n\nGrading: {self.hd['grades']}"
         await i.response.send_message(f"```{txt[:1900]}```", ephemeral=True)
 
+# ═══════ RANDOM HADITH ═══════
+BUKH_MAX = 7563  # Sahih al-Bukhari total hadiths (all Sahih)
+RIYAD_REPO = "https://cdn.jsdelivr.net/gh/AhmedBaset/hadith-json@main/db/by_chapter/other_books/riyad_assalihin"
+RIYAD_RAW = "https://raw.githubusercontent.com/AhmedBaset/hadith-json/main/db/by_chapter/other_books/riyad_assalihin"
+
+def _fetch_bukhari_random():
+    for _ in range(3):
+        num = random.randint(1, BUKH_MAX)
+        d = fetch_hadith("bukhari", num)
+        if d:
+            return {"kind": "bukhari", "num": num, "source": "Sahih al-Bukhari", "book": "",
+                    "ref": f"Hadith #{d['num']}", "narrator": "", "text": d["text"],
+                    "grade": f"✅ {d['grades']}", "arabic": None}
+    return None
+
+def _riyad_grade(ar):
+    if "متفق عليه" in ar: return "✅ Sahih — Agreed upon (Al-Bukhari & Muslim)"
+    if "رواه مسلم" in ar: return "✅ Sahih — Muslim"
+    if "رواه البخاري" in ar: return "✅ Sahih — Al-Bukhari"
+    return "Riyad as-Salihin (Imam An-Nawawi)"
+
+def fetch_rhadith():
+    """Random Sahih hadith: 50% Sahih al-Bukhari, 50% Riyad as-Salihin (prefers Mutafaq Alayh)."""
+    if random.random() < 0.5:
+        return _fetch_bukhari_random()
+    ch = random.randint(1, 19)
+    j = m.http_get(f"{RIYAD_REPO}/{ch}.json") or m.http_get(f"{RIYAD_RAW}/{ch}.json")
+    hs = j.get("hadiths") if j else None
+    if hs:
+        shuffled = random.sample(hs, len(hs))
+        h = shuffled[0]
+        for cand in shuffled[:10]:  # prefer hadiths recorded in both Bukhari & Muslim
+            if "متفق عليه" in cand.get("arabic", ""): h = cand; break
+        eng = h.get("english", {})
+        return {"kind": "riyad", "num": h.get("idInBook"), "source": "Riyad as-Salihin",
+                "book": (j.get("chapter") or {}).get("english", ""),
+                "ref": f"Riyad as-Salihin {h.get('idInBook')}",
+                "narrator": (eng.get("narrator") or "").strip(), "text": (eng.get("text") or "").strip(),
+                "grade": _riyad_grade(h.get("arabic", "")), "arabic": h.get("arabic")}
+    return _fetch_bukhari_random()  # graceful fallback if Riyad source is down
+
+def rhadith_embed(d):
+    desc = d["text"][:2000]
+    if d.get("narrator"): desc = f"*{d['narrator']}*\n\n{desc}"
+    emb = discord.Embed(title=f"{m.e('star')} Random Hadith — {d['source']}", description=desc,
+                        colour=m.GOLD, timestamp=datetime.now(timezone.utc))
+    emb.add_field(name="📌 Reference", value=f"**{d['ref']}**" + (f"\n{d['book']}" if d.get("book") else ""), inline=True)
+    emb.add_field(name=f"{m.e('shield')} Authenticity", value=d["grade"][:1024], inline=True)
+    emb.set_footer(text="TazkirahBot • Random Sahih Hadith")
+    return emb
+
+class RHadithView(discord.ui.View):
+    def __init__(self, d):
+        super().__init__(timeout=300)
+        self.d = d
+
+    @discord.ui.button(label="🎲 New Random", style=discord.ButtonStyle.primary)
+    async def reroll(self, i: discord.Interaction, btn):
+        await i.response.defer()
+        d = await asyncio.get_event_loop().run_in_executor(None, fetch_rhadith)
+        if not d: return await i.followup.send(f"{m.e('cross')} Could not fetch a hadith. Try again.", ephemeral=True)
+        self.d = d
+        await i.edit_original_response(embed=rhadith_embed(d), view=self)
+
+    @discord.ui.button(label="🇸🇦 Arabic", style=discord.ButtonStyle.secondary)
+    async def arabic(self, i: discord.Interaction, btn):
+        await i.response.defer(ephemeral=True)
+        d = self.d; ar = d.get("arabic")
+        if not ar and d["kind"] == "bukhari":
+            dd = await asyncio.get_event_loop().run_in_executor(None, fetch_hadith, "bukhari", d["num"], "ara-bukhari")
+            ar = dd["text"] if dd else None
+        if not ar: return await i.followup.send(f"{m.e('cross')} Arabic not available.", ephemeral=True)
+        emb = discord.Embed(title=f"🇸🇦 {d['source']}", description=ar[:4096], colour=m.GOLD)
+        emb.set_footer(text=d["ref"])
+        await i.followup.send(embed=emb, ephemeral=True)
+
+    @discord.ui.button(label="📋 Copy", style=discord.ButtonStyle.secondary)
+    async def copy(self, i: discord.Interaction, btn):
+        d = self.d
+        txt = f"**{d['source']}** — {d['ref']}\n\n{d['text']}\n\nAuthenticity: {d['grade']}"
+        await i.response.send_message(f"```{txt[:1900]}```", ephemeral=True)
+
+# ═══════ RANDOM QURAN ═══════
+def _rq_fetch(s, a):
+    """Sync fetch a single verse (Saheeh Intl). Returns (surah_name, text)."""
+    verses = fetch_quran(s, a, a, TRANSLATIONS[m.DEFAULT_TRANSLATION])
+    return m.SNAMES.get(s, str(s)), (verses[0][1] if verses else None)
+
+def rq_embed(sn, s, a, text):
+    emb = discord.Embed(title=f"{m.e('quran')} {sn} ({s}:{a})",
+                        description=(text or "Verse unavailable, try another.")[:4096],
+                        colour=m.TEAL, timestamp=datetime.now(timezone.utc))
+    emb.set_footer(text=f"Ayah {a} of {m.ayah_max(s)} • Saheeh International")
+    return emb
+
+class RandomQuranView(discord.ui.View):
+    def __init__(self, s, a):
+        super().__init__(timeout=600)
+        self.s = s; self.a = a
+        rec_opts = [discord.SelectOption(label=n, value=n) for n in m.RECITERS]
+        self.listen = discord.ui.Select(placeholder="🎙️ Listen...", options=rec_opts[:25], row=0)
+        self.listen.callback = self.on_listen; self.add_item(self.listen)
+
+    async def _refresh(self, i):
+        await i.response.defer()
+        sn, text = await asyncio.get_event_loop().run_in_executor(None, _rq_fetch, self.s, self.a)
+        await i.edit_original_response(embed=rq_embed(sn, self.s, self.a, text), view=self)
+
+    @discord.ui.button(label="◀ Prev", style=discord.ButtonStyle.secondary, row=1)
+    async def prev(self, i: discord.Interaction, btn):
+        r = m.ref_prev(self.s, self.a)
+        if not r: return await i.response.send_message("Already at the first verse (Al-Fatihah 1:1).", ephemeral=True)
+        self.s, self.a = r; await self._refresh(i)
+
+    @discord.ui.button(label="🎲 Random", style=discord.ButtonStyle.primary, row=1)
+    async def reroll(self, i: discord.Interaction, btn):
+        self.s = random.randint(1, 114); self.a = random.randint(1, m.ayah_max(self.s))
+        await self._refresh(i)
+
+    @discord.ui.button(label="Next ▶", style=discord.ButtonStyle.secondary, row=1)
+    async def next(self, i: discord.Interaction, btn):
+        r = m.ref_next(self.s, self.a)
+        if not r: return await i.response.send_message("Already at the last verse (An-Nas 114:6).", ephemeral=True)
+        self.s, self.a = r; await self._refresh(i)
+
+    @discord.ui.button(label="🇸🇦 Arabic", style=discord.ButtonStyle.secondary, row=2)
+    async def arabic(self, i: discord.Interaction, btn):
+        await i.response.defer(ephemeral=True)
+        verses = await asyncio.get_event_loop().run_in_executor(None, fetch_quran_arabic_fast, self.s, self.a, self.a)
+        txt = verses[0][1] if verses else "Arabic unavailable"
+        sn = m.SNAMES.get(self.s, str(self.s))
+        emb = discord.Embed(title=f"🇸🇦 {sn} ({self.s}:{self.a})", description=txt[:4096], colour=m.GOLD)
+        await i.followup.send(embed=emb, ephemeral=True)
+
+    async def on_listen(self, i: discord.Interaction):
+        name = self.listen.values[0]; await i.response.defer()
+        url = make_audio_url(name, self.s, self.a)
+        data = m.http_get(url, raw=True)
+        sn = m.SNAMES.get(self.s, str(self.s))
+        if data and len(data) > 100:
+            emb = discord.Embed(title=f"{m.e('mic')} {name}", description=f"Surah {sn} ({self.s}:{self.a})", colour=m.PURPLE)
+            emb.set_footer(text="EveryAyah.com")
+            await i.followup.send(embed=emb, file=discord.File(io.BytesIO(data), f"{self.s:03d}{self.a:03d}.mp3"))
+        else:
+            await i.followup.send(embed=discord.Embed(title=f"{m.e('mic')} {name}", description="Audio unavailable.", colour=m.RED))
+
+# ═══════ SEARCH ═══════
+_AR_RE = re.compile(r"[؀-ۿ]")
+def search_quran_api(q):
+    """Search the Quran via alquran.cloud. Arabic queries search the Arabic text, else English (Saheeh Intl)."""
+    from urllib.parse import quote
+    ed = "quran-simple" if _AR_RE.search(q) else "en.sahih"
+    d = m.http_get(f"https://api.alquran.cloud/v1/search/{quote(q)}/all/{ed}")
+    if not d or d.get("code") != 200: return None, 0
+    items = []
+    for mch in d.get("data", {}).get("matches", [])[:5]:
+        sn, an = mch["surah"]["number"], mch["numberInSurah"]
+        items.append((f"{mch['surah']['englishName']} ({sn}:{an}) — quran.com",
+                      f"{mch['text'][:300]}\n[Open verse](https://quran.com/{sn}:{an})"))
+    return items, d.get("data", {}).get("count", 0)
+
+def search_hadith_api(q):
+    """Search hadith via sunnah.com (through the jina.ai markdown reader). Returns (items, total)."""
+    link_re = re.compile(r"\[([^\]]*)\]\((https://sunnah\.com/[^)]+)\)")
+    def _clean(s):
+        s = link_re.sub(r"\1", s)
+        s = s.replace("\\_", "").replace("**", "").strip()
+        while "__" in s: s = s.replace("__", "_")
+        return s.strip("*_ \n")
+    def _walk_up(seg):
+        """English snippet = lines directly above the Arabic block."""
+        lines = seg.split("\n"); idx = len(lines) - 1
+        while idx >= 0 and (not lines[idx].strip() or _AR_RE.search(lines[idx])): idx -= 1
+        chunk = []
+        while idx >= 0:
+            ln = lines[idx].strip()
+            if _AR_RE.search(ln): break
+            if not ln and chunk: break
+            if ln: chunk.append(_clean(ln))
+            if sum(len(c) for c in chunk) > 350: break
+            idx -= 1
+        return " ".join(reversed(chunk))[:350]
+    try:
+        from urllib.parse import quote
+        req_url = "https://r.jina.ai/https://sunnah.com/search?q=" + quote(q)
+        raw = m.http_get(req_url, raw=True)
+        if not raw: return None, 0
+        txt = raw.decode("utf-8", "replace")
+    except Exception:
+        return None, 0
+    total = 0
+    mt = re.search(r"Showing [\d,]+\s*-\s*[\d,]+\s*of\s*([\d,]+)", txt)
+    if mt: total = int(mt.group(1).replace(",", ""))
+    marker_re = re.compile(r"\*\*Reference\*\*:\[(?P<ref>[^\]]+)\]\((?P<url>https://sunnah\.com/[^)]+)\)|(?P<alt>Sunnah\.com reference:)")
+
+    items = []
+    for mk in marker_re.finditer(txt):
+        if len(items) >= 5: break
+        ref, url = mk.group("ref"), mk.group("url")
+        if not ref:  # Bulugh-style result: take the nearest named collection link above instead
+            up = txt[max(0, mk.start() - 4000):mk.start()]
+            links = [ln for ln in link_re.findall(up) if ln[0].strip()]
+            if not links: continue
+            ref, url = links[-1]
+            ref = ref.split(" - ")[0]  # drop Arabic book name from breadcrumb
+        snippet = _walk_up(txt[:mk.start()])
+        if snippet: items.append((ref.strip(), f"{snippet}\n[Read hadith]({url})"))
+    return items, total
+
+def search_embed(icon, kind, q, items, total, note):
+    emb = discord.Embed(title=f"{icon} {kind} Search — “{q[:50]}”", colour=m.GOLD, timestamp=datetime.now(timezone.utc))
+    if items:
+        for head, snip in items: emb.add_field(name=head[:256], value=snip[:600] or "—", inline=False)
+    else:
+        emb.description = f"{m.e('cross')} No results for **{q}**."
+    emb.set_footer(text=f"{total} total match(es) • {note}")
+    return emb
+
 # ═══════ DHIKR ═══════
 DHIKR_FILE = os.path.join(os.path.dirname(__file__), "dhikr.json")
 _DHIKR = json.load(open(DHIKR_FILE)) if os.path.exists(DHIKR_FILE) else []
@@ -592,6 +810,85 @@ def setup_commands(bot):
         d = random.choice(_DHIKR)
         await i.followup.send(embed=_dhikr_embed(d), view=DhikrView())
 
+    # ─── RANDOM HADITH ───
+    @bot.command(name="rhadith", aliases=["rh"])
+    async def p_rhad(ctx):
+        a = await ack(ctx, "Finding a Sahih hadith...")
+        d = fetch_rhadith()
+        try: await a.delete()
+        except: pass
+        if not d: return await ctx.send(embed=discord.Embed(title=f"{m.e('cross')} Error", description="Could not fetch a hadith. Try again.", colour=m.RED))
+        await ctx.send(embed=rhadith_embed(d), view=RHadithView(d))
+
+    @bot.tree.command(name="rhadith", description="⭐ Random Sahih hadith from Bukhari or Riyad as-Salihin")
+    @m.USER_APP
+    @m.DM_CTX
+    async def s_rhad(i: discord.Interaction):
+        await i.response.defer()
+        d = await asyncio.get_event_loop().run_in_executor(None, fetch_rhadith)
+        if not d: return await i.followup.send(embed=discord.Embed(title=f"{m.e('cross')} Error", description="Could not fetch a hadith. Try again.", colour=m.RED))
+        await i.followup.send(embed=rhadith_embed(d), view=RHadithView(d))
+
+    # ─── RANDOM QURAN ───
+    @bot.command(name="rquran", aliases=["rq"])
+    async def p_rq(ctx):
+        a = await ack(ctx, "Finding a verse...")
+        s = random.randint(1, 114); ay = random.randint(1, m.ayah_max(s))
+        sn, text = _rq_fetch(s, ay)
+        try: await a.delete()
+        except: pass
+        await ctx.send(embed=rq_embed(sn, s, ay, text), view=RandomQuranView(s, ay))
+
+    @bot.tree.command(name="rquran", description="📖 Random Quranic verse — listen, browse next/previous")
+    @m.USER_APP
+    @m.DM_CTX
+    async def s_rq(i: discord.Interaction):
+        await i.response.defer()
+        s = random.randint(1, 114); ay = random.randint(1, m.ayah_max(s))
+        sn, text = await asyncio.get_event_loop().run_in_executor(None, _rq_fetch, s, ay)
+        await i.followup.send(embed=rq_embed(sn, s, ay, text), view=RandomQuranView(s, ay))
+
+    # ─── SEARCH ───
+    @bot.command(name="search", aliases=["find", "se"])
+    async def p_search(ctx, *, q=""):
+        p = q.strip().split(None, 1)
+        if not p: return await ctx.send(embed=discord.Embed(title=f"{m.e('cross')} Usage",
+            description="`!search quran <text>` or `!search hadith <text>`\nExample: `!search hadith Arsh`", colour=m.RED))
+        kind = "quran"
+        if p[0].lower() in ("hadith", "h", "hadis"):
+            kind = "hadith"; query = p[1].strip() if len(p) > 1 else ""
+        else:
+            if p[0].lower() in ("quran", "q"): query = p[1].strip() if len(p) > 1 else ""
+            else: query = q.strip()
+        if not query: return await ctx.send(embed=discord.Embed(title=f"{m.e('cross')} Usage",
+            description=f"Missing search text. Example: `!search {kind} Arsh`", colour=m.RED))
+        a = await ack(ctx, f"Searching {kind} for “{query}”...")
+        if kind == "quran":
+            items, total = await asyncio.get_event_loop().run_in_executor(None, search_quran_api, query)
+            emb = search_embed(m.e("quran"), "Quran", query, items, total, "alquran.cloud")
+        else:
+            items, total = await asyncio.get_event_loop().run_in_executor(None, search_hadith_api, query)
+            emb = search_embed(m.e("star"), "Hadith", query, items, total, "sunnah.com")
+        try: await a.delete()
+        except: pass
+        await ctx.send(embed=emb)
+
+    @bot.tree.command(name="search", description="🔍 Search the Quran or Hadith (e.g. /search Quran Arsh)")
+    @app_commands.describe(source="What to search", query="Search text, e.g. Arsh")
+    @app_commands.choices(source=[app_commands.Choice(name="📖 Quran", value="quran"),
+                                  app_commands.Choice(name="⭐ Hadith", value="hadith")])
+    @m.USER_APP
+    @m.DM_CTX
+    async def s_search(i: discord.Interaction, source: app_commands.Choice[str], query: str):
+        await i.response.defer()
+        if source.value == "quran":
+            items, total = await asyncio.get_event_loop().run_in_executor(None, search_quran_api, query)
+            emb = search_embed(m.e("quran"), "Quran", query, items, total, "alquran.cloud")
+        else:
+            items, total = await asyncio.get_event_loop().run_in_executor(None, search_hadith_api, query)
+            emb = search_embed(m.e("star"), "Hadith", query, items, total, "sunnah.com")
+        await i.followup.send(embed=emb)
+
     # ─── BOOKMARKS ───
     @bot.command(name="bookmarks", aliases=["bm", "saved"])
     async def p_bm(ctx, *, q=""):
@@ -921,7 +1218,7 @@ def setup_commands(bot):
         emb.add_field(name="📅 Daily", value=f"<#{d1}>" if d1 and str(d1).isdigit() else (str(d1) if d1 else "Off"), inline=True)
         emb.add_field(name=f"{m.e('quran')} Quran", value=f"<#{d2}>" if d2 and str(d2).isdigit() else (str(d2) if d2 else "Off"), inline=True)
         emb.add_field(name=f"{m.e('star')} Hadith", value=f"<#{d3}>" if d3 and str(d3).isdigit() else (str(d3) if d3 else "Off"), inline=True)
-        emb.add_field(name="Commands", value="/reminder /hadith /quran /tafsir /dhikr /bookmarks /channels /stats /add /help", inline=False)
+        emb.add_field(name="Commands", value="/reminder /hadith /quran /tafsir /dhikr /rhadith /rquran /search /bookmarks /channels /stats /add /help", inline=False)
         return emb
 
     @bot.command(name="stats")
@@ -944,7 +1241,8 @@ def setup_commands(bot):
             f"{m.e('play')} `!reminder` — Video", f"{m.e('star')} `!hadith Bukhari 1` — Hadith",
             f"{m.e('quran')} `!quran 17:9-12` — Quran", f"{m.e('book')} `!tafsir 2 255` — Tafsir",
             f"{m.e('chart')} `!stats` — Stats", f"{m.e('sparkle')} `!dhikr` — Dhikr",
-            "🔗 `!add` — Invite Bot", f"{m.e('info')} `!help` — Menu"]), inline=False)
+            "🎲 `!rhadith` — Random Sahih Hadith", "🎲 `!rquran` — Random Verse",
+            "🔍 `!search hadith Arsh` — Search", "🔗 `!add` — Invite Bot", f"{m.e('info')} `!help` — Menu"]), inline=False)
         emb.add_field(name=f"{m.e('crown')} Hadith", value=", ".join(k.title() for k in HMAP), inline=False)
         emb.add_field(name=f"{m.e('quran')} Quran", value=nl.join([f"{m.e('check')} 12 Translations", f"{m.e('mic')} 8 Reciters", f"{m.e('sparkle')} Copy & Arabic"]), inline=True)
         emb.add_field(name=f"{m.e('book')} Tafsir", value=nl.join(["7 Arabic + 3 English editions", "Ibn Kathir full tafsir"]), inline=True)
@@ -963,7 +1261,8 @@ def setup_commands(bot):
             f"{m.e('play')} `/reminder` — Video", f"{m.e('star')} `/hadith` — Hadith",
             f"{m.e('quran')} `/quran` — Quran", f"{m.e('book')} `/tafsir` — Tafsir",
             f"{m.e('chart')} `/stats` — Stats", f"{m.e('sparkle')} `/dhikr` — Dhikr",
-            "🔗 `/add` — Invite Bot", f"{m.e('info')} `/help` — Menu"]), inline=False)
+            "🎲 `/rhadith` — Random Sahih Hadith", "🎲 `/rquran` — Random Verse",
+            "🔍 `/search` — Quran & Hadith Search", "🔗 `/add` — Invite Bot", f"{m.e('info')} `/help` — Menu"]), inline=False)
         emb.add_field(name=f"{m.e('crown')} Hadith", value=", ".join(k.title() for k in HMAP), inline=False)
         emb.add_field(name=f"{m.e('quran')} Quran", value=nl.join([f"{m.e('check')} 12 Translations", f"{m.e('mic')} 8 Reciters"]), inline=True)
         emb.add_field(name=f"{m.e('book')} Tafsir", value=nl.join(["7 Arabic + 3 English editions"]), inline=True)

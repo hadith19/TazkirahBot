@@ -2,7 +2,7 @@
 
 > *Authentic Islamic reminders from Quran & Sunnah.*  
 > **Prefix:** `!` | **Slash Commands:** `/`  
-> **16 slash commands** | **3 daily automation loops** | **46 authentic dhikrs** | **12 Quran translations** | **8 reciters** | **10 tafsir editions**
+> **19 slash commands** | **3 daily automation loops** | **46 authentic dhikrs** | **12 Quran translations** | **8 reciters** | **10 tafsir editions**
 
 ---
 
@@ -34,7 +34,7 @@ All public slash commands work **everywhere** — servers, the bot's DMs, **and 
 
 | Command | Works in other DMs? |
 |---------|--------------------|
-| `/reminder` `/quran` `/hadith` `/tafsir` `/dhikr` `/bookmarks` `/channels` `/stats` `/help` `/ping` `/add` | ✅ Yes (user-installable) |
+| `/reminder` `/quran` `/hadith` `/tafsir` `/dhikr` `/rhadith` `/rquran` `/search` `/bookmarks` `/channels` `/stats` `/help` `/ping` `/add` | ✅ Yes (user-installable) |
 | `/chadd` `/chremove` `/dailychannel` `/quranchannel` `/hadithchannel` | ❌ Server only |
 
 **How to install as a personal app:**
@@ -164,6 +164,42 @@ DB_PATH=reminders.db
 | Tazkirul Quran | quranapi.pages.dev |
 
 > 📄 **Pagination:** ◀ Prev | Page X/Y | Next ▶ navigation buttons for long tafsirs.
+
+---
+
+### 🎲 Random Sahih Hadith
+| Command | Description |
+|---------|-------------|
+| `!rhadith` / `!rh` | Random Sahih hadith from **Sahih al-Bukhari** or **Riyad as-Salihin** |
+| `/rhadith` | Slash version |
+
+**Source mix:** 50% Sahih al-Bukhari (all Sahih) • 50% Riyad as-Salihin — prefers hadiths **agreed upon** by Bukhari & Muslim.
+
+**Buttons:** 🎲 New Random | 🇸🇦 Arabic | 📋 Copy
+
+---
+
+### 🎲 Random Quran Verse
+| Command | Description |
+|---------|-------------|
+| `!rquran` / `!rq` | Random Quranic verse (Saheeh International) |
+| `/rquran` | Slash version |
+
+**Controls:** 🎙️ Listen (8 reciters, per-ayah audio) | ◀ Prev / Next ▶ (crosses surah boundaries) | 🎲 Random | 🇸🇦 Arabic
+
+---
+
+### 🔍 Search
+| Command | Description |
+|---------|-------------|
+| `!search quran <text>` | Search the Quran (English or Arabic query) |
+| `!search hadith <text>` | Search hadith via sunnah.com |
+| `/search source query` | Slash version with Quran/Hadith picker |
+
+**Examples:** `/search Quran Arsh` • `/search Hadith Arsh` • `/search Quran العرش`
+
+**Quran results:** top 5 matches with verse text + quran.com links (searches Arabic text automatically when the query is Arabic).
+**Hadith results:** top 5 matches with snippets + sunnah.com links, powered by the sunnah.com search index (shows total match count).
 
 ---
 
