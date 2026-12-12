@@ -2,7 +2,7 @@
 
 > *Authentic Islamic reminders from Quran & Sunnah.*  
 > **Prefix:** `!` | **Slash Commands:** `/`  
-> **19 slash commands** | **3 daily automation loops** | **46 authentic dhikrs** | **12 Quran translations** | **8 reciters** | **10 tafsir editions**
+> **20 slash commands** | **3 daily automation loops** | **46 authentic dhikrs** | **12 Quran translations** | **8 reciters** | **10 tafsir editions**
 
 ---
 
@@ -164,6 +164,14 @@ DB_PATH=reminders.db
 | Tazkirul Quran | quranapi.pages.dev |
 
 > 📄 **Pagination:** ◀ Prev | Page X/Y | Next ▶ navigation buttons for long tafsirs.
+
+---
+
+### 📚 Fatwa search
+
+Use `!fatwa <question>` or `/fatwa` to find related English fatwas from [al-fatawa.com](https://al-fatawa.com). The bot displays the site's text, scholar and source link. Use the dropdown to choose another result and the buttons to read long responses. Search matches may not answer your exact question; check the complete source.
+
+Example: `!fatwa What are conditions of Islam`
 
 ---
 

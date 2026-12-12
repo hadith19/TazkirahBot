@@ -642,6 +642,39 @@ def setup_commands(bot):
     OWN = commands.check(lambda c: c.author.id == m.OWNER_ID)
     OWN_S = app_commands.check(lambda i: i.user.id == m.OWNER_ID)
 
+    # ─── FATWA: search existing English fatwas, not generated advice ───
+    from fatwa import FatwaView, lookup as lookup_fatwa
+
+    async def fatwa_result(query, user_id, send):
+        query = query.strip()
+        if not query or len(query) > 300:
+            return await send("Please provide a question of 1–300 characters. Example: `!fatwa conditions of Islam`.")
+        try:
+            results = await lookup_fatwa(query)
+        except Exception:
+            log.exception("al-fatawa search failed")
+            return await send("The al-fatawa search service is unavailable right now. Please try again later.")
+        if not results:
+            return await send("No related English fatwas found. Try different keywords.")
+        view = FatwaView(results, user_id)
+        await send(content="Related search result — please check that it answers your question:",
+                   embed=view.embed(), view=view, allowed_mentions=discord.AllowedMentions.none())
+
+    @bot.command(name="fatwa")
+    async def p_fatwa(ctx, *, question=""):
+        if not question.strip():
+            return await ctx.send("Usage: `!fatwa <your question>`")
+        async with ctx.typing():
+            await fatwa_result(question, ctx.author.id, ctx.send)
+
+    @bot.tree.command(name="fatwa", description="Search English fatwas from al-fatawa.com")
+    @app_commands.describe(question="Your question or keywords")
+    @m.USER_APP
+    @m.DM_CTX
+    async def s_fatwa(i: discord.Interaction, question: str):
+        await i.response.defer()
+        await fatwa_result(question, i.user.id, i.followup.send)
+
     # ─── HADITH ───
     @bot.command(name="hadith", aliases=["hd"])
     async def p_had(ctx, *, q=""):
@@ -1242,7 +1275,7 @@ def setup_commands(bot):
             f"{m.e('quran')} `!quran 17:9-12` — Quran", f"{m.e('book')} `!tafsir 2 255` — Tafsir",
             f"{m.e('chart')} `!stats` — Stats", f"{m.e('sparkle')} `!dhikr` — Dhikr",
             "🎲 `!rhadith` — Random Sahih Hadith", "🎲 `!rquran` — Random Verse",
-            "🔍 `!search hadith Arsh` — Search", "🔗 `!add` — Invite Bot", f"{m.e('info')} `!help` — Menu"]), inline=False)
+            "🔍 `!search hadith Arsh` — Search", "📚 `!fatwa <question>` — Search fatwas", "🔗 `!add` — Invite Bot", f"{m.e('info')} `!help` — Menu"]), inline=False)
         emb.add_field(name=f"{m.e('crown')} Hadith", value=", ".join(k.title() for k in HMAP), inline=False)
         emb.add_field(name=f"{m.e('quran')} Quran", value=nl.join([f"{m.e('check')} 12 Translations", f"{m.e('mic')} 8 Reciters", f"{m.e('sparkle')} Copy & Arabic"]), inline=True)
         emb.add_field(name=f"{m.e('book')} Tafsir", value=nl.join(["7 Arabic + 3 English editions", "Ibn Kathir full tafsir"]), inline=True)
@@ -1262,7 +1295,7 @@ def setup_commands(bot):
             f"{m.e('quran')} `/quran` — Quran", f"{m.e('book')} `/tafsir` — Tafsir",
             f"{m.e('chart')} `/stats` — Stats", f"{m.e('sparkle')} `/dhikr` — Dhikr",
             "🎲 `/rhadith` — Random Sahih Hadith", "🎲 `/rquran` — Random Verse",
-            "🔍 `/search` — Quran & Hadith Search", "🔗 `/add` — Invite Bot", f"{m.e('info')} `/help` — Menu"]), inline=False)
+            "🔍 `/search` — Quran & Hadith Search", "📚 `/fatwa` — Search fatwas", "🔗 `/add` — Invite Bot", f"{m.e('info')} `/help` — Menu"]), inline=False)
         emb.add_field(name=f"{m.e('crown')} Hadith", value=", ".join(k.title() for k in HMAP), inline=False)
         emb.add_field(name=f"{m.e('quran')} Quran", value=nl.join([f"{m.e('check')} 12 Translations", f"{m.e('mic')} 8 Reciters"]), inline=True)
         emb.add_field(name=f"{m.e('book')} Tafsir", value=nl.join(["7 Arabic + 3 English editions"]), inline=True)
