@@ -1,6 +1,6 @@
 import asyncio
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, AsyncMock, MagicMock
 from book_reader import BookReader, load_book, scan_url
 
 class BookTests(unittest.TestCase):
@@ -17,6 +17,36 @@ class BookTests(unittest.TestCase):
         data = {'files': [dict(self.file, pageBase='https://example.com/test')]}
         with patch('book_reader.get_json', return_value=data):
             with self.assertRaises(ValueError): load_book(1)
+
+    def test_page_loads_before_message_changes(self):
+        async def run():
+            view = BookReader(1, [{'n': 1, 'title': 'Test'}], self.book)
+            interaction = MagicMock()
+            interaction.response.defer = AsyncMock()
+            interaction.edit_original_response = AsyncMock()
+            interaction.followup.send = AsyncMock()
+            with patch('book_reader.fetch_scan', return_value=b'\xff\xd8\xfftest'):
+                await view.change_page(interaction, page=4)
+            self.assertEqual(view.page, 4)
+            interaction.response.defer.assert_awaited_once()
+            kwargs = interaction.edit_original_response.await_args.kwargs
+            self.assertEqual(str(kwargs['embed'].image.url), 'attachment://page.jpg')
+            self.assertEqual(len(kwargs['attachments']), 1)
+        asyncio.run(run())
+
+    def test_failed_load_keeps_original_page(self):
+        async def run():
+            view = BookReader(1, [{'n': 1, 'title': 'Test'}], self.book)
+            interaction = MagicMock()
+            interaction.response.defer = AsyncMock()
+            interaction.edit_original_response = AsyncMock()
+            interaction.followup.send = AsyncMock()
+            with patch('book_reader.fetch_scan', side_effect=OSError('offline')):
+                await view.change_page(interaction, page=4)
+            self.assertEqual(view.page, 1)
+            interaction.edit_original_response.assert_not_awaited()
+            interaction.followup.send.assert_awaited_once()
+        asyncio.run(run())
 
     def test_view_initializes(self):
         async def run():

@@ -169,7 +169,7 @@ DB_PATH=reminders.db
 
 ### 📖 Book reader
 
-Use `!book` or `/book` to browse the Know Your Creed library. Choose a book and its edition or explanation from the dropdowns, then use **Go to page** or the previous/next buttons to display a page scan. Page numbers are scan numbers and may differ from the printed book. Images are provided by [Know Your Creed](https://know-your-creed.surge.sh/).
+Use `!book` or `/book` to browse the Know Your Creed library. Each scan is fetched before the reader updates; the previous page remains visible if loading fails. Choose a book and its edition or explanation from the dropdowns, then use **Go to page** or the previous/next buttons to display a page scan. Page numbers are scan numbers and may differ from the printed book. Images are provided by [Know Your Creed](https://know-your-creed.surge.sh/).
 
 ---
 
@@ -292,6 +292,12 @@ Example: `!fatwa What are conditions of Islam`
 | ⭐ Hadith | 10:00 AM | Random Sahih Bukhari hadith |
 
 > All three `/` slash versions available with autocomplete.
+
+---
+
+### 🛡️ Server list (Owner only)
+
+`!servers` privately DMs the bot owner the server count, names, IDs and 24-hour invite links. A server is marked unavailable when the bot lacks permission to create an invite. The bot owner must have DMs enabled.
 
 ---
 

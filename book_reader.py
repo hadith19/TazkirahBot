@@ -1,6 +1,7 @@
 """Discord reader for Know Your Creed's public book-scan API."""
 import asyncio
 import json
+import io
 import logging
 import urllib.request
 from urllib.parse import urlparse
@@ -42,6 +43,25 @@ def scan_url(file, page):
         raise ValueError('Page out of range')
     return f"{file['pageBase'].rstrip('/')}/{page:03d}.jpg"
 
+MAX_SCAN_BYTES = 7_000_000
+
+def fetch_scan(file, page):
+    """Fetch a bounded JPEG before changing the displayed Discord message."""
+    req = urllib.request.Request(scan_url(file, page), headers={'User-Agent': 'TazkirahBot/1.0', 'Accept': 'image/jpeg'})
+    with urllib.request.urlopen(req, timeout=20) as response:
+        final = urlparse(response.geturl())
+        if final.scheme != 'https' or final.hostname not in {'kuc-books-1.surge.sh', 'kuc-books-2.surge.sh', 'kuc-books-3.surge.sh'}:
+            raise ValueError('Unexpected image host')
+        if response.headers.get_content_type() != 'image/jpeg':
+            raise ValueError('Scan is not a JPEG')
+        raw = response.read(MAX_SCAN_BYTES + 1)
+    if len(raw) > MAX_SCAN_BYTES or not raw.startswith(b'\xff\xd8\xff'):
+        raise ValueError('Invalid or oversized JPEG scan')
+    return raw
+
+def scan_file(data):
+    return discord.File(io.BytesIO(data), filename='page.jpg')
+
 class PageModal(discord.ui.Modal, title='Go to page'):
     page_input = discord.ui.TextInput(label='Page number (scan number)', placeholder='e.g. 12', max_length=6)
     def __init__(self, reader):
@@ -54,9 +74,7 @@ class PageModal(discord.ui.Modal, title='Go to page'):
                 raise ValueError
         except ValueError:
             return await interaction.response.send_message(f"Enter a page number from 1 to {self.reader.current_file['pages']}.", ephemeral=True)
-        self.reader.page = page
-        self.reader.update_buttons()
-        await interaction.response.edit_message(embed=self.reader.embed(), view=self.reader)
+        await self.reader.change_page(interaction, page=page)
 
 class BookReader(discord.ui.View):
     def __init__(self, owner_id, books, selected_book):
@@ -66,6 +84,7 @@ class BookReader(discord.ui.View):
         self.book = selected_book
         self.file_index = 0
         self.page = 1
+        self.lock = asyncio.Lock()
         self.book_select = discord.ui.Select(placeholder='Choose a book', row=0, options=[
             discord.SelectOption(label=b['title'][:100], value=str(b['n']),
                                  description=(b.get('author') or 'Know Your Creed')[:100],
@@ -91,11 +110,11 @@ class BookReader(discord.ui.View):
         self.prev_page.disabled = self.page <= 1
         self.next_page.disabled = self.page >= self.current_file['pages']
 
-    def embed(self):
+    def embed(self, attached=False):
         f = self.current_file
         e = discord.Embed(title=self.book['title'][:256],
             description=f"**{f['name'][:500]}**\nPage {self.page} of {f['pages']} (scan number)", colour=0x1ABC9C)
-        e.set_image(url=scan_url(f, self.page))
+        e.set_image(url='attachment://page.jpg' if attached else scan_url(f, self.page))
         e.set_footer(text='Know Your Creed • Image scan; scan numbering may differ from printed page numbers')
         return e
 
@@ -105,34 +124,42 @@ class BookReader(discord.ui.View):
             return False
         return True
 
-    async def choose_book(self, interaction):
+    async def change_page(self, interaction, *, page=None, delta=None, book_id=None, file_index=None):
+        # Acknowledge immediately, then leave the old page visible until the new image is ready.
         await interaction.response.defer()
-        try:
-            book = await asyncio.to_thread(load_book, int(self.book_select.values[0]))
-        except Exception:
-            log.exception('Unable to load book')
-            return await interaction.followup.send('Could not load that book. Please try again.', ephemeral=True)
-        self.book = book
-        self.file_index = 0
-        self.page = 1
-        for option in self.book_select.options:
-            option.default = option.value == str(book['n'])
-        self.file_select.options = self.file_options()
-        self.update_buttons()
-        await interaction.edit_original_response(embed=self.embed(), view=self)
+        async with self.lock:
+            previous_state = (self.book, self.file_index, self.page)
+            try:
+                book = await asyncio.to_thread(load_book, book_id) if book_id is not None else self.book
+                index = 0 if book_id is not None else (file_index if file_index is not None else self.file_index)
+                target = book['files'][index]
+                new_page = 1 if book_id is not None or file_index is not None else (self.page + delta if delta is not None else page)
+                data = await asyncio.to_thread(fetch_scan, target, new_page)
+                self.book, self.file_index, self.page = book, index, new_page
+                for option in self.book_select.options:
+                    option.default = option.value == str(book['n'])
+                self.file_select.options = self.file_options()
+                self.update_buttons()
+                await interaction.edit_original_response(embed=self.embed(attached=True), view=self,
+                                                         attachments=[scan_file(data)])
+            except Exception:
+                self.book, self.file_index, self.page = previous_state
+                self.file_select.options = self.file_options()
+                for option in self.book_select.options:
+                    option.default = option.value == str(self.book['n'])
+                self.update_buttons()
+                log.exception('Unable to load book page')
+                await interaction.followup.send('Could not load that page. The current page has not changed; please try again.', ephemeral=True)
+
+    async def choose_book(self, interaction):
+        await self.change_page(interaction, book_id=int(self.book_select.values[0]))
 
     async def choose_file(self, interaction):
-        self.file_index = int(self.file_select.values[0])
-        self.page = 1
-        self.file_select.options = self.file_options()
-        self.update_buttons()
-        await interaction.response.edit_message(embed=self.embed(), view=self)
+        await self.change_page(interaction, file_index=int(self.file_select.values[0]))
 
     @discord.ui.button(label='◀ Previous', style=discord.ButtonStyle.secondary, row=2)
     async def prev_page(self, interaction, button):
-        self.page -= 1
-        self.update_buttons()
-        await interaction.response.edit_message(embed=self.embed(), view=self)
+        await self.change_page(interaction, delta=-1)
 
     @discord.ui.button(label='Go to page', style=discord.ButtonStyle.primary, row=2)
     async def go_page(self, interaction, button):
@@ -140,6 +167,4 @@ class BookReader(discord.ui.View):
 
     @discord.ui.button(label='Next ▶', style=discord.ButtonStyle.secondary, row=2)
     async def next_page(self, interaction, button):
-        self.page += 1
-        self.update_buttons()
-        await interaction.response.edit_message(embed=self.embed(), view=self)
+        await self.change_page(interaction, delta=1)

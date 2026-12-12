@@ -18,6 +18,21 @@ class FatwaTests(unittest.TestCase):
     def test_query_reformulation(self):
         self.assertIn('meaning of islam', query_variants('what is islam?'))
 
+    def test_natural_question_rewrites_and_synonyms(self):
+        variants = query_variants('if I do wudu wrong')
+        self.assertIn('wudu validity', variants)
+        self.assertIn('wudu invalid', variants)
+        self.assertIn('wudu limbs', variants)
+        self.assertIn('wudu validity', query_variants('what if I do ablution incorrectly'))
+
+    def test_mistake_related_titles_rank_above_unrelated_wudu(self):
+        query = 'if I do wudu wrong'
+        relevant = {'title': 'Does omitting the basmalah in wudu invalidate it?', 'text': 'Question: wudu'}
+        incidental = {'title': 'Renewing wudu after trimming nails', 'text': 'Question: wudu'}
+        unrelated = {'title': 'A mistake while fasting', 'text': 'Question: fasting'}
+        self.assertGreater(score_result(relevant, query), score_result(incidental, query))
+        self.assertEqual(score_result(unrelated, query), 0)
+
     def test_definition_preferred(self):
         relevant = {'title': 'The Meaning of Islam', 'text': 'Question: What is Islam?'}
         tangential = {'title': 'What is your response to those who have entered Islam?', 'text': 'Question: groups'}

@@ -642,8 +642,55 @@ def setup_commands(bot):
     OWN = commands.check(lambda c: c.author.id == m.OWNER_ID)
     OWN_S = app_commands.check(lambda i: i.user.id == m.OWNER_ID)
 
+    # ─── OWNER-ONLY SERVER INVENTORY ───
+    @bot.command(name="servers")
+    async def p_servers(ctx):
+        if not m.OWNER_ID or ctx.author.id != m.OWNER_ID:
+            return await ctx.send("This command is for the bot owner only.", delete_after=10)
+        # Never publish server names or invite links in a shared channel.
+        try:
+            dm = await ctx.author.create_dm()
+            await dm.send("Preparing your private server list and invite links…")
+        except discord.HTTPException:
+            return await ctx.send("I could not DM you. Please enable DMs and try again.", delete_after=15)
+        if ctx.guild:
+            await ctx.send("I'll send the server list to your DMs.", delete_after=15)
+        lines = []
+        for guild in sorted(bot.guilds, key=lambda g: g.name.casefold()):
+            invite_url = None
+            me = guild.me
+            if me:
+                for channel in guild.text_channels:
+                    perms = channel.permissions_for(me)
+                    if not (perms.view_channel and perms.create_instant_invite):
+                        continue
+                    try:
+                        invite = await channel.create_invite(max_age=86400, max_uses=0, unique=True,
+                                                             reason="Owner requested a server inventory")
+                        invite_url = str(invite.url)
+                        break
+                    except (discord.Forbidden, discord.HTTPException):
+                        continue
+            name = discord.utils.escape_markdown(guild.name).replace("\n", " ")[:120]
+            lines.append(f"• **{name}** (`{guild.id}`) — {invite_url or 'No invite permission'}")
+        header = f"**Servers: {len(bot.guilds)}**\nInvites expire in 24 hours; unavailable if I lack permission.\n\n"
+        chunks = []
+        current = header
+        for line in lines:
+            if len(current) + len(line) + 1 > 1900:
+                chunks.append(current)
+                current = ""
+            current += line + "\n"
+        if current:
+            chunks.append(current)
+        try:
+            for chunk in chunks:
+                await dm.send(chunk, allowed_mentions=discord.AllowedMentions.none())
+        except discord.HTTPException:
+            log.exception("Could not DM server inventory to owner")
+
     # ─── BOOK SCANS ───
-    from book_reader import BookReader, load_library, load_book
+    from book_reader import BookReader, load_library, load_book, fetch_scan, scan_file
 
     async def show_book_reader(user_id, send):
         try:
@@ -652,7 +699,9 @@ def setup_commands(bot):
                 return await send("The book library is empty or unavailable. Please try again later.")
             book = await asyncio.to_thread(load_book, books[0]['n'])
             view = BookReader(user_id, books, book)
-            await send(embed=view.embed(), view=view, allowed_mentions=discord.AllowedMentions.none())
+            data = await asyncio.to_thread(fetch_scan, view.current_file, 1)
+            await send(embed=view.embed(attached=True), file=scan_file(data), view=view,
+                       allowed_mentions=discord.AllowedMentions.none())
         except Exception:
             log.exception('Unable to open Know Your Creed reader')
             await send("The book library is unavailable right now. Please try again later.")
@@ -684,7 +733,7 @@ def setup_commands(bot):
         if not results:
             return await send("No related English fatwas found. Try different keywords.")
         view = FatwaView(results, user_id)
-        await send(content="Related search result — please check that it answers your question:",
+        await send(content="Related fatwas (not a personalised ruling). Results may address a specific situation; choose a result or add more details to your question.",
                    embed=view.embed(), view=view, allowed_mentions=discord.AllowedMentions.none())
 
     @bot.command(name="fatwa")
@@ -1307,7 +1356,7 @@ def setup_commands(bot):
         emb.add_field(name=f"{m.e('quran')} Quran", value=nl.join([f"{m.e('check')} 12 Translations", f"{m.e('mic')} 8 Reciters", f"{m.e('sparkle')} Copy & Arabic"]), inline=True)
         emb.add_field(name=f"{m.e('book')} Tafsir", value=nl.join(["7 Arabic + 3 English editions", "Ibn Kathir full tafsir"]), inline=True)
         if ctx.author.id == m.OWNER_ID:
-            emb.add_field(name=f"{m.e('crown')} Owner", value=nl.join([f"{m.e('check')} `!chadd` / `!chremove`", "📅 `!dailychannel` / `!quranchannel` / `!hadithchannel`"]), inline=False)
+            emb.add_field(name=f"{m.e('crown')} Owner", value=nl.join([f"{m.e('check')} `!chadd` / `!chremove` / `!servers`", "📅 `!dailychannel` / `!quranchannel` / `!hadithchannel`"]), inline=False)
         emb.set_footer(text="JazakAllah Khair • TazkirahBot"); await ctx.send(embed=emb)
 
     @bot.tree.command(name="help", description="ℹ️ Show help menu")

@@ -11,7 +11,15 @@ import discord
 
 log = logging.getLogger('TazkirahBot')
 BASE = 'https://al-fatawa.com'
-STOP = frozenset('what are is the a an of in for to on and how does can do i my'.split())
+STOP = frozenset('what are is the a an of in for to on and how does can do i my if did doing it me we you when that this with'.split())
+
+# The source often uses different spellings and terminology than a user's question.
+TERM_ALIASES = {'wudhu': 'wudu', 'wudoo': 'wudu', 'wudooʾ': 'wudu', 'ablution': 'wudu',
+                'salah': 'prayer', 'salat': 'prayer', 'salaah': 'prayer',
+                'sawm': 'fasting', 'fast': 'fasting', 'fasts': 'fasting',
+                'travelling': 'traveling', 'travel': 'traveling',
+                'mistakes': 'mistake', 'mistaken': 'mistake', 'incorrect': 'wrong',
+                'incorrectly': 'wrong', 'improper': 'wrong', 'mistake': 'wrong'}
 
 class TextExtractor(HTMLParser):
     def __init__(self):
@@ -33,16 +41,20 @@ def clean_html(value):
     parser.feed(value or '')
     return parser.text()
 
+def tokens(text):
+    words = re.findall(r"[^\W_]+", text.casefold())
+    return [TERM_ALIASES.get(w, w) for w in words if w not in STOP]
+
 def query_variants(question):
-    """Keep the original question and search a few natural-language rewrites."""
+    """Try the actual question, natural rewrites, then bounded topic searches."""
     question = re.sub(r'\s+', ' ', question).strip(' ?!.,')
     variants = [question]
     match = re.match(r'^(?:what\s+(?:is|are)|define|explain)\s+(.+)$', question, re.I)
+    terms = list(dict.fromkeys(tokens(question)))
     if match:
         topic = match.group(1).strip(' ?!.,')
         if topic:
             variants.append('meaning of ' + topic)
-            # The original phrase can be too restrictive for the site's index.
             if len(topic.split()) > 1:
                 variants.append(topic)
     else:
@@ -52,10 +64,15 @@ def query_variants(question):
         keywords = ' '.join(words)
         if keywords and keywords.casefold() != question.casefold():
             variants.append(keywords)
-    return list(dict.fromkeys(v for v in variants if v))[:3]
-
-def tokens(text):
-    return [w for w in re.findall(r"[^\W_]+", text.casefold()) if w not in STOP]
+        subjects = [t for t in terms if t not in {'wrong', 'invalid', 'valid', 'validity'}]
+        if 'wrong' in terms and subjects:
+            topic = ' '.join(subjects[:3])
+            variants.extend([topic + ' validity', topic + ' invalid'])
+            if 'wudu' in subjects:
+                variants.append('wudu limbs')
+        elif len(terms) > 1:
+            variants.append(' '.join(terms[:3]))
+    return list(dict.fromkeys(v for v in variants if v))[:5]
 
 def score_result(row, query):
     """Lexical ranking, not a guarantee that a result answers the question."""
@@ -64,6 +81,9 @@ def score_result(row, query):
     title_set = set(title_tokens)
     if not terms:
         return 0
+    subject_terms = terms - {'wrong', 'valid', 'validity', 'invalid'}
+    if subject_terms and not (subject_terms & title_set):
+        return 0
     overlap = len(terms & title_set)
     if not overlap:
         return 0
@@ -71,6 +91,12 @@ def score_result(row, query):
     # Prefer titles focused on the subject, not incidental mentions in long titles.
     score += 5 * overlap / max(1, len(title_tokens))
     title = row['title'].casefold()
+    # Common phrasing for mistakes in worship, without treating a search hit as a ruling.
+    if 'wrong' in terms and subject_terms & title_set:
+        if re.search(r'\b(?:mistake|error|omits?|omitted|omitting|leaves? out|left|forgot|forgets?|insufficient|incomplete|unwashed|incorrect)\b', title):
+            score += 7
+        elif re.search(r'\b(?:valid|validity|invalid|invalidate[sd]?)\b', title):
+            score += 3
     definition = re.match(r'^(?:what\s+(?:is|are)|define|explain)\s+(.+)$', query.strip(' ?!.,'), re.I)
     if definition:
         topic = definition.group(1).casefold().strip(' ?!.,')
