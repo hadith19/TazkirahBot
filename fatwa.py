@@ -33,33 +33,103 @@ def clean_html(value):
     parser.feed(value or '')
     return parser.text()
 
+def query_variants(question):
+    """Keep the original question and search a few natural-language rewrites."""
+    question = re.sub(r'\s+', ' ', question).strip(' ?!.,')
+    variants = [question]
+    match = re.match(r'^(?:what\s+(?:is|are)|define|explain)\s+(.+)$', question, re.I)
+    if match:
+        topic = match.group(1).strip(' ?!.,')
+        if topic:
+            variants.append('meaning of ' + topic)
+            # The original phrase can be too restrictive for the site's index.
+            if len(topic.split()) > 1:
+                variants.append(topic)
+    else:
+        words = question.split()
+        while len(words) > 1 and words[0].casefold().strip('.,?!') in STOP:
+            words.pop(0)
+        keywords = ' '.join(words)
+        if keywords and keywords.casefold() != question.casefold():
+            variants.append(keywords)
+    return list(dict.fromkeys(v for v in variants if v))[:3]
+
+def tokens(text):
+    return [w for w in re.findall(r"[^\W_]+", text.casefold()) if w not in STOP]
+
+def score_result(row, query):
+    """Lexical ranking, not a guarantee that a result answers the question."""
+    terms = set(tokens(query))
+    title_tokens = tokens(row['title'])
+    title_set = set(title_tokens)
+    if not terms:
+        return 0
+    overlap = len(terms & title_set)
+    if not overlap:
+        return 0
+    score = 8 * overlap / len(terms)
+    # Prefer titles focused on the subject, not incidental mentions in long titles.
+    score += 5 * overlap / max(1, len(title_tokens))
+    title = row['title'].casefold()
+    definition = re.match(r'^(?:what\s+(?:is|are)|define|explain)\s+(.+)$', query.strip(' ?!.,'), re.I)
+    if definition:
+        topic = definition.group(1).casefold().strip(' ?!.,')
+        escaped = re.escape(topic)
+        if re.search(r'\b(?:the\s+)?(?:meaning|definition|concept)\s+of\s+' + escaped + r'\b', title):
+            score += 12
+        if re.search(r'^what\s+(?:is|are)\s+(?:the\s+)?' + escaped + r'\s*[?.!]*$', title):
+            score += 12
+        elif re.search(r'\bwhat\s+(?:is|are)\s+' + escaped + r'\s*[?.!]', title):
+            score += 6
+    question_part = re.split(r'(?i)(?:the\s+)?answer\s*:', row['text'], maxsplit=1)[0]
+    qwords = set(tokens(question_part[:700]))
+    score += 2 * len(terms & qwords) / len(terms)
+    return score
+
 def search_fatawa(query):
-    params = urllib.parse.urlencode({'query': query, 'mode': 'advanced',
-        'scholars': json.dumps(['baz', 'uthaymeen', 'albani', 'fawzan', 'lajna']),
-        'page': 1, 'lang': 'en'})
-    req = urllib.request.Request(BASE + '/api/search?' + params,
-                                 headers={'Accept': 'application/json', 'User-Agent': 'TazkirahBot/1.0'})
-    with urllib.request.urlopen(req, timeout=15) as response:
-        data = json.load(response)
-    if not isinstance(data, dict) or not isinstance(data.get('results'), list):
-        raise ValueError('Unexpected al-fatawa response')
-    results = []
-    for row in data['results']:
-        if not isinstance(row, dict):
+    all_rows = []
+    errors = 0
+    variants = query_variants(query)
+    for variant in variants:
+        params = urllib.parse.urlencode({'query': variant, 'mode': 'advanced',
+            'scholars': json.dumps(['baz', 'uthaymeen', 'albani', 'fawzan', 'lajna']),
+            'page': 1, 'lang': 'en'})
+        req = urllib.request.Request(BASE + '/api/search?' + params,
+                                     headers={'Accept': 'application/json', 'User-Agent': 'TazkirahBot/1.0'})
+        try:
+            with urllib.request.urlopen(req, timeout=10) as response:
+                data = json.load(response)
+            if not isinstance(data, dict) or not isinstance(data.get('results'), list):
+                raise ValueError('Unexpected al-fatawa response')
+        except (OSError, ValueError):
+            errors += 1
+            log.warning('al-fatawa search request failed', exc_info=True)
             continue
-        path = row.get('path') or ''
-        if not isinstance(path, str) or not path.startswith('/en/fatwa/') or path.startswith('//'):
+        for row in data['results']:
+            if not isinstance(row, dict):
+                continue
+            path = row.get('path') or ''
+            if not isinstance(path, str) or not re.match(r'^/en/fatwa/\d+/', path):
+                continue
+            title = clean_html(row.get('title') or '')
+            text = clean_html(row.get('fatwa') or '')
+            if title and text:
+                all_rows.append({'title': title, 'text': text,
+                    'scholar': clean_html(row.get('scholar') or '') or 'Not specified',
+                    'url': BASE + path, 'id': re.match(r'^/en/fatwa/(\d+)/', path).group(1)})
+    if errors == len(variants):
+        raise RuntimeError('All al-fatawa search requests failed')
+    # Deduplicate same fatwa ID and exact text across search variants.
+    seen_ids, seen_text = set(), set()
+    unique = []
+    for row in all_rows:
+        normalized = re.sub(r'\s+', ' ', row['text'].casefold()).strip()
+        if row['id'] in seen_ids or normalized in seen_text:
             continue
-        title = clean_html(row.get('title') or '')
-        text = clean_html(row.get('fatwa') or '')
-        if title and text:
-            results.append({'title': title, 'text': text, 'scholar': clean_html(row.get('scholar') or '') or 'Not specified', 'url': BASE + path})
-    # Prioritize title matches, but make no claim that any result answers the query.
-    words = {w for w in re.findall(r'[^\W_]+', query.casefold()) if w not in STOP}
-    def relevance(row):
-        tokens = set(re.findall(r'[^\W_]+', row['title'].casefold()))
-        return len(words & tokens)
-    return sorted(results, key=relevance, reverse=True)[:10]
+        seen_ids.add(row['id']); seen_text.add(normalized)
+        unique.append(row)
+    ranked = sorted(unique, key=lambda row: score_result(row, query), reverse=True)
+    return [row for row in ranked if score_result(row, query) > 0][:10]
 
 def split_text(text, size=3500):
     chunks = []
@@ -129,13 +199,4 @@ class FatwaView(discord.ui.View):
         await interaction.response.edit_message(embed=self.embed(), view=self)
 
 async def lookup(query):
-    results = await asyncio.to_thread(search_fatawa, query)
-    if not results:
-        # Natural-language questions sometimes return no results; retry meaningful keywords.
-        words = query.strip(' ?!.,').split()
-        while len(words) > 1 and words[0].casefold().strip('.,?!') in STOP:
-            words.pop(0)
-        keywords = ' '.join(words).strip(' ?!.,')
-        if keywords and keywords.casefold() != query.strip(' ?!.,').casefold():
-            results = await asyncio.to_thread(search_fatawa, keywords)
-    return results
+    return await asyncio.to_thread(search_fatawa, query)

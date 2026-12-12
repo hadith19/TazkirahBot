@@ -642,6 +642,33 @@ def setup_commands(bot):
     OWN = commands.check(lambda c: c.author.id == m.OWNER_ID)
     OWN_S = app_commands.check(lambda i: i.user.id == m.OWNER_ID)
 
+    # ─── BOOK SCANS ───
+    from book_reader import BookReader, load_library, load_book
+
+    async def show_book_reader(user_id, send):
+        try:
+            books = await asyncio.to_thread(load_library)
+            if not books:
+                return await send("The book library is empty or unavailable. Please try again later.")
+            book = await asyncio.to_thread(load_book, books[0]['n'])
+            view = BookReader(user_id, books, book)
+            await send(embed=view.embed(), view=view, allowed_mentions=discord.AllowedMentions.none())
+        except Exception:
+            log.exception('Unable to open Know Your Creed reader')
+            await send("The book library is unavailable right now. Please try again later.")
+
+    @bot.command(name="book")
+    async def p_book(ctx):
+        async with ctx.typing():
+            await show_book_reader(ctx.author.id, ctx.send)
+
+    @bot.tree.command(name="book", description="📚 Browse book scans and open a page")
+    @m.USER_APP
+    @m.DM_CTX
+    async def s_book(i: discord.Interaction):
+        await i.response.defer()
+        await show_book_reader(i.user.id, i.followup.send)
+
     # ─── FATWA: search existing English fatwas, not generated advice ───
     from fatwa import FatwaView, lookup as lookup_fatwa
 
@@ -1275,7 +1302,7 @@ def setup_commands(bot):
             f"{m.e('quran')} `!quran 17:9-12` — Quran", f"{m.e('book')} `!tafsir 2 255` — Tafsir",
             f"{m.e('chart')} `!stats` — Stats", f"{m.e('sparkle')} `!dhikr` — Dhikr",
             "🎲 `!rhadith` — Random Sahih Hadith", "🎲 `!rquran` — Random Verse",
-            "🔍 `!search hadith Arsh` — Search", "📚 `!fatwa <question>` — Search fatwas", "🔗 `!add` — Invite Bot", f"{m.e('info')} `!help` — Menu"]), inline=False)
+            "🔍 `!search hadith Arsh` — Search", "📚 `!fatwa <question>` — Search fatwas", "📖 `!book` — Read book scans", "🔗 `!add` — Invite Bot", f"{m.e('info')} `!help` — Menu"]), inline=False)
         emb.add_field(name=f"{m.e('crown')} Hadith", value=", ".join(k.title() for k in HMAP), inline=False)
         emb.add_field(name=f"{m.e('quran')} Quran", value=nl.join([f"{m.e('check')} 12 Translations", f"{m.e('mic')} 8 Reciters", f"{m.e('sparkle')} Copy & Arabic"]), inline=True)
         emb.add_field(name=f"{m.e('book')} Tafsir", value=nl.join(["7 Arabic + 3 English editions", "Ibn Kathir full tafsir"]), inline=True)
@@ -1295,7 +1322,7 @@ def setup_commands(bot):
             f"{m.e('quran')} `/quran` — Quran", f"{m.e('book')} `/tafsir` — Tafsir",
             f"{m.e('chart')} `/stats` — Stats", f"{m.e('sparkle')} `/dhikr` — Dhikr",
             "🎲 `/rhadith` — Random Sahih Hadith", "🎲 `/rquran` — Random Verse",
-            "🔍 `/search` — Quran & Hadith Search", "📚 `/fatwa` — Search fatwas", "🔗 `/add` — Invite Bot", f"{m.e('info')} `/help` — Menu"]), inline=False)
+            "🔍 `/search` — Quran & Hadith Search", "📚 `/fatwa` — Search fatwas", "📖 `/book` — Read book scans", "🔗 `/add` — Invite Bot", f"{m.e('info')} `/help` — Menu"]), inline=False)
         emb.add_field(name=f"{m.e('crown')} Hadith", value=", ".join(k.title() for k in HMAP), inline=False)
         emb.add_field(name=f"{m.e('quran')} Quran", value=nl.join([f"{m.e('check')} 12 Translations", f"{m.e('mic')} 8 Reciters"]), inline=True)
         emb.add_field(name=f"{m.e('book')} Tafsir", value=nl.join(["7 Arabic + 3 English editions"]), inline=True)

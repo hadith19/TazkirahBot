@@ -2,7 +2,7 @@
 
 > *Authentic Islamic reminders from Quran & Sunnah.*  
 > **Prefix:** `!` | **Slash Commands:** `/`  
-> **20 slash commands** | **3 daily automation loops** | **46 authentic dhikrs** | **12 Quran translations** | **8 reciters** | **10 tafsir editions**
+> **21 slash commands** | **3 daily automation loops** | **46 authentic dhikrs** | **12 Quran translations** | **8 reciters** | **10 tafsir editions**
 
 ---
 
@@ -164,6 +164,12 @@ DB_PATH=reminders.db
 | Tazkirul Quran | quranapi.pages.dev |
 
 > 📄 **Pagination:** ◀ Prev | Page X/Y | Next ▶ navigation buttons for long tafsirs.
+
+---
+
+### 📖 Book reader
+
+Use `!book` or `/book` to browse the Know Your Creed library. Choose a book and its edition or explanation from the dropdowns, then use **Go to page** or the previous/next buttons to display a page scan. Page numbers are scan numbers and may differ from the printed book. Images are provided by [Know Your Creed](https://know-your-creed.surge.sh/).
 
 ---
 
