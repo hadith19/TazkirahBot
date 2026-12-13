@@ -220,6 +220,7 @@ async def do_reminder(target, is_ctx):
                 if is_ctx: await target.reply(embed=emb, file=fl, view=ReminderView(v))
                 else: await target.followup.send(embed=emb, file=fl, view=ReminderView(v))
                 sent = True
+                m.db_video_sent()
                 log.info("do_reminder: video sent %d bytes for %s", sz, v["vid"])
             except Exception as ex:
                 log.error("do_reminder: discord send fail for %s: %s", v["vid"], str(ex)[:150])
@@ -233,9 +234,11 @@ async def do_reminder(target, is_ctx):
         log.warning("do_reminder: FALLBACK koutube URL for %s -> %s", v["vid"], kurl)
         if is_ctx:
             await target.reply(content=kurl, view=ReminderView(v))
+            m.db_video_sent()
             await target.send(embed=emb)
         else:
             await target.followup.send(content=kurl, view=ReminderView(v))
+            m.db_video_sent()
             await target.followup.send(embed=emb)
 
     try:

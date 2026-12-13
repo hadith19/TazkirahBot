@@ -31,6 +31,15 @@ def release_review(user_id, claim):
         c.execute('DELETE FROM feedback_cooldowns WHERE user_id=? AND sent_at=?', (user_id, claim))
         c.commit()
 
+def record_rating(user_id, submitted_at, stars):
+    """Record each successful review exactly once; do not store private note text."""
+    if stars not in (1, 2, 3, 4, 5):
+        raise ValueError('Rating must be 1–5')
+    with closing(sqlite3.connect(m.DB, timeout=10)) as c:
+        c.execute('INSERT OR IGNORE INTO feedback_reviews(user_id, submitted_at, stars) VALUES (?, ?, ?)',
+                  (user_id, submitted_at, stars))
+        c.commit()
+
 def cooldown_message(next_time):
     return f'You can send your next review <t:{int(next_time)}:R>.'
 
@@ -101,6 +110,9 @@ class FeedbackView(discord.ui.View):
         if self.busy:
             return await interaction.response.send_message('Your review is already being sent.', ephemeral=True)
         self.busy = True
+        # Keep the delivered and recorded review identical even if another click
+        # changes the panel while the owner DM is being sent.
+        rating, note = self.rating, self.note
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
             ok, value = claim_review(interaction.user.id)
@@ -116,9 +128,9 @@ class FeedbackView(discord.ui.View):
                 raise ValueError('OWNER_ID is not configured')
             owner = interaction.client.get_user(m.OWNER_ID) or await interaction.client.fetch_user(m.OWNER_ID)
             user = interaction.user
-            emb = discord.Embed(title='📨 New bot feedback', description=self.note[:1000], colour=m.GOLD,
+            emb = discord.Embed(title='📨 New bot feedback', description=note[:1000], colour=m.GOLD,
                                 timestamp=datetime.fromtimestamp(value, tz=timezone.utc))
-            emb.add_field(name='Rating', value=f'{self.rating}/5 ' + '⭐' * self.rating, inline=False)
+            emb.add_field(name='Rating', value=f'{rating}/5 ' + '⭐' * rating, inline=False)
             emb.add_field(name='User', value=f'{discord.utils.escape_markdown(str(user))[:200]}\nID: `{user.id}`\n[View profile](https://discord.com/users/{user.id})', inline=False)
             emb.add_field(name='Reply command (use in bot DM)', value=f'`!feedback owner {user.id} <your message>`', inline=False)
             emb.set_footer(text='Feedback submitted • UTC')
@@ -131,6 +143,14 @@ class FeedbackView(discord.ui.View):
                 log.exception('Could not release feedback cooldown')
             self.busy = False
             return await interaction.followup.send('Could not deliver your review to the developer. Please try again later.', ephemeral=True)
+        # Record only after the owner receives the review. If SQLite fails here,
+        # don't pretend the DM failed and risk sending the same review twice.
+        stats_saved = True
+        try:
+            record_rating(interaction.user.id, value, rating)
+        except sqlite3.Error:
+            stats_saved = False
+            log.exception('Feedback was delivered but its rating could not be saved')
         # Only successful owner DMs consume the cooldown.
         for child in self.children:
             child.disabled = True
@@ -139,4 +159,4 @@ class FeedbackView(discord.ui.View):
             await interaction.message.edit(embed=self.embed(), view=self)
         except discord.HTTPException:
             log.warning('Could not disable submitted feedback panel')
-        await interaction.followup.send('Thank you! Your review was sent to the developer.', ephemeral=True)
+        await interaction.followup.send('Thank you! Your review was sent to the developer.' if stats_saved else 'Your review was sent, but the rating could not be added to stats. Please let the developer know.', ephemeral=True)

@@ -19,6 +19,7 @@ class FeedbackDatabaseTests(unittest.TestCase):
         main.DB = os.path.join(self.tmp.name, 'bot.db')
         with sqlite3.connect(main.DB) as c:
             c.execute('CREATE TABLE feedback_cooldowns(user_id INTEGER PRIMARY KEY, sent_at INTEGER NOT NULL)')
+            c.execute('CREATE TABLE feedback_reviews(user_id INTEGER NOT NULL, submitted_at INTEGER NOT NULL, stars INTEGER NOT NULL, PRIMARY KEY(user_id, submitted_at))')
     def tearDown(self):
         main.DB = self.old_db
         self.tmp.cleanup()
@@ -46,6 +47,7 @@ class FeedbackUITests(unittest.IsolatedAsyncioTestCase):
         main.DB = os.path.join(self.tmp.name, 'bot.db'); main.OWNER_ID = 42
         with sqlite3.connect(main.DB) as c:
             c.execute('CREATE TABLE feedback_cooldowns(user_id INTEGER PRIMARY KEY, sent_at INTEGER NOT NULL)')
+            c.execute('CREATE TABLE feedback_reviews(user_id INTEGER NOT NULL, submitted_at INTEGER NOT NULL, stars INTEGER NOT NULL, PRIMARY KEY(user_id, submitted_at))')
         self.bot = main.TazkirahBot()
         await self.bot.__aenter__()
         setup_reminder(self.bot); setup_commands(self.bot)
@@ -76,6 +78,7 @@ class FeedbackUITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(emb.description, 'Very helpful')
         self.assertTrue(any('123' in f.value for f in emb.fields))
         self.assertFalse(claim_review(123)[0])
+        self.assertEqual(main.db_feedback_stats(), (1, 5.0))
         self.assertTrue(all(b.disabled for b in view.children))
     async def test_failed_owner_delivery_releases_cooldown(self):
         view = FeedbackView(123); view.rating = 2; view.note = 'Needs fixing'
@@ -84,6 +87,7 @@ class FeedbackUITests(unittest.IsolatedAsyncioTestCase):
         with self.assertLogs('TazkirahBot', level='ERROR'):
             await view.send_review.callback(i)
         self.assertTrue(claim_review(123)[0])
+        self.assertEqual(main.db_feedback_stats(), (0, None))
     async def test_non_owner_cannot_reply(self):
         ctx = MagicMock(); ctx.author.id = 99; ctx.send = AsyncMock()
         await self.bot.get_command('feedback').callback(ctx, text='owner 123 Hello')

@@ -1,6 +1,7 @@
 """TazkirahBot — Main entry point | 512MB/1GB Optimised"""
 import os, sys, gc, re, ssl, json, io, logging, sqlite3, time as _time, subprocess
 from datetime import datetime, timezone
+from contextlib import closing
 from dotenv import load_dotenv
 
 load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
@@ -121,6 +122,11 @@ with sqlite3.connect(DB) as c:
     c.execute("CREATE TABLE IF NOT EXISTS config(key TEXT PRIMARY KEY, value TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS tickets(user_id INTEGER PRIMARY KEY, msg_count INTEGER DEFAULT 0, created TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS feedback_cooldowns(user_id INTEGER PRIMARY KEY, sent_at INTEGER NOT NULL)")
+    c.execute("CREATE TABLE IF NOT EXISTS feedback_reviews(user_id INTEGER NOT NULL, submitted_at INTEGER NOT NULL, stars INTEGER NOT NULL CHECK(stars BETWEEN 1 AND 5), PRIMARY KEY(user_id, submitted_at))")
+    c.execute("CREATE TABLE IF NOT EXISTS metrics(key TEXT PRIMARY KEY, value INTEGER NOT NULL)")
+    # Preserve the previously displayed counter as an approximate starting value;
+    # the legacy table tracked unique discoveries and was capped, not actual sends.
+    c.execute("INSERT OR IGNORE INTO metrics(key, value) SELECT 'videos_sent', COUNT(*) FROM sent")
     c.execute("CREATE TABLE IF NOT EXISTS bookmarks(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, vid TEXT NOT NULL, title TEXT, custom_title TEXT, url TEXT, channel TEXT, saved TEXT, UNIQUE(user_id, vid))")
     if not c.execute("SELECT COUNT(*) FROM channels").fetchone()[0]:
         for ch in DEFAULT_CHANNELS:
@@ -145,7 +151,24 @@ def db_save(vid, title, url, ch):
         if excess > 0: c.execute("DELETE FROM sent WHERE vid IN (SELECT vid FROM sent ORDER BY sent ASC LIMIT ?)", (excess,))
         c.commit()
 def db_cnt():
-    with sqlite3.connect(DB) as c: return c.execute("SELECT COUNT(*) FROM sent").fetchone()[0]
+    with closing(sqlite3.connect(DB)) as c:
+        row = c.execute("SELECT value FROM metrics WHERE key='videos_sent'").fetchone()
+        return row[0] if row else 0
+
+def db_video_sent():
+    """Count a successful reminder video or fallback link; atomic across writers."""
+    try:
+        with closing(sqlite3.connect(DB, timeout=10)) as c:
+            c.execute("INSERT INTO metrics(key, value) VALUES('videos_sent', 1) ON CONFLICT(key) DO UPDATE SET value=value+1")
+            c.commit()
+    except sqlite3.Error:
+        # Never retry the Discord message merely because counting failed.
+        log.exception("Could not persist video-sent metric")
+
+def db_feedback_stats():
+    with closing(sqlite3.connect(DB)) as c:
+        count, average = c.execute("SELECT COUNT(*), AVG(stars) FROM feedback_reviews").fetchone()
+        return count, average
 def db_cfg_set(k, v):
     with sqlite3.connect(DB) as c: c.execute("INSERT OR REPLACE INTO config VALUES(?,?)", (k, str(v))); c.commit()
 def db_cfg_get(k):

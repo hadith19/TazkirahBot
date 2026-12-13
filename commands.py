@@ -722,6 +722,32 @@ def setup_commands(bot):
         except discord.HTTPException:
             log.exception("Could not DM server inventory to owner")
 
+    # ─── MUSHAF PAGE SCANS ───
+    from mushaf_reader import MushafReader, load_editions, fetch_page as fetch_mushaf_page, page_file as mushaf_page_file
+
+    async def show_mushaf(user_id, send):
+        try:
+            editions = await asyncio.to_thread(load_editions)
+            view = MushafReader(user_id, editions)
+            data = await asyncio.to_thread(fetch_mushaf_page, view.edition, 1)
+        except Exception:
+            log.exception('Unable to open Mushaf reader')
+            return await send(add_note('The Mushaf library is unavailable right now. Please try again later.'))
+        await send(embed=view.embed(), file=mushaf_page_file(data), view=view,
+                   allowed_mentions=discord.AllowedMentions.none())
+
+    @bot.command(name="mushaf")
+    async def p_mushaf(ctx):
+        async with ctx.typing():
+            await show_mushaf(ctx.author.id, ctx.send)
+
+    @bot.tree.command(name="mushaf", description="📖 Read Mushaf page images by edition and page number")
+    @m.USER_APP
+    @m.DM_CTX
+    async def s_mushaf(i: discord.Interaction):
+        await i.response.defer()
+        await show_mushaf(i.user.id, i.followup.send)
+
     # ─── BOOK SCANS ───
     from book_reader import BookReader, load_library, load_book, fetch_scan, scan_file
 
@@ -1294,9 +1320,11 @@ def setup_commands(bot):
             try:
                 if ok_file:
                     await ch.send(embed=emb, file=discord.File(fp, "daily_reminder.mp4"))
+                    m.db_video_sent()
                 else:
                     # Separate URL (auto video embed) from the info embed
                     await ch.send(content=m.koutube_url(v["url"]))
+                    m.db_video_sent()
                     await ch.send(embed=emb)
                 m.db_cfg_set(f"daily_last:{gid}", today)
                 log.info("daily reminder sent to %s (guild %s)", ch.id, gid)
@@ -1372,6 +1400,9 @@ def setup_commands(bot):
         n, c = m.db_cnt(), len(m.db_chs())
         emb = FeedbackEmbed(title=f"{m.e('chart')} TazkirahBot", colour=m.TEAL, timestamp=datetime.now(timezone.utc))
         emb.add_field(name=f"{m.e('play')} Videos Sent", value=f"**{n}**", inline=True)
+        review_count, average = m.db_feedback_stats()
+        rating = f"**{average:.1f}/5** ⭐ ({review_count} {'review' if review_count == 1 else 'reviews'})" if review_count else "No reviews yet"
+        emb.add_field(name="⭐ Community Rating", value=rating, inline=True)
         emb.add_field(name=f"{m.e('star')} Channels", value=f"**{c}**", inline=True)
         emb.add_field(name=f"{m.e('shield')} Servers", value=f"**{len(bot.guilds)}**", inline=True)
         emb.add_field(name=f"{m.e('clock')} Ping", value=f"**{round(bot.latency * 1000)}ms**", inline=True)
@@ -1409,7 +1440,7 @@ def setup_commands(bot):
             f"{m.e('quran')} `!quran 17:9-12` — Quran", f"{m.e('book')} `!tafsir 2 255` — Tafsir",
             f"{m.e('chart')} `!stats` — Stats", f"{m.e('sparkle')} `!dhikr` — Dhikr",
             "🎲 `!rhadith` — Random Sahih Hadith", "🎲 `!rquran` — Random Verse",
-            "🔍 `!search hadith Arsh` — Search", "📚 `!fatwa <question>` — Search fatwas", "📖 `!book` — Read book scans", "⭐ `!feedback` — Rate the bot", "🔗 `!add` — Invite Bot", f"{m.e('info')} `!help` — Menu"]), inline=False)
+            "🔍 `!search hadith Arsh` — Search", "📚 `!fatwa <question>` — Search fatwas", "📖 `!book` — Read book scans", "📖 `!mushaf` — Read Mushaf pages", "⭐ `!feedback` — Rate the bot", "🔗 `!add` — Invite Bot", f"{m.e('info')} `!help` — Menu"]), inline=False)
         emb.add_field(name=f"{m.e('crown')} Hadith", value=", ".join(k.title() for k in HMAP), inline=False)
         emb.add_field(name=f"{m.e('quran')} Quran", value=nl.join([f"{m.e('check')} 12 Translations", f"{m.e('mic')} 8 Reciters", f"{m.e('sparkle')} Copy & Arabic"]), inline=True)
         emb.add_field(name=f"{m.e('book')} Tafsir", value=nl.join(["7 Arabic + 3 English editions", "Ibn Kathir full tafsir"]), inline=True)
@@ -1429,7 +1460,7 @@ def setup_commands(bot):
             f"{m.e('quran')} `/quran` — Quran", f"{m.e('book')} `/tafsir` — Tafsir",
             f"{m.e('chart')} `/stats` — Stats", f"{m.e('sparkle')} `/dhikr` — Dhikr",
             "🎲 `/rhadith` — Random Sahih Hadith", "🎲 `/rquran` — Random Verse",
-            "🔍 `/search` — Quran & Hadith Search", "📚 `/fatwa` — Search fatwas", "📖 `/book` — Read book scans", "🔗 `/add` — Invite Bot", f"{m.e('info')} `/help` — Menu"]), inline=False)
+            "🔍 `/search` — Quran & Hadith Search", "📚 `/fatwa` — Search fatwas", "📖 `/book` — Read book scans", "📖 `/mushaf` — Read Mushaf pages", "🔗 `/add` — Invite Bot", f"{m.e('info')} `/help` — Menu"]), inline=False)
         emb.add_field(name=f"{m.e('crown')} Hadith", value=", ".join(k.title() for k in HMAP), inline=False)
         emb.add_field(name=f"{m.e('quran')} Quran", value=nl.join([f"{m.e('check')} 12 Translations", f"{m.e('mic')} 8 Reciters"]), inline=True)
         emb.add_field(name=f"{m.e('book')} Tafsir", value=nl.join(["7 Arabic + 3 English editions"]), inline=True)

@@ -2,7 +2,7 @@
 
 > *Authentic Islamic reminders from Quran & Sunnah.*  
 > **Prefix:** `!` | **Slash Commands:** `/`  
-> **21 slash commands** | **3 daily automation loops** | **46 authentic dhikrs** | **12 Quran translations** | **8 reciters** | **10 tafsir editions**
+> **22 slash commands** | **3 daily automation loops** | **46 authentic dhikrs** | **12 Quran translations** | **8 reciters** | **10 tafsir editions**
 
 ---
 
@@ -167,6 +167,12 @@ DB_PATH=reminders.db
 
 ---
 
+### 📖 Mushaf reader
+
+Use `!mushaf` or `/mushaf` to pick a Mushaf edition from the dropdown. Choose **Go to page**, or use the previous/next buttons. The current page stays visible while the new image loads. The available Madani editions have 604 pages and IndoPak editions have 610 pages. Images are supplied by the [Noor Quran Page API](https://noor-quran-reader-2026.surge.sh/api/).
+
+---
+
 ### 📖 Book reader
 
 Use `!book` or `/book` to browse the Know Your Creed library. Each scan is fetched before the reader updates; the previous page remains visible if loading fails. Choose a book and its edition or explanation from the dropdowns, then use **Go to page** or the previous/next buttons to display a page scan. Page numbers are scan numbers and may differ from the printed book. Images are provided by [Know Your Creed](https://know-your-creed.surge.sh/).
@@ -323,7 +329,11 @@ If no custom time is set, the defaults in `config.json` are 08:00, 09:00 and 10:
 |---------|-------------|
 | `!stats` / `/stats` | Bot statistics dashboard |
 
-**Shows:** Videos sent • Channels tracked • Servers • Ping latency • Daily channels status
+**Shows:** Videos sent • Community rating and review count • Channels tracked • Servers • Ping latency • Daily channels status
+
+The rating is the average of all successfully delivered reviews saved after this feature was added; repeated weekly reviews count individually. Feedback notes are not stored for stats. Ratings submitted before this feature were not recorded and cannot automatically be included.
+
+The video counter increments after each successfully sent reminder video or fallback preview link, including daily reminders (once per destination). It is stored separately from the capped discovery history. On upgrade it starts from the old displayed discovery count as an **approximate** baseline; the old table did not track total sends and may already have been capped or lost. Bookmarks are not included. Both metrics require a persistent database (`DB_PATH` on a mounted volume) to survive container replacement.
 
 ---
 

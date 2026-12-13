@@ -36,6 +36,7 @@ tazkirahbot/
 ├── feedback.py        ← Feedback panel and weekly cooldown
 ├── ui_helpers.py      ← Shared command feedback footer
 ├── book_reader.py     ← Book scan reader
+├── mushaf_reader.py   ← Mushaf image reader
 ├── fatwa.py           ← Fatwa search
 ├── emojis.json        ← Custom emoji IDs (delete if not using custom emojis)
 ├── dhikr.json         ← 46 authentic adhkar
