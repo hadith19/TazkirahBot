@@ -1,216 +1,102 @@
-# 🛠️ Self-Hosting Guide — TazkirahBot
+# 🛠️ Self-hosting TazkirahBot
 
-Follow these 4 steps to host your own instance on any server (VPS, home server, Coolify, Railway, etc).
+This guide covers Discord setup, Docker/Compose, Coolify, manual Python hosting and persistent storage. For commands and features, see the [README](README.md).
 
----
+## Requirements
 
-## 📋 Minimum Requirements
+- A Discord application/bot, its token, and the owner's Discord user ID.
+- Docker with Compose, **or Python 3.13** and the packages in `requirements.txt`. The provided Dockerfile uses Python 3.13.
+- Deno and yt-dlp for YouTube downloads; ffmpeg is included in the Docker image. YouTube can still block downloads, particularly from datacenter IPs.
+- A persistent, writable location for the SQLite database. A 512 MiB RAM limit is configured in the example Compose file; actual usage and disk needs depend on video downloads and the deployment.
 
-| Resource | Minimum |
-|----------|---------|
-| RAM | 512 MB |
-| Disk | 1 GB |
-| CPU | 1 vCPU |
-| Python | 3.11+ |
-| Deno | latest (for yt-dlp JS challenges) |
-| ffmpeg | optional (for some video formats) |
+## 1. Set up the Discord application
 
----
+1. Create an application at the [Discord Developer Portal](https://discord.com/developers/applications) and add a bot.
+2. Under **Bot**, enable the **Message Content Intent** and **Server Members Intent**, which the current code requests. Copy the bot token securely.
+3. Enable the installation contexts you need in the application settings: server install, and user install if people should use the personal app in DMs or other servers.
+4. Generate a server-install link with `bot` and `applications.commands` scopes. Give the bot the permissions needed in its channels: View Channel, Send Messages, Embed Links and Attach Files. Read Message History and external emoji permissions may also be needed for some features. The owner-only `!servers` command can only create an invite in servers where the bot has **Create Invite** permission.
+5. Set `OWNER_ID` to the bot owner's **numeric Discord user ID**. It controls owner-only commands and where feedback/support messages are sent; it is not the application ID.
 
-## 📁 Only These Files Are Needed
+Never commit or share the token, `.env`, YouTube cookies or database. If a token is exposed, revoke/reset it through its provider and update the deployment.
 
-You only need these **8 core files** (plus 4 asset folders). Everything else is optional:
-
-```
-tazkirahbot/
-├── .env              ← Your token + owner ID (create from .env.example)
-├── .env.example      ← Template
-├── config.json        ← Customise bot name, colors, schedule, limits
-├── requirements.txt   ← Python dependencies
-├── Dockerfile         ← Docker deployment
-├── docker-compose.yml ← Docker Compose deployment
-├── main.py            ← Bot entry point
-├── reminder.py        ← YouTube + reminder logic
-├── commands.py        ← All commands (Hadith, Quran, Tafsir, etc.)
-├── daily_schedule.py  ← Daily UTC scheduling helpers
-├── feedback.py        ← Feedback panel and weekly cooldown
-├── ui_helpers.py      ← Shared command feedback footer
-├── book_reader.py     ← Book scan reader
-├── mushaf_reader.py   ← Mushaf image reader
-├── fatwa.py           ← Fatwa search
-├── emojis.json        ← Custom emoji IDs (delete if not using custom emojis)
-├── dhikr.json         ← 46 authentic adhkar
-├── emoji_final/       ← Animated emoji GIFs (optional)
-├── bm_icons/          ← Bookmark icon GIFs (optional)
-├── welcome_banner.gif ← Welcome embed image (optional)
-├── banner.gif         ← Server banner (optional)
-├── banner.png         ← Server banner PNG (optional)
-└── pfp.gif            ← Profile picture (optional)
-```
-
-**If you delete `emojis.json`:** All custom emoji references fall back to Unicode (🕌, 📖, ⭐, etc.) — the bot still works perfectly.
-
-
-## 🐳 Step 1: Deploy with Docker (Recommended)
+## 2. Docker Compose
 
 ```bash
 git clone https://github.com/hadith19/TazkirahBot.git
 cd TazkirahBot
 cp .env.example .env
-# Edit .env with your bot TOKEN and OWNER_ID
-nano .env
-docker compose up -d
+# Edit .env: set TOKEN and OWNER_ID before starting.
+docker compose up -d --build
+docker compose logs -f
 ```
 
----
+Compose loads `TOKEN` and `OWNER_ID` from `.env` and passes them to the container. It sets `DB_PATH=/app/data/reminders.db` and mounts `./data` at `/app/data`.
 
-### Persist the database (essential for Coolify and Docker)
+The example Compose file does **not** pass the optional Cobalt or cookies settings into the container by default. If you need them, add the relevant `COBALT_API_URL`, `COBALT_JWT` and/or `COOKIES_PATH` entries under the service's `environment`, and mount your cookies file separately. `cookies.txt` and `.env` are excluded from the Docker build context; putting a file in the repo directory alone does not copy it into the image. Restrict access to cookie files like passwords.
 
-Daily channels, schedules, bookmarks and ticket state are stored in SQLite. Mount a **persistent volume** at `/app/data` and set `DB_PATH=/app/data/reminders.db` in Coolify. The provided Compose file already does this with `./data:/app/data`. If Coolify has its own `DB_PATH` environment variable, update it: environment variables override the Dockerfile default. Ensure the volume is writable by the bot.
+## 3. Coolify and persistent storage
 
-**Before redeploying an older container:** the old Compose file wrote to `/app/reminders.db` outside its volume. A new container cannot see that old file automatically. Back it up from the *running old container* with SQLite's backup API (which handles a live WAL database), then copy it into the persistent volume as `/app/data/reminders.db`. For example, using Docker on the host (replace `OLD_CONTAINER`):
+1. Create a service from the repository using its Dockerfile or Compose configuration.
+2. Set `TOKEN`, `OWNER_ID` and `DB_PATH=/app/data/reminders.db` in the deployment environment.
+3. Mount a **persistent, writable volume at `/app/data`**. For Compose, the supplied file maps `./data:/app/data`; for a Coolify Dockerfile deployment, add the volume in Coolify's storage settings.
+4. Deploy and check logs. Use only one bot instance with the same token unless you have deliberately configured a multi-instance setup; duplicate instances can reply twice.
+
+An environment variable configured in Coolify can override a Dockerfile default. Confirm it points inside the mounted directory. Merely setting `DB_PATH` without mounting persistent storage is **not** sufficient to survive container replacement.
+
+### Back up an older database before redeploying
+
+Older deployments may have stored the database at `/app/reminders.db`, outside the current persistent volume. Copy it **before removing the old container**. For example, on a Docker host, replace `OLD_CONTAINER` with the running old container's name or ID:
 
 ```bash
-docker exec OLD_CONTAINER python3 -c 'import sqlite3; a=sqlite3.connect("/app/reminders.db"); b=sqlite3.connect("/tmp/tazkirah-backup.db"); a.backup(b); b.close(); a.close()'
+docker exec OLD_CONTAINER python3 -c 'import sqlite3; a=sqlite3.connect("file:/app/reminders.db?mode=ro", uri=True); b=sqlite3.connect("/tmp/tazkirah-backup.db"); a.backup(b); b.close(); a.close()'
 docker cp OLD_CONTAINER:/tmp/tazkirah-backup.db ./tazkirah-backup.db
 ```
 
-Move `tazkirah-backup.db` into the persistent volume as `reminders.db` **before** starting the new container. Do not overwrite an existing database without first backing it up. If the old container and database have already been deleted, previously lost settings cannot be recovered; configure the channels again after setting up persistence. For manual non-Docker hosting, set `DB_PATH` to a persistent writable path; its default remains `reminders.db` beside `main.py`.
+Stop the new bot before restoring; back up any existing destination first. Put the backup in the new persistent volume as `/app/data/reminders.db` before starting the new container. SQLite's backup API is used above so committed WAL data is included. An existing database in the new volume is not automatically overwritten.
 
-## 🐍 Step 2: Deploy without Docker
+If the old container and its database are already gone and no backup exists, lost settings and statistics cannot be reconstructed from this deployment. Set up persistence and configure the daily channels again. The code can copy a legacy database on startup **only if** the old file is still accessible inside the new container and the destination does not exist; do not rely on this across container replacements.
+
+## 4. Manual Python setup
 
 ```bash
 git clone https://github.com/hadith19/TazkirahBot.git
 cd TazkirahBot
+python3.13 -m venv .venv
+. .venv/bin/activate
 pip install -r requirements.txt
-
-# Install deno (required by yt-dlp)
-curl -fsSL https://deno.land/install.sh | sh
-export PATH="$HOME/.deno/bin:$PATH"
-
 cp .env.example .env
-# Edit .env with your TOKEN and OWNER_ID
-nano .env
-
-python3 main.py
+# Edit .env: TOKEN, OWNER_ID, DB_PATH, YTDLP_PATH and DENO_PATH.
+python main.py
 ```
 
----
+The paths in `.env.example` are **container-oriented**. On a manual install, change `DB_PATH` to a persistent writable local path (for example `./reminders.db`) and set `YTDLP_PATH` and `DENO_PATH` to the actual executable paths on that machine. Install Deno and ffmpeg as appropriate for your system. If running the bot from a service manager, set its working directory, environment and restart policy deliberately.
 
-## ⚙️ Step 3: Configuration (`config.json`)
+## Configuration
 
-Edit `config.json` to customize the bot:
+- `config.json` contains bot and feature defaults, including prefix, reminder channels and the default daily UTC hours. Admin-set daily channel and time overrides live in SQLite per server.
+- `.env.example` documents environment variables. `TOKEN`, `OWNER_ID`, `DB_PATH`, `YTDLP_PATH` and `DENO_PATH` are the important starting settings. Optional `COOKIES_PATH`, `COBALT_API_URL` and `COBALT_JWT` control download fallbacks.
+- `emojis.json` maps custom emoji IDs. If missing, the bot uses Unicode fallbacks where available. `dhikr.json` supplies dhikr data; image assets such as `welcome_banner.gif` support the welcome message.
+- The code modules include `main.py`, `commands.py`, `reminder.py`, `daily_schedule.py`, `feedback.py`, `ui_helpers.py`, `book_reader.py`, `mushaf_reader.py` and `fatwa.py`. Keep these together with `config.json`, `requirements.txt` and the data/assets used by your deployment.
 
-| Section | Key | Default | Description |
-|---------|-----|---------|-------------|
-| `bot` | `name` | `"TazkirahBot"` | Bot display name |
-| `bot` | `prefix` | `"!"` | Command prefix |
-| `bot` | `activity` | `"!reminder | 🕌 Tazkirah"` | Bot status message |
-| `colors` | `gold`, `teal`, etc. | `"DAA520"` etc. | Embed colors in hex (no `#`) |
-| `reminder` | `cooldown_seconds` | `10` | Seconds between reminders |
-| `reminder` | `max_video_size_mb` | `25` | Max downloaded video size |
-| `reminder` | `channels` | `["scholarly_subtitles",...]` | YouTube channels to scrape |
-| `daily` | `reminder_time_utc` | `8` | UTC hour for daily reminder |
-| `daily` | `quran_time_utc` | `9` | UTC hour for daily Quran |
-| `daily` | `hadith_time_utc` | `10` | UTC hour for daily hadith |
-| `quran` | `default_translation` | `"Saheeh International"` | Default translation |
-| `tickets` | `max_messages` | `3` | Max messages per support ticket |
-| `bookmarks` | `max_per_user` | `50` | Max bookmarks per user |
-| `database` | `sent_table_max_rows` | `500` | Max rows in video tracking table |
+### Daily schedules
 
----
+Server administrators can use `!dailychannel #reminders 08:30`, `!quranchannel #quran 09:15` and `!hadithchannel #hadith 10:00`. Times are 24-hour **UTC**. Use `time HH:MM` to change just a time, or `off` to disable a feed. The corresponding slash commands accept channel and time options. See the [daily command table](README.md#server-administrators) for examples.
 
-## 🔐 Step 4: Discord Setup
+## Troubleshooting
 
-1. Go to https://discord.com/developers/applications
-2. Create a **New Application** → name it `TazkirahBot`
-3. Go to **Bot** → enable **Message Content Intent**, **Server Members Intent**
-4. Copy the bot **Token** → paste into `.env` as `TOKEN`
-5. Go to **OAuth2 → URL Generator** → select `bot` + `applications.commands`
-   - Permissions: `Send Messages`, `Embed Links`, `Attach Files`, `Read Message History`, `Use External Emojis`, `Add Reactions`
-6. Use the generated URL to invite the bot
+| Problem | What to check |
+|---|---|
+| Daily settings, ratings or counts disappear after redeploy | Confirm `DB_PATH` points inside a **persistent mounted volume**, and that you restored the old database before removing its container. A lost database cannot be recovered automatically. |
+| Prefix commands don't respond | Check the Message Content intent in the Developer Portal and bot permissions. Slash-command availability depends on application installation and command sync. |
+| Personal-app slash commands don't appear in another DM | Enable user installation in the Developer Portal, install the app to your account with `/add` or `!add`, and allow time for command sync. Server-only admin commands are not available in DMs. |
+| YouTube asks you to sign in or blocks a VPS | A Netscape-format cookies file or a configured Cobalt instance **may** help; neither guarantees access. The bot falls back to a separate koutube.com link when downloads fail. Discord previews are not guaranteed. |
+| Reminder video has no audio | The fallback yt-dlp format 160 can be video-only. Format 18 includes audio when available. |
+| `yt-dlp` or Deno not found | Check `YTDLP_PATH` and `DENO_PATH` inside the running environment. The Dockerfile installs Deno and ffmpeg. |
+| Feedback/support DM fails | Confirm `OWNER_ID` is correct and the owner allows DMs from the bot; reply recipients must also allow bot DMs. |
+| Two bot replies | Check Coolify, Docker and any other host for duplicate running instances using the same token. |
 
----
+### Optional cookies and Cobalt
 
-## ☁️ Deploy on Coolify
+For cookies, set `COOKIES_PATH` to the path of an exported **Netscape-format file** accessible inside the running environment. `COOKIES_PATH=chrome` is not a browser integration in this code. In Docker, mount the file and pass the matching path as an environment variable; do not bake cookies into an image. Cookies can expire and may not bypass YouTube's checks.
 
-1. Add new **Service → Docker Compose** (or Dockerfile)
-2. Point at your GitHub repo
-3. Set environment variables:
-   - `TOKEN=your_discord_token`
-   - `OWNER_ID=your_discord_user_id`
-4. Deploy — the Dockerfile handles Deno + ffmpeg automatically
-
----
-
-## ✅ Verification
-
-After starting, check the logs — you should see:
-
-```
-TazkirahBot - 1 servers
-15 slash cmds
-yt-dl OK: 4401626 bytes (18)
-video sent: 4401626 bytes for XXXXXXX
-```
-
-Try `!reminder` in your server. If video plays with sound, everything works.
-
----
-
-## ❓ Troubleshooting
-
-| Problem | Fix |
-|---------|-----|
-| `ModuleNotFoundError: No module named 'discord'` | `pip install -r requirements.txt` |
-| `ModuleNotFoundError: No module named 'dotenv'` | `pip install python-dotenv` |
-| **YouTube blocks your server IP** ("Sign in to confirm you're not a bot") | Add a `cookies.txt` file (see below). YouTube blocks datacenter/VPS IPs — cookies fix this. If download still fails, the bot auto-falls-back to sending a plain YouTube URL which Discord renders as a rich video embed. You can also set `COBALT_API_URL` to a self-hosted Cobalt instance. |
-| Videos show as URL links, not embedded | Format 18 (audio+video) may be > `max_video_size_mb`. Adjust in config.json. |
-| No audio in videos | Make sure format 18 is accessible. yt-dlp needs Deno for YouTube JS challenges. |
-| `yt-dlp: command not found` | `pip install yt-dlp` |
-| Custom emojis show as `<a:...>` | Edit `emojis.json` with your server's emoji IDs, or delete the file for Unicode fallbacks. |
-
----
-
-## 🍪 Adding YouTube Cookies (fixes "Sign in to confirm you're not a bot")
-
-YouTube blocks datacenter/VPS IPs. Adding browser cookies fixes this:
-
-### Option A: Export cookies manually
-1. Install the "Get cookies.txt LOCALLY" browser extension
-2. Log into YouTube in your browser
-3. Export `cookies.txt`
-4. Place it in the bot directory as `cookies.txt`
-5. Set `COOKIES_PATH=/app/cookies.txt` in `.env`
-6. Restart the bot
-
-### Option B: Let yt-dlp read from browser (local only)
-Add `COOKIES_PATH=chrome` (or `firefox`, `edge`) in `.env` — yt-dlp reads cookies directly from the browser on the same machine.
-
-> **Note:** The bot works WITHOUT cookies if your server has a residential IP. Only datacenter/VPS IPs need cookies.
-
-### Video delivery fallback order
-1. **Cookies** (`cookies.txt` if present) → downloads `.mp4` and sends as a playable file
-2. **Cobalt** (if `COBALT_API_URL` set) → downloads via a self-hosted Cobalt instance
-3. **Plain URL** → sends the YouTube link as plain text so Discord auto-generates a rich video embed preview
-
----
-
-## 🎬 Optional: Self-host Cobalt (extra download fallback)
-
-[Cobalt](https://github.com/imputnet/cobalt) is a free, self-hostable media downloader. Add it as a fallback:
-
-```bash
-# Run Cobalt in Docker
-docker run -d -p 9000:9000 ghcr.io/imputnet/cobalt:latest
-```
-
-Then in `.env`:
-```env
-COBALT_API_URL=http://your-server-ip:9000
-COBALT_JWT=          # leave empty unless your Cobalt requires auth
-```
-
----
-
-**JazakAllah Khair!** Made with ❤️ by @hadith19
+To use a Cobalt instance, set `COBALT_API_URL` to its reachable API base URL and, if required by that instance, set `COBALT_JWT`. The example Compose file must be extended to pass these variables. Functionality depends on the Cobalt instance, its configuration and the source service.

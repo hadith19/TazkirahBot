@@ -1,492 +1,149 @@
-# 🕌 TazkirahBot — Complete Documentation
+# 🕌 TazkirahBot
 
-> *Authentic Islamic reminders from Quran & Sunnah.*  
-> **Prefix:** `!` | **Slash Commands:** `/`  
-> **22 slash commands** | **3 daily automation loops** | **46 authentic dhikrs** | **12 Quran translations** | **8 reciters** | **10 tafsir editions**
+A self-hostable Discord bot for Islamic reminders, Quran, hadith, tafsir and reading. Use it in a server or install the public slash commands as a personal Discord app.
 
----
+> **Repository:** [github.com/hadith19/TazkirahBot](https://github.com/hadith19/TazkirahBot) · **Prefix:** `!` by default · **Hosting:** Docker, Coolify or Python
+>
+> Religious search results are retrieved from external sources. Check the linked source and the relevance of a result; a search result is not a personalised ruling or a substitute for a qualified scholar.
 
-## 📁 Project Structure
+## ✨ Features
 
-```
-islamic_bot/
-├── .env                 # Environment variables (TOKEN, OWNER_ID, paths)
-├── requirements.txt     # discord.py, yt-dlp, Pillow, python-dotenv
-├── main.py              # Bot class, DB, emojis, helpers, shared data (239 lines)
-├── reminder.py          # YouTube scraper, yt-dlp downloader, ReminderView (130 lines)
-├── commands.py          # All commands & views (830 lines)
-├── dhikr.json           # 46 authentic adhkar with Arabic/transliteration/translation/source
-├── emojis.json          # 35 custom animated emoji IDs
-├── reminders.db         # SQLite database (WAL mode, auto-capped at 500 rows)
-├── emoji_final/         # 30 animated emoji GIFs
-├── bm_icons/            # 5 bookmark-related icons
-├── banner.png           # Server banner (PNG)
-├── banner.gif           # Server banner (GIF)
-├── pfp.gif              # Profile picture
-└── welcome_banner.gif   # Welcome embed GIF banner
-```
+- **Video reminders** from tracked YouTube Shorts channels, with a save/bookmark button. If downloading fails, the bot sends a separate koutube.com link so Discord may generate a playable preview.
+- **Quran and tafsir:** verse ranges, translations, Arabic text, recitation audio, and paginated Arabic/English tafsir.
+- **Random content:** a Quran verse with previous/next navigation and recitation, a hadith, or dhikr.
+- **Mushaf reader:** seven scanned Madani and IndoPak editions; pick an edition, enter a page, or use Previous/Next.
+- **Book reader:** browse the Know Your Creed library by book and edition/explanation, then view page images.
+- **Search:** search Quran or hadith, or find related English fatwas with scholar attribution and source links.
+- **Daily posts:** each server can configure separate reminder, Quran and hadith channels and UTC times.
+- **Feedback and support:** rate the bot, write a private note to its developer, or open a support ticket.
+- **Stats and bookmarks:** save and rename videos; see reminder count and average feedback rating.
+- **Personal-app support:** eligible slash commands can be used in DMs, group DMs and servers after personal installation.
+- **Welcome and setup:** on joining a server, the bot can send a welcome embed with quick-start and admin-setup buttons. Custom emoji mappings and the welcome banner are configurable assets.
 
----
+## 🚀 Quick start
 
-## 📱 Slash Commands in DMs (User Apps)
+1. Create a Discord application and bot in the [Developer Portal](https://discord.com/developers/applications). Enable **Message Content Intent** and **Server Members Intent** under Bot.
+2. Enable the application installation contexts you want (server install and, for personal use, user install). Invite the bot with `bot` and `applications.commands` scopes. Configure appropriate channel permissions, including View Channel, Send Messages, Embed Links and Attach Files.
+3. Clone the repo, copy `.env.example` to `.env`, and set `TOKEN` and `OWNER_ID` to your bot token and Discord user ID. Never commit tokens or cookies.
+4. Start with Docker Compose, or follow the full [self-hosting guide](SELF_HOSTING.md).
 
-All public slash commands work **everywhere** — servers, the bot's DMs, **and DMs/group chats with other people**:
-
-| Command | Works in other DMs? |
-|---------|--------------------|
-| `/reminder` `/quran` `/hadith` `/tafsir` `/dhikr` `/rhadith` `/rquran` `/search` `/bookmarks` `/channels` `/stats` `/help` `/ping` `/add` | ✅ Yes (user-installable) |
-| `/chadd` `/chremove` `/dailychannel` `/quranchannel` `/hadithchannel` | ❌ Server only |
-
-**How to install as a personal app:**
-1. Run `!add` or `/add`
-2. Click **Install as App** (📱)
-3. Authorize once — the commands now appear in your app launcher in **any DM, group chat, or server**
-
-> Server admins should instead use **Add to Server** (🕌) for full features + daily automation.
-
----
-
-## 🚀 Setup & Installation
-
-### Requirements
-```
-discord.py>=2.4        # Discord API wrapper (user apps / DM slash commands)
-yt-dlp>=2024.0         # YouTube video downloader
-Pillow>=10.0           # Image processing
-python-dotenv>=1.0     # Environment variable loader
-```
-
-### Quick Start
 ```bash
-cd /home/user/islamic_bot
-pip install -r requirements.txt
-python3 main.py
+git clone https://github.com/hadith19/TazkirahBot.git
+cd TazkirahBot
+cp .env.example .env
+# Edit .env and set TOKEN and OWNER_ID
+docker compose up -d --build
 ```
 
-### `.env` Configuration
-```env
-TOKEN=your_discord_bot_token
-OWNER_ID=your_discord_user_id
-YTDLP_PATH=/usr/local/bin/yt-dlp
-DENO_PATH=/home/user/.deno/bin/deno
-DB_PATH=reminders.db
-```
-
----
-
-## 📋 All Commands
-
-### ✨ Reminder (Video Shorts)
-| Command | Description |
-|---------|-------------|
-| `!reminder` / `!r` / `!next` | Fetch a random Islamic YouTube short as a playable video |
-| `/reminder` | Same — slash command version |
-
-> ⚠️ **Rate limited:** 10-second cooldown between reminders  
-> 🎬 **Video delivery:** Downloads format 160 (144p MP4 ~2MB) then format 18 (360p + audio). Falls back to URL link if download fails.  
-> 🔖 **Bookmark button:** Save any reminder to your personal collection.
-
----
-
-### ⭐ Hadith
-| Command | Description |
-|---------|-------------|
-| `!hadith Bukhari 1` | Get Hadith #1 from Sahih Bukhari |
-| `/hadith` | Slash version with autocomplete |
-
-**8 Available Collections:**
-`Bukhari` `Muslim` `Abu Dawud` `Tirmidhi` `Nasai` `Ibn Majah` `Malik` `Nawawi`
-
-**Buttons:** 🇸🇦 Arabic | 📋 Copy (ephemeral)
-
-**API:** Fawaz Ahmed Hadith API (jsDelivr CDN)
-
----
-
-### 📖 Quran
-| Command | Description |
-|---------|-------------|
-| `!quran 2:255` | Ayat Al-Kursi (single verse) |
-| `!quran 1:1-7` | Surah Al-Fatihah (range, max 10 verses) |
-| `/quran surah:2 verse:255` | Slash version |
-
-**12 Translations (Dropdown):**
-| Translation | API |
-|-------------|-----|
-| Saheeh International *(default)* | alquran.cloud |
-| Mustafa Khattab (Clear Quran) | Fawaz API |
-| Hilali & Khan | Fawaz API |
-| Abdel Haleem | Fawaz API |
-| Pickthall | Fawaz API |
-| Maududi | Fawaz API |
-| Qarai | Fawaz API |
-| Ahmed Ali | Fawaz API |
-| Arberry | Fawaz API |
-| Asad | Fawaz API |
-| Dawood | Fawaz API |
-| Sarwar | Fawaz API |
-
-**8 Reciters (Dropdown — Merged MP3):**
-`Yasser Al-Dossari` `Abdul Basit (Murattal)` `Mishary Al-Afasy` `Sudais`
-`Abu Bakr Al-Shatri` `Hani Ar-Rifai` `Nasser Al-Qatami` `Mahmoud Al-Husary`
-
-**Buttons:** 🇸🇦 Arabic | 📋 Copy | 📖 Translation | 🎙️ Listen
-
-> 🎵 **Audio:** Multiple ayahs are merged into a **single MP3 file** using raw binary concatenation (no ffmpeg needed).
-
----
-
-### 📚 Tafsir
-| Command | Description |
-|---------|-------------|
-| `!tafsir 2 255` | Al-Muyassar (default Arabic) |
-| `!tafsir 2 255 al-jalalayn` | Specific Arabic edition |
-| `!tafsir 2 255 ibn-kathir` | Ibn Kathir Arabic (full) |
-| `!tafsir 2 255 en` | Ibn Kathir English |
-| `/tafsir` | Slash version with dropdown |
-
-**7 Arabic Editions:**
-| Edition | Source |
-|---------|--------|
-| Al-Muyassar | alquran.cloud |
-| Al-Jalalayn | alquran.cloud |
-| Al-Qurtubi | alquran.cloud (17,680 chars for 2:255!) |
-| Ibn Abbas (Tanwir) | alquran.cloud |
-| Al-Waseet | alquran.cloud |
-| Al-Baghawi | alquran.cloud |
-| **Ibn Kathir (Arabic)** | quran.com API — **21,392 chars** |
-
-**3 English Editions:**
-| Edition | Source |
-|---------|--------|
-| **Ibn Kathir (English)** | quranapi.pages.dev — **14,636 chars** |
-| Maarif Ul Quran | quranapi.pages.dev |
-| Tazkirul Quran | quranapi.pages.dev |
-
-> 📄 **Pagination:** ◀ Prev | Page X/Y | Next ▶ navigation buttons for long tafsirs.
-
----
-
-### 📖 Mushaf reader
-
-Use `!mushaf` or `/mushaf` to pick a Mushaf edition from the dropdown. Choose **Go to page**, or use the previous/next buttons. The current page stays visible while the new image loads. The available Madani editions have 604 pages and IndoPak editions have 610 pages. Images are supplied by the [Noor Quran Page API](https://noor-quran-reader-2026.surge.sh/api/).
-
----
-
-### 📖 Book reader
-
-Use `!book` or `/book` to browse the Know Your Creed library. Each scan is fetched before the reader updates; the previous page remains visible if loading fails. Choose a book and its edition or explanation from the dropdowns, then use **Go to page** or the previous/next buttons to display a page scan. Page numbers are scan numbers and may differ from the printed book. Images are provided by [Know Your Creed](https://know-your-creed.surge.sh/).
-
----
-
-### ⭐ Feedback
-
-Run `!feedback`, choose 1–5 stars, press **Write a note**, and then **Send review**. Your note is sent privately to the bot owner. A user can submit one successful review every 7 days; the cooldown is stored in the bot's database. The owner receives your username, user ID, profile link, rating, note, timestamp and reply command.
-
-The bot owner can reply with `!feedback owner <user_id> <message>`. Run the reply command in the bot's DMs to keep the message private. The recipient must allow DMs from the bot.
-
-Discord provides red, green, blue and grey button styles, not yellow or pale red, so 1–2 are red, 3 is grey, and 4–5 are green.
-
----
-
-### 📚 Fatwa search
-
-Use `!fatwa <question>` or `/fatwa` to find related English fatwas from [al-fatawa.com](https://al-fatawa.com). The bot displays the site's text, scholar and source link. Use the dropdown to choose another result and the buttons to read long responses. Search matches may not answer your exact question; check the complete source.
-
-Example: `!fatwa What are conditions of Islam`
-
----
-
-### 🎲 Random Sahih Hadith
-| Command | Description |
-|---------|-------------|
-| `!rhadith` / `!rh` | Random Sahih hadith from **Sahih al-Bukhari** or **Riyad as-Salihin** |
-| `/rhadith` | Slash version |
-
-**Source mix:** 50% Sahih al-Bukhari (all Sahih) • 50% Riyad as-Salihin — prefers hadiths **agreed upon** by Bukhari & Muslim.
-
-**Buttons:** 🎲 New Random | 🇸🇦 Arabic | 📋 Copy
-
----
-
-### 🎲 Random Quran Verse
-| Command | Description |
-|---------|-------------|
-| `!rquran` / `!rq` | Random Quranic verse (Saheeh International) |
-| `/rquran` | Slash version |
-
-**Controls:** 🎙️ Listen (8 reciters, per-ayah audio) | ◀ Prev / Next ▶ (crosses surah boundaries) | 🎲 Random | 🇸🇦 Arabic
-
----
-
-### 🔍 Search
-| Command | Description |
-|---------|-------------|
-| `!search quran <text>` | Search the Quran (English or Arabic query) |
-| `!search hadith <text>` | Search hadith via sunnah.com |
-| `/search source query` | Slash version with Quran/Hadith picker |
-
-**Examples:** `/search Quran Arsh` • `/search Hadith Arsh` • `/search Quran العرش`
-
-**Quran results:** top 5 matches with verse text + quran.com links (searches Arabic text automatically when the query is Arabic).
-**Hadith results:** top 5 matches with snippets + sunnah.com links, powered by the sunnah.com search index (shows total match count).
-
----
-
-### ✨ Dhikr
-| Command | Description |
-|---------|-------------|
-| `!dhikr` / `!dz` / `!azkar` | Random authentic dhikr |
-| `/dhikr` | Slash version |
-
-**Displays:** Arabic text • Transliteration • Translation • Virtue/Hadith • Source citation
-
-**Database:** 46 authentic dhikrs sourced from Bukhari, Muslim, Tirmidhi, Abu Dawud with confirmed Sahih/Hasan gradings.
-
-> 🔄 **New Dhikr button** — refresh for another random dhikr.
-
----
-
-### 🔖 Bookmarks
-| Command | Description |
-|---------|-------------|
-| `!bookmarks` / `!bm` | View saved reminders with playable video |
-| `!bookmarks title My Name` | Rename the most recent bookmark |
-| `!bookmarks remove` | Delete most recent bookmark |
-| `/bookmarks` | Slash version |
-
-**Buttons:** ◀ Prev | Page 1/5 | Next ▶ | 🔍 Jump | 🗑️ Remove
-
-**Jump:** Opens an ephemeral dropdown listing all 25 most recent bookmarks by title — click to jump.
-
-**Storage:** Up to 50 bookmarks per user. Auto-removes oldest when limit reached.
-
----
-
-### 🔗 Invite / Add Bot
-| Command | Description |
-|---------|-------------|
-| `!add` / `!invite` / `/add` | Sends links to add the bot to a server or install as a personal app |
-
----
-
-### 📞 Contact / Support
-| Command | Description |
-|---------|-------------|
-| `!contact` / `!support` / `!report` | Opens a DM panel to contact the bot owner |
-
-**Flow:**
-1. User types `!contact`
-2. Bot sends a DM with an **Open Ticket** button
-3. User clicks, types their message in a modal
-4. Owner receives the message with **Reply** and **Done/Close** buttons
-5. Owner can reply via button (opens modal) or via `!contact reply <user_id> <message>`
-6. **Limit:** 3 messages per ticket. One ticket per user at a time.
-
-**Owner Quick Reply:**
-```
-!contact reply 1472815760199127256 Your reply message here
-```
-
----
-
-### 📅 Daily Automation (Admins)
-
-Daily reminder, Quran and Hadith channels and their times are **per server**. Times use 24-hour **UTC**.
+**Persistence matters:** Compose mounts `./data` at `/app/data` and uses `/app/data/reminders.db`. In Coolify, configure a **persistent, writable volume** at `/app/data` and set `DB_PATH=/app/data/reminders.db`. Otherwise settings, bookmarks, feedback ratings and statistics may disappear when a container is replaced. If upgrading from an older deployment, back up its database **before** removing the old container; see [SELF_HOSTING.md](SELF_HOSTING.md#3-coolify-and-persistent-storage).
+
+For a personal installation, run `!add` or `/add` and choose **Install as App**. Choose **Add to Server** for server features and daily automation. Prefix commands are case-insensitive; slash commands are lowercase.
+
+## 📋 Commands
+
+`!` is the default configurable prefix. A `/` in the table means a slash version also exists. Options for slash commands are selected in Discord's command interface.
+
+### Everyone
+
+| Prefix command | Slash | What it does |
+|---|---|---|
+| `!reminder` (`!remind`, `!r`, `!next`) | `/reminder` | Find a short reminder; use the save button to bookmark it. |
+| `!quran 2:255` or `!quran 1:1-7` (`!q`) | `/quran` | Quran verses, translation selection, Arabic, copy and recitation. |
+| `!rquran` (`!rq`) | `/rquran` | Random verse with previous/next, random, Arabic and reciter controls. |
+| `!mushaf` | `/mushaf` | Choose a Mushaf edition and view a scanned page. |
+| `!hadith bukhari 1` (`!hd`) | `/hadith` | Look up a hadith by collection and number; Arabic and copy buttons. |
+| `!rhadith` (`!rh`) | `/rhadith` | Random result from Sahih al-Bukhari or Riyad as-Salihin. |
+| `!tafsir 2 255` | `/tafsir` | Arabic or English tafsir, with pagination for long text. |
+| `!dhikr` (`!dz`, `!azkar`, `!dhikir`) | `/dhikr` | Random dhikr with Arabic, transliteration, meaning and source. |
+| `!fatwa conditions of Islam` | `/fatwa` | Search related English fatwas; choose a result and read its source. |
+| `!search quran mercy` / `!search hadith Arsh` | `/search` | Search the Quran or hadith by text. |
+| `!book` | `/book` | Choose a book and edition/explanation, then view a scanned page. |
+| `!bookmarks` (`!bm`, `!saved`) | `/bookmarks` | Browse saved reminders. Prefix commands also support `!bookmarks title My title` and `!bookmarks remove`. |
+| `!feedback` | — | Rate the bot from 1–5 and send a note to the developer. |
+| `!contact` (`!support`, `!report`) | — | Open the bot-owner support panel in DM. |
+| `!channels` | `/channels` | List the tracked YouTube channels. |
+| `!stats` | `/stats` | Show reminder count, feedback rating, server count, ping and daily-channel status. |
+| `!help` (`!commands`) | `/help` | Show help. |
+| `!ping` | `/ping` | Check latency. |
+| `!add` (`!invite`) | `/add` | Get server-invite and personal-app installation links. |
+
+### Server administrators
+
+Daily settings are **per server**, not global. Times are **UTC** in 24-hour `HH:MM` format. Administrators can use the corresponding slash commands too.
 
 | Command | Example |
-|---------|---------|
-| `!dailychannel` | `!dailychannel #reminders 08:30` |
-| `!quranchannel` | `!quranchannel #quran 09:15` |
-| `!hadithchannel` | `!hadithchannel #hadith 10:00` |
+|---|---|
+| `!dailychannel` (`!daily`) / `/dailychannel` | `!dailychannel #reminders 08:30` |
+| `!quranchannel` / `/quranchannel` | `!quranchannel #quran 09:15` |
+| `!hadithchannel` / `/hadithchannel` | `!hadithchannel #hadith 10:00` |
 
-Use `!dailychannel time 13:30` to change only the time, `!dailychannel` to view it, or `!dailychannel off` to disable it. The Quran and Hadith commands work the same way. The slash versions accept `channel` and `time` options. Only server administrators may configure them.
+Run a command without arguments to view its setting. Use, for example, `!dailychannel time 13:30` to change only the time, or `!dailychannel off` to disable the feed. The slash versions accept `channel` and `time` options; `off` disables a feed. Without a custom time, the configured defaults are 08:00, 09:00 and 10:00 UTC. For Lahore (UTC+05:00), 08:30 UTC is 13:30 local.
 
-If no custom time is set, the defaults in `config.json` are 08:00, 09:00 and 10:00 UTC respectively. For Lahore (UTC+05:00), 13:30 local is 08:30 UTC. If the bot restarts after a scheduled time and today's message has not been sent, it catches up once that UTC day. Failed sends retry on later checks.
+After a restart, an unsent feed whose scheduled time has passed can catch up once during that UTC day. A persistent database and appropriate channel permissions are required.
 
-**Persistence is required:** set `DB_PATH=/app/data/reminders.db` and mount persistent storage at `/app/data` in Coolify. Back up an existing database from the old container **before** redeploying; see SELF_HOSTING.md. A rebuild cannot recover a database already lost with an old container.
----
+### Bot owner
 
-### 🛡️ Server list (Owner only)
+Set `OWNER_ID` to the owner's Discord user ID. The owner is separate from a server administrator.
 
-`!servers` privately DMs the bot owner the server count, names, IDs and 24-hour invite links. A server is marked unavailable when the bot lacks permission to create an invite. The bot owner must have DMs enabled.
+| Command | What it does |
+|---|---|
+| `!servers` | Privately DM the owner the server count, names, IDs and available 24-hour invite links. The bot needs permission to create an invite in each server. |
+| `!chadd @handle` / `/chadd` | Add a tracked YouTube channel. |
+| `!chremove @handle` / `/chremove` | Remove a tracked YouTube channel. |
+| `!feedback owner <user_id> <message>` | DM a reply to a feedback sender. Use this command in the bot's DM to keep the reply private. |
+| `!contact reply <user_id> <message>` | DM a manual support reply. |
 
----
+## 📖 Readers and sources
 
-### 📺 YouTube Channels (Owner)
-| Command | Description |
-|---------|-------------|
-| `!channels` | View tracked YouTube channels |
-| `!chadd @channel` | Add a YouTube channel to scrape |
-| `!chremove @channel` | Remove a channel |
+### Quran, hadith and tafsir
 
-**Default channels:** `scholarly_subtitles` `gardenofilm` `abu.hashim_1`
+`!quran` accepts a single verse or a range of up to 10 verses. The translation dropdown currently includes Saheeh International, Mustafa Khattab, Hilali & Khan, Abdel Haleem, Pickthall, Qarai, Ahmed Ali, Arberry, Asad, Dawood and Sarwar. The reciter selector offers eight reciters.
 
----
+The tafsir selector includes seven Arabic options (Al-Muyassar, Al-Jalalayn, Al-Qurtubi, Ibn Abbas/Tanwir, Al-Waseet, Al-Baghawi and Ibn Kathir) and three English options (Ibn Kathir, Maarif Ul Quran and Tazkirul Quran).
 
-### 📊 Stats
-| Command | Description |
-|---------|-------------|
-| `!stats` / `/stats` | Bot statistics dashboard |
+`!rhadith` chooses between Bukhari and Riyad as-Salihin and prefers entries marked as agreed upon when selecting from Riyad. **Not every Riyad result is independently verified as Sahih by the bot**: check the displayed reference and grading. More generally, verify religious content and translations with their sources.
 
-**Shows:** Videos sent • Community rating and review count • Channels tracked • Servers • Ping latency • Daily channels status
+### Mushaf and books
 
-The rating is the average of all successfully delivered reviews saved after this feature was added; repeated weekly reviews count individually. Feedback notes are not stored for stats. Ratings submitted before this feature were not recorded and cannot automatically be included.
+`!mushaf` offers the Noor Quran Page API's Madani and IndoPak editions. Pick an edition, click **Go to page**, or use Previous/Next. Madani editions have 604 pages and IndoPak editions 610. `!book` uses the Know Your Creed library, with a second dropdown for the edition or explanation. Book scan numbers can differ from printed page numbers.
 
-The video counter increments after each successfully sent reminder video or fallback preview link, including daily reminders (once per destination). It is stored separately from the capped discovery history. On upgrade it starts from the old displayed discovery count as an **approximate** baseline; the old table did not track total sends and may already have been capped or lost. Bookmarks are not included. Both metrics require a persistent database (`DB_PATH` on a mounted volume) to survive container replacement.
+Both readers fetch a new image before replacing the current page; a failed load leaves the current page visible. Their images and availability depend on the respective providers.
 
----
+### Fatwa and text search
 
-### ℹ️ Help
-| Command | Description |
-|---------|-------------|
-| `!help` / `!commands` | Prefix command list |
-| `/help` | Slash command list |
+`!fatwa` searches al-fatawa.com, tries alternate wording for some questions and shows related results with scholar names and source links. A result can concern a **specific situation different from yours**; select another result or add detail and verify the full source. `!search` uses Quran and hadith search sources; queries and results depend on those services.
 
-**Owner-only section visible:** `!chadd` `!chremove` daily channel commands
+## 🎬 Reminder delivery and bookmarks
 
----
+The default tracked channels in `config.json` are `scholarly_subtitles`, `gardenofilm` and `abu.hashim_1`. Owners can change the stored list with `!chadd` and `!chremove`.
 
-### 🏓 Ping
-| Command | Description |
-|---------|-------------|
-| `!ping` / `/ping` | Bot latency check |
+The bot attempts a yt-dlp download (format 18, then 160), using a cookies file if configured. Format 160 may be **video-only and have no audio**. If configured, a Cobalt instance is another fallback. If downloads fail, the bot sends a separate koutube.com URL so Discord can attempt an automatic video preview; preview availability is not guaranteed. YouTube may block datacenter IPs, and cookies or Cobalt may not resolve every failure. See the [hosting guide](SELF_HOSTING.md#troubleshooting) for configuration.
 
----
+Use the reminder's save button, then `!bookmarks` or `/bookmarks` to browse saved items. The prefix command can rename or remove the most recent item. Bookmarks are stored per user in the database.
 
-## 🎨 Custom Emojis (35 Total)
+## ⭐ Feedback, support and stats
 
-All icons sourced from Flaticon (Freepik Lineal Color packs). 30 main icons + 5 bookmark-specific icons.
+`!feedback` opens a 1–5 rating panel. Write a note, then submit it. The bot sends the review privately to the owner, including the user's ID, username/profile link, rating, note, timestamp and reply command. One successful review per user is permitted every **7 days**. Discord does not offer yellow button styles, so 1–2 are red, 3 grey and 4–5 green. The owner can reply with `!feedback owner <user_id> <message>`; the recipient must allow the bot to DM them.
 
-| Key | Emoji | Use |
-|-----|-------|-----|
-| mosque | 🕌 | Reminder, Help, Welcome, Stats |
-| quran | 📖 | Quran, Help, Tafsir |
-| star | ⭐ | Hadith, Channels, Stats |
-| book | 📚 | Tafsir, Bookmarks, Help |
-| play | ▶️ | Reminder, Stats, Help |
-| sparkle | ✨ | Dhikr, Tafsir, Help |
-| crown | 👑 | Owner commands, Help |
-| chart | 📊 | Stats, Help |
-| mic | 🎙️ | Audio, Quran, Help |
-| shield | 🛡️ | Hadith, Stats |
-| bell | 🔔 | Contact notifications |
-| clock | ⏳ | Ping, Rate limits, Stats |
-| check | ✅ | Success confirmations |
-| cross | ❌ | Errors, removals |
-| bmsearch | 🔍 | Bookmark jump search |
-| bmtrash | 🗑️ | Bookmark remove |
-| bmsave | 🔖 | Bookmark save |
-| bmfill | ✅ | Bookmark saved state |
+`!contact` opens a support panel in DM. It allows one active ticket per user; a ticket has a message limit. The owner may reply using its controls or the manual contact command.
+
+`!stats` and `/stats` show a **community rating**: the average of successfully delivered reviews recorded since rating statistics were introduced. Every submitted review counts, including a later weekly review by the same person. Earlier ratings were not saved for stats and cannot be included automatically. Feedback notes are delivered to the owner, not stored in the rating table.
+
+The video counter counts successful reminder uploads or fallback-link sends, including daily posts, once per destination. It does not count bookmark views. On upgrade, the old discovery count is used as an **approximate baseline**; that old value was capped and was not an exact lifetime send count. Counts and ratings require persistent SQLite storage.
+
+## ⚙️ Configuration and hosting
+
+- **`config.json`** contains defaults for bot name/prefix, colours, reminder sources, daily UTC hours and other limits. Server-specific channel/time settings are stored in SQLite.
+- **`.env` or environment variables** supply `TOKEN`, `OWNER_ID`, `DB_PATH`, `YTDLP_PATH`, `DENO_PATH`, and optional `COOKIES_PATH`, `COBALT_API_URL` and `COBALT_JWT`.
+- **SQLite** stores channel/schedule config, tracked videos and sources, bookmarks, support-ticket state, feedback cooldowns and ratings, and persistent metrics. Do not commit the database, tokens or cookies.
+- **Coolify/Docker:** mount persistent storage at `/app/data`, set `DB_PATH=/app/data/reminders.db`, and use one running bot instance to avoid duplicate responses. The supplied Compose file mounts `./data` there.
+
+See [SELF_HOSTING.md](SELF_HOSTING.md) for installation, migrating an old database, environment variables and troubleshooting. See [LICENSE](LICENSE) for the project licence.
+
+## 🌐 External services
+
+Depending on the feature, the bot uses Discord, YouTube/yt-dlp, alquran.cloud, the Fawaz Ahmed Quran and hadith datasets, Quran.com, quranapi.pages.dev, EveryAyah, al-fatawa.com, Sunnah.com search through the Jina reader, [Know Your Creed](https://know-your-creed.surge.sh/) and the [Noor Quran Page API](https://noor-quran-reader-2026.surge.sh/api/). These are third-party services and may change or be unavailable.
 
 ---
 
-## 🗄️ Database Schema
-
-### `sent` — Viewed video tracking
-| Column | Type | Description |
-|--------|------|-------------|
-| vid | TEXT PK | YouTube video ID |
-| title | TEXT | Video title |
-| url | TEXT | Full URL |
-| channel | TEXT | YouTube channel handle |
-| sent | TEXT | Timestamp |
-
-### `channels` — YouTube sources
-| Column | Type | Description |
-|--------|------|-------------|
-| handle | TEXT PK | YouTube @handle |
-
-### `config` — Key-value configuration
-| Column | Type | Description |
-|--------|------|-------------|
-| key | TEXT PK | Config key (e.g. `daily_channel`) |
-| value | TEXT | Config value (e.g. `1525035135693754423`) |
-
-### `bookmarks` — User-saved reminders
-| Column | Type | Description |
-|--------|------|-------------|
-| id | INTEGER PK | Auto-increment |
-| user_id | INTEGER | Discord user ID |
-| vid | TEXT | YouTube video ID |
-| title | TEXT | Original video title |
-| custom_title | TEXT | User-renamed title |
-| url | TEXT | Video URL |
-| channel | TEXT | YouTube channel |
-| saved | TEXT | Timestamp |
-| UNIQUE | (user_id, vid) | No duplicate bookmarks |
-
-### `tickets` — Contact/support tickets
-| Column | Type | Description |
-|--------|------|-------------|
-| user_id | INTEGER PK | Discord user ID |
-| msg_count | INTEGER | Messages sent (max 3) |
-| created | TEXT | Timestamp |
-
----
-
-## ⚙️ Performance Optimizations
-
-| Optimization | Detail |
-|-------------|--------|
-| **DB capped** | `sent` table auto-caps at 500 rows |
-| **WAL mode** | SQLite WAL journal — concurrent reads, fewer writes |
-| **Audio limit** | Merged MP3 capped at 25MB |
-| **Video limit** | Downloads capped at 12MB (formats 160→18→worst) |
-| **GC collection** | `gc.collect()` after video sends |
-| **Temp cleanup** | `/tmp/tzr_*` files purged on startup + hourly |
-| **Connection close** | HTTP `Connection: close` — no socket leaks |
-| **Rate limiting** | Per-user cooldowns (10s on reminder) |
-| **Bookmark cap** | 50 per user, auto-removes oldest |
-
----
-
-## 🚪 Welcome System
-
-When the bot joins a new server:
-1. Finds the system announcement channel (or first writable text channel)
-2. Identifies the inviter from audit logs and pings them
-3. Sends a rich embed with:
-   - 🕌 Welcome message
-   - 📖 Quick Start commands
-   - 👑 All features listed
-   - 🖼️ `welcome_banner.gif` as the embed image
-4. **5 persistent quick-setup buttons:**
-   - **Quran** — `/quran` example
-   - **Tafsir** — `/tafsir` example
-   - **Reminder** — `!reminder` + bookmark tip
-   - **Dhikr** — `/dhikr` info
-   - **Admin Setup** — `/dailychannel` `/quranchannel` `/hadithchannel` guide
-
----
-
-## 🔐 Permission Tiers
-
-| Tier | Commands |
-|------|----------|
-| **@everyone** | `reminder` `hadith` `quran` `tafsir` `dhikr` `bookmarks` `contact` `channels` `stats` `help` `ping` |
-| **Administrator** | Above + `dailychannel` `quranchannel` `hadithchannel` |
-| **Bot Owner** | Above + `chadd` `chremove` `!contact reply` |
-
----
-
-## 🌐 External APIs
-
-| API | Used For |
-|-----|----------|
-| `api.alquran.cloud` | Quran translations (`en.sahih`), Arabic tafsirs, edition lists |
-| `cdn.jsdelivr.net/gh/fawazahmed0/quran-api` | 11 Quran translations, hadith collections |
-| `cdn.jsdelivr.net/gh/fawazahmed0/hadith-api` | 8 hadith collections |
-| `api.quran.com/api/v4` | Ibn Kathir Arabic tafsir (resource ID 14) |
-| `quranapi.pages.dev` | Ibn Kathir English, Maarif Ul Quran, Tazkirul Quran |
-| `everyayah.com` | MP3 recitations (8 reciters) |
-| `youtube.com/@handle/shorts` | Video scraping (regex-based) |
-| `youtube.com/shorts/{vid}` | yt-dlp video download |
-
----
-
-## 🔗 Invite & Support
-
-- **Prefix:** `!` (also supports `/` slash commands)
-- **Contact:** `!contact` in any server the bot is in
-- **JazakAllah Khair!**
+**JazakAllah khair.** Use `!feedback` for suggestions or `!contact` for support.
