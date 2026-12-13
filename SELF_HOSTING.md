@@ -32,6 +32,11 @@ tazkirahbot/
 ├── main.py            ← Bot entry point
 ├── reminder.py        ← YouTube + reminder logic
 ├── commands.py        ← All commands (Hadith, Quran, Tafsir, etc.)
+├── daily_schedule.py  ← Daily UTC scheduling helpers
+├── feedback.py        ← Feedback panel and weekly cooldown
+├── ui_helpers.py      ← Shared command feedback footer
+├── book_reader.py     ← Book scan reader
+├── fatwa.py           ← Fatwa search
 ├── emojis.json        ← Custom emoji IDs (delete if not using custom emojis)
 ├── dhikr.json         ← 46 authentic adhkar
 ├── emoji_final/       ← Animated emoji GIFs (optional)
@@ -57,6 +62,19 @@ docker compose up -d
 ```
 
 ---
+
+### Persist the database (essential for Coolify and Docker)
+
+Daily channels, schedules, bookmarks and ticket state are stored in SQLite. Mount a **persistent volume** at `/app/data` and set `DB_PATH=/app/data/reminders.db` in Coolify. The provided Compose file already does this with `./data:/app/data`. If Coolify has its own `DB_PATH` environment variable, update it: environment variables override the Dockerfile default. Ensure the volume is writable by the bot.
+
+**Before redeploying an older container:** the old Compose file wrote to `/app/reminders.db` outside its volume. A new container cannot see that old file automatically. Back it up from the *running old container* with SQLite's backup API (which handles a live WAL database), then copy it into the persistent volume as `/app/data/reminders.db`. For example, using Docker on the host (replace `OLD_CONTAINER`):
+
+```bash
+docker exec OLD_CONTAINER python3 -c 'import sqlite3; a=sqlite3.connect("/app/reminders.db"); b=sqlite3.connect("/tmp/tazkirah-backup.db"); a.backup(b); b.close(); a.close()'
+docker cp OLD_CONTAINER:/tmp/tazkirah-backup.db ./tazkirah-backup.db
+```
+
+Move `tazkirah-backup.db` into the persistent volume as `reminders.db` **before** starting the new container. Do not overwrite an existing database without first backing it up. If the old container and database have already been deleted, previously lost settings cannot be recovered; configure the channels again after setting up persistence. For manual non-Docker hosting, set `DB_PATH` to a persistent writable path; its default remains `reminders.db` beside `main.py`.
 
 ## 🐍 Step 2: Deploy without Docker
 

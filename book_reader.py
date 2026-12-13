@@ -7,6 +7,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 import discord
+from ui_helpers import FeedbackEmbed
 
 log = logging.getLogger('TazkirahBot')
 API = 'https://know-your-creed.surge.sh/api/v1'
@@ -112,7 +113,7 @@ class BookReader(discord.ui.View):
 
     def embed(self, attached=False):
         f = self.current_file
-        e = discord.Embed(title=self.book['title'][:256],
+        e = FeedbackEmbed(title=self.book['title'][:256],
             description=f"**{f['name'][:500]}**\nPage {self.page} of {f['pages']} (scan number)", colour=0x1ABC9C)
         e.set_image(url='attachment://page.jpg' if attached else scan_url(f, self.page))
         e.set_footer(text='Know Your Creed • Image scan; scan numbering may differ from printed page numbers')

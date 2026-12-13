@@ -2,6 +2,7 @@
 import os, gc, io, re, json, random, asyncio, logging, subprocess
 from datetime import datetime, timezone
 import discord
+from ui_helpers import FeedbackEmbed
 from discord.ext import commands, tasks
 
 import main as m
@@ -202,7 +203,7 @@ class ReminderView(discord.ui.View):
 async def do_reminder(target, is_ctx):
     v = await fetch_video()
     log.info("do_reminder: starting for vid=%s title=%s channel=%s", v["vid"], v["title"][:80], v["channel"])
-    emb = discord.Embed(title=f"{m.e('mosque')} Islamic Reminder", description=v["title"],
+    emb = FeedbackEmbed(title=f"{m.e('mosque')} Islamic Reminder", description=v["title"],
                         colour=m.GOLD, timestamp=datetime.now(timezone.utc))
     emb.add_field(name=f"{m.e('play')} Source", value=f"[@{v['channel']}]({v['url']})")
     emb.set_footer(text="TazkirahBot • Qur'an & Sunnah")
@@ -230,8 +231,12 @@ async def do_reminder(target, is_ctx):
     if not sent:
         kurl = m.koutube_url(v["url"])
         log.warning("do_reminder: FALLBACK koutube URL for %s -> %s", v["vid"], kurl)
-        if is_ctx: await target.reply(content=kurl, view=ReminderView(v))
-        else: await target.followup.send(content=kurl, view=ReminderView(v))
+        if is_ctx:
+            await target.reply(content=kurl, view=ReminderView(v))
+            await target.send(embed=emb)
+        else:
+            await target.followup.send(content=kurl, view=ReminderView(v))
+            await target.followup.send(embed=emb)
 
     try:
         if fp and os.path.exists(fp): os.remove(fp)
@@ -239,7 +244,7 @@ async def do_reminder(target, is_ctx):
     gc.collect()
 
 async def ack_embed(ctx, label):
-    emb = discord.Embed(description=f"⏳ **{label}** — please wait...", colour=m.TEAL)
+    emb = FeedbackEmbed(description=f"⏳ **{label}** — please wait...", colour=m.TEAL)
     return await ctx.send(embed=emb)
 
 # ─── COMMANDS ────────────────────────────────────────────────
@@ -249,7 +254,7 @@ def setup_reminder(bot):
         log.info("!reminder from %s in %s", ctx.author, ctx.guild.name if ctx.guild else "DM")
         if not m.rate_check(ctx.author.id, "reminder", m.REM_COOLDOWN):
             log.warning("rate limited: %s", ctx.author)
-            return await ctx.send(embed=discord.Embed(title=f"{m.e('clock')} Slow down!",
+            return await ctx.send(embed=FeedbackEmbed(title=f"{m.e('clock')} Slow down!",
                 description="Wait 10 seconds between reminders.", colour=m.RED), delete_after=5)
         ack = await ack_embed(ctx, "Finding a reminder for you...")
         await do_reminder(ctx, True)

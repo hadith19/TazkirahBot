@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+!.env.example
+__pycache__
+*.pyc
+reminders.db
+reminders.db-*
+data
+cookies.txt

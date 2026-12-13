@@ -14,6 +14,14 @@ COBALT_API = os.getenv("COBALT_API_URL", "")
 COBALT_JWT = os.getenv("COBALT_JWT", "")
 _BASE = os.path.dirname(__file__)
 DB = os.path.join(_BASE, os.getenv("DB_PATH", "reminders.db"))
+# If Docker now uses a persistent volume, preserve the previous in-container DB
+# when it still exists. SQLite's backup API includes any committed WAL changes.
+os.makedirs(os.path.dirname(os.path.abspath(DB)), exist_ok=True)
+_LEGACY_DB = os.path.join(_BASE, "reminders.db")
+if os.path.abspath(DB) == "/app/data/reminders.db" and not os.path.exists(DB) and os.path.isfile(_LEGACY_DB):
+    with sqlite3.connect(f"file:{_LEGACY_DB}?mode=ro", uri=True) as source:
+        with sqlite3.connect(DB) as dest:
+            source.backup(dest)
 EMOJI_FILE = os.path.join(_BASE, "emojis.json")
 CONFIG_FILE = os.path.join(_BASE, "config.json")
 
@@ -54,6 +62,7 @@ H = {"User-Agent": "Mozilla/5.0"}
 import discord
 from discord.ext import commands, tasks
 from discord import app_commands
+from ui_helpers import FeedbackEmbed, add_note
 import urllib.request, random, asyncio, shutil
 
 ADMIN = commands.has_permissions(administrator=True)
@@ -111,6 +120,7 @@ with sqlite3.connect(DB) as c:
     c.execute("CREATE TABLE IF NOT EXISTS channels(handle TEXT PRIMARY KEY)")
     c.execute("CREATE TABLE IF NOT EXISTS config(key TEXT PRIMARY KEY, value TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS tickets(user_id INTEGER PRIMARY KEY, msg_count INTEGER DEFAULT 0, created TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS feedback_cooldowns(user_id INTEGER PRIMARY KEY, sent_at INTEGER NOT NULL)")
     c.execute("CREATE TABLE IF NOT EXISTS bookmarks(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, vid TEXT NOT NULL, title TEXT, custom_title TEXT, url TEXT, channel TEXT, saved TEXT, UNIQUE(user_id, vid))")
     if not c.execute("SELECT COUNT(*) FROM channels").fetchone()[0]:
         for ch in DEFAULT_CHANNELS:
@@ -222,10 +232,21 @@ def koutube_url(url):
     return url.replace("youtube.com", "koutube.com", 1) if url else url
 
 # ═══════ BOT SETUP ═══════
+class FeedbackContext(commands.Context):
+    async def send(self, content=None, **kwargs):
+        # Embeds carry the prompt in their footer. For plain text, append it to
+        # the message; preserve bare video URLs for Discord's automatic preview.
+        if not kwargs.get('embed') and not kwargs.get('embeds'):
+            content = add_note(content)
+        return await super().send(content, **kwargs)
+
 class TazkirahBot(commands.Bot):
     def __init__(self):
         intents = discord.Intents.default(); intents.message_content = True; intents.members = True
         super().__init__(command_prefix=PREFIX, intents=intents, help_command=None, case_insensitive=True)
+
+    async def get_context(self, origin, /, *, cls=FeedbackContext):
+        return await super().get_context(origin, cls=cls)
 
     async def setup_hook(self):
         from reminder import setup_reminder
@@ -294,7 +315,7 @@ class TazkirahBot(commands.Bot):
             elif cmd == "quranchannel": msg = f"`{PREFIX}quranchannel #channel` or `{PREFIX}quranchannel off`"
             elif cmd == "hadithchannel": msg = f"`{PREFIX}hadithchannel #channel` or `{PREFIX}hadithchannel off`"
             else: msg = f"Missing argument. Try `{PREFIX}help {cmd}`"
-            await ctx.send(embed=discord.Embed(title=f"{e('cross')} Usage", description=msg, colour=RED))
+            await ctx.send(embed=FeedbackEmbed(title=f"{e('cross')} Usage", description=msg, colour=RED))
         else:
             log.error("cmd error: %s", error)
 

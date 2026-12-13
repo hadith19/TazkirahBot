@@ -10,7 +10,7 @@ services:
       - OWNER_ID=${OWNER_ID}
       - YTDLP_PATH=/usr/local/bin/yt-dlp
       - DENO_PATH=/root/.deno/bin/deno
-      - DB_PATH=reminders.db
+      - DB_PATH=/app/data/reminders.db
     volumes:
       - ./data:/app/data
       - /tmp:/tmp

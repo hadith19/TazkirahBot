@@ -1,0 +1,142 @@
+"""Private feedback delivery with a durable one-review-per-week limit."""
+import logging
+import sqlite3
+import time
+from contextlib import closing
+from datetime import datetime, timezone
+
+import discord
+from ui_helpers import FeedbackEmbed
+import main as m
+
+log = logging.getLogger('TazkirahBot')
+WEEK = 7 * 24 * 60 * 60
+
+def claim_review(user_id, now=None):
+    """Atomically reserve a review slot across concurrent bot instances sharing the DB."""
+    now = int(time.time() if now is None else now)
+    with closing(sqlite3.connect(m.DB, timeout=10)) as c:
+        c.execute('BEGIN IMMEDIATE')
+        row = c.execute('SELECT sent_at FROM feedback_cooldowns WHERE user_id=?', (user_id,)).fetchone()
+        if row and row[0] + WEEK > now:
+            c.rollback()
+            return False, row[0] + WEEK
+        c.execute('INSERT OR REPLACE INTO feedback_cooldowns(user_id, sent_at) VALUES (?, ?)', (user_id, now))
+        c.commit()
+        return True, now
+
+def release_review(user_id, claim):
+    # Only release our own reservation; don't remove a newer successful review.
+    with closing(sqlite3.connect(m.DB, timeout=10)) as c:
+        c.execute('DELETE FROM feedback_cooldowns WHERE user_id=? AND sent_at=?', (user_id, claim))
+        c.commit()
+
+def cooldown_message(next_time):
+    return f'You can send your next review <t:{int(next_time)}:R>.'
+
+class NoteModal(discord.ui.Modal, title='Write a note to the developer'):
+    note = discord.ui.TextInput(label='Your feedback', style=discord.TextStyle.paragraph,
+        placeholder='Tell us what you liked or what we can improve…', required=True, max_length=1000)
+    def __init__(self, view):
+        super().__init__(timeout=300)
+        self.review_view = view
+        if view.note:
+            self.note.default = view.note
+    async def on_submit(self, interaction):
+        if interaction.user.id != self.review_view.user_id:
+            return await interaction.response.send_message('This review belongs to someone else.', ephemeral=True)
+        note = self.note.value.strip()
+        if not note:
+            return await interaction.response.send_message('Please write a note before sending.', ephemeral=True)
+        self.review_view.note = note
+        await interaction.response.edit_message(embed=self.review_view.embed(), view=self.review_view)
+
+class FeedbackView(discord.ui.View):
+    def __init__(self, user_id):
+        super().__init__(timeout=600)
+        self.user_id = user_id
+        self.rating = None
+        self.note = ''
+        self.busy = False
+        # Discord supports red/green/blurple/grey; it has no pale-red or yellow button styles.
+        for rating in range(1, 6):
+            button = discord.ui.Button(label=f'{rating} ⭐', row=0,
+                style=(discord.ButtonStyle.danger if rating <= 2 else discord.ButtonStyle.secondary if rating == 3 else discord.ButtonStyle.success))
+            async def choose(interaction, rating=rating):
+                self.rating = rating
+                self.refresh_buttons()
+                await interaction.response.edit_message(embed=self.embed(), view=self)
+            button.callback = choose
+            self.add_item(button)
+
+    def refresh_buttons(self):
+        for button in self.children:
+            if getattr(button, 'row', None) == 0:
+                n = int(button.label[0])
+                button.label = f'{n} ⭐' + (' ✓' if n == self.rating else '')
+
+    def embed(self):
+        rating = f'{self.rating}/5' if self.rating else 'Not selected'
+        note = 'Added ✅' if self.note else 'Not added'
+        emb = FeedbackEmbed(title='⭐ Rate our bot', description='Choose a rating from 1–5, write a note to the developer, then send your review.', colour=m.GOLD)
+        emb.add_field(name='Your rating', value=rating, inline=True)
+        emb.add_field(name='Your note', value=note, inline=True)
+        emb.set_footer(text='One submitted review per user every 7 days • Notes are sent privately to the developer')
+        return emb
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.user_id:
+            await interaction.response.send_message('Run `!feedback` to open your own review.', ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label='Write a note', style=discord.ButtonStyle.secondary, emoji='📝', row=1)
+    async def write_note(self, interaction, button):
+        await interaction.response.send_modal(NoteModal(self))
+
+    @discord.ui.button(label='Send review', style=discord.ButtonStyle.primary, emoji='📨', row=1)
+    async def send_review(self, interaction, button):
+        if not self.rating or not self.note:
+            return await interaction.response.send_message('Choose a rating and write a note before sending.', ephemeral=True)
+        if self.busy:
+            return await interaction.response.send_message('Your review is already being sent.', ephemeral=True)
+        self.busy = True
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            ok, value = claim_review(interaction.user.id)
+        except sqlite3.Error:
+            self.busy = False
+            log.exception('Could not reserve feedback cooldown')
+            return await interaction.followup.send('Feedback is temporarily unavailable. Please try again later.', ephemeral=True)
+        if not ok:
+            self.busy = False
+            return await interaction.followup.send(cooldown_message(value), ephemeral=True)
+        try:
+            if not m.OWNER_ID:
+                raise ValueError('OWNER_ID is not configured')
+            owner = interaction.client.get_user(m.OWNER_ID) or await interaction.client.fetch_user(m.OWNER_ID)
+            user = interaction.user
+            emb = discord.Embed(title='📨 New bot feedback', description=self.note[:1000], colour=m.GOLD,
+                                timestamp=datetime.fromtimestamp(value, tz=timezone.utc))
+            emb.add_field(name='Rating', value=f'{self.rating}/5 ' + '⭐' * self.rating, inline=False)
+            emb.add_field(name='User', value=f'{discord.utils.escape_markdown(str(user))[:200]}\nID: `{user.id}`\n[View profile](https://discord.com/users/{user.id})', inline=False)
+            emb.add_field(name='Reply command (use in bot DM)', value=f'`!feedback owner {user.id} <your message>`', inline=False)
+            emb.set_footer(text='Feedback submitted • UTC')
+            await owner.send(embed=emb, allowed_mentions=discord.AllowedMentions.none())
+        except Exception:
+            log.exception('Could not deliver feedback to owner')
+            try:
+                release_review(interaction.user.id, value)
+            except sqlite3.Error:
+                log.exception('Could not release feedback cooldown')
+            self.busy = False
+            return await interaction.followup.send('Could not deliver your review to the developer. Please try again later.', ephemeral=True)
+        # Only successful owner DMs consume the cooldown.
+        for child in self.children:
+            child.disabled = True
+        self.stop()
+        try:
+            await interaction.message.edit(embed=self.embed(), view=self)
+        except discord.HTTPException:
+            log.warning('Could not disable submitted feedback panel')
+        await interaction.followup.send('Thank you! Your review was sent to the developer.', ephemeral=True)

@@ -8,6 +8,7 @@ import urllib.request
 from html.parser import HTMLParser
 
 import discord
+from ui_helpers import FeedbackEmbed
 
 log = logging.getLogger('TazkirahBot')
 BASE = 'https://al-fatawa.com'
@@ -194,7 +195,7 @@ class FatwaView(discord.ui.View):
     def embed(self):
         row = self.results[self.index]
         pages = split_text(row['text'])
-        embed = discord.Embed(title=row['title'][:256], url=row['url'],
+        embed = FeedbackEmbed(title=row['title'][:256], url=row['url'],
                               description=pages[self.page], colour=0xDAA520)
         embed.add_field(name='Scholar', value=row['scholar'][:1024], inline=False)
         embed.add_field(name='Source', value=f"[Read on al-fatawa.com]({row['url']})", inline=False)

@@ -173,6 +173,16 @@ Use `!book` or `/book` to browse the Know Your Creed library. Each scan is fetch
 
 ---
 
+### ⭐ Feedback
+
+Run `!feedback`, choose 1–5 stars, press **Write a note**, and then **Send review**. Your note is sent privately to the bot owner. A user can submit one successful review every 7 days; the cooldown is stored in the bot's database. The owner receives your username, user ID, profile link, rating, note, timestamp and reply command.
+
+The bot owner can reply with `!feedback owner <user_id> <message>`. Run the reply command in the bot's DMs to keep the message private. The recipient must allow DMs from the bot.
+
+Discord provides red, green, blue and grey button styles, not yellow or pale red, so 1–2 are red, 3 is grey, and 4–5 are green.
+
+---
+
 ### 📚 Fatwa search
 
 Use `!fatwa <question>` or `/fatwa` to find related English fatwas from [al-fatawa.com](https://al-fatawa.com). The bot displays the site's text, scholar and source link. Use the dropdown to choose another result and the buttons to read long responses. Search matches may not answer your exact question; check the complete source.
@@ -275,24 +285,20 @@ Example: `!fatwa What are conditions of Islam`
 ---
 
 ### 📅 Daily Automation (Admins)
-| Command | Description |
-|---------|-------------|
-| `!dailychannel #channel` | Set channel for daily reminder videos |
-| `!quranchannel #channel` | Set channel for daily Quran verse |
-| `!hadithchannel #channel` | Set channel for daily Saheeh hadith |
-| Add `off` to disable (e.g. `!dailychannel off`) |
 
-> 🖥️ **Per-server config** — every server sets its **own** daily channels. Daily feeds are no longer global; each guild's admin controls their server's channels independently. Server-only commands (cannot be used in DMs).
+Daily reminder, Quran and Hadith channels and their times are **per server**. Times use 24-hour **UTC**.
 
-**Schedule:**
-| Feed | Time (UTC) | Content |
-|------|------------|---------|
-| 📅 Reminders | 8:00 AM | Islamic short video |
-| 📖 Quran | 9:00 AM | Random verse (Saheeh International) |
-| ⭐ Hadith | 10:00 AM | Random Sahih Bukhari hadith |
+| Command | Example |
+|---------|---------|
+| `!dailychannel` | `!dailychannel #reminders 08:30` |
+| `!quranchannel` | `!quranchannel #quran 09:15` |
+| `!hadithchannel` | `!hadithchannel #hadith 10:00` |
 
-> All three `/` slash versions available with autocomplete.
+Use `!dailychannel time 13:30` to change only the time, `!dailychannel` to view it, or `!dailychannel off` to disable it. The Quran and Hadith commands work the same way. The slash versions accept `channel` and `time` options. Only server administrators may configure them.
 
+If no custom time is set, the defaults in `config.json` are 08:00, 09:00 and 10:00 UTC respectively. For Lahore (UTC+05:00), 13:30 local is 08:30 UTC. If the bot restarts after a scheduled time and today's message has not been sent, it catches up once that UTC day. Failed sends retry on later checks.
+
+**Persistence is required:** set `DB_PATH=/app/data/reminders.db` and mount persistent storage at `/app/data` in Coolify. Back up an existing database from the old container **before** redeploying; see SELF_HOSTING.md. A rebuild cannot recover a database already lost with an old container.
 ---
 
 ### 🛡️ Server list (Owner only)
