@@ -722,6 +722,21 @@ def setup_commands(bot):
         except discord.HTTPException:
             log.exception("Could not DM server inventory to owner")
 
+    # ─── QURAN VIDEO MAKER ───
+    from video_maker import VideoMaker
+
+    @bot.command(name="video")
+    async def p_video(ctx):
+        view = VideoMaker(ctx.author.id)
+        await ctx.send(embed=view.embed(), view=view)
+
+    @bot.tree.command(name="video", description="🎬 Make a Quran recitation video")
+    @m.USER_APP
+    @m.DM_CTX
+    async def s_video(i: discord.Interaction):
+        view = VideoMaker(i.user.id)
+        await i.response.send_message(embed=view.embed(), view=view)
+
     # ─── MUSHAF PAGE SCANS ───
     from mushaf_reader import MushafReader, load_editions, fetch_page as fetch_mushaf_page, page_file as mushaf_page_file
 
@@ -1440,7 +1455,7 @@ def setup_commands(bot):
             f"{m.e('quran')} `!quran 17:9-12` — Quran", f"{m.e('book')} `!tafsir 2 255` — Tafsir",
             f"{m.e('chart')} `!stats` — Stats", f"{m.e('sparkle')} `!dhikr` — Dhikr",
             "🎲 `!rhadith` — Random Sahih Hadith", "🎲 `!rquran` — Random Verse",
-            "🔍 `!search hadith Arsh` — Search", "📚 `!fatwa <question>` — Search fatwas", "📖 `!book` — Read book scans", "📖 `!mushaf` — Read Mushaf pages", "⭐ `!feedback` — Rate the bot", "🔗 `!add` — Invite Bot", f"{m.e('info')} `!help` — Menu"]), inline=False)
+            "🔍 `!search hadith Arsh` — Search", "📚 `!fatwa <question>` — Search fatwas", "📖 `!book` — Read book scans", "📖 `!mushaf` — Read Mushaf pages", "🎬 `!video` — Make a Quran video", "⭐ `!feedback` — Rate the bot", "🔗 `!add` — Invite Bot", f"{m.e('info')} `!help` — Menu"]), inline=False)
         emb.add_field(name=f"{m.e('crown')} Hadith", value=", ".join(k.title() for k in HMAP), inline=False)
         emb.add_field(name=f"{m.e('quran')} Quran", value=nl.join([f"{m.e('check')} 12 Translations", f"{m.e('mic')} 8 Reciters", f"{m.e('sparkle')} Copy & Arabic"]), inline=True)
         emb.add_field(name=f"{m.e('book')} Tafsir", value=nl.join(["7 Arabic + 3 English editions", "Ibn Kathir full tafsir"]), inline=True)
@@ -1460,7 +1475,7 @@ def setup_commands(bot):
             f"{m.e('quran')} `/quran` — Quran", f"{m.e('book')} `/tafsir` — Tafsir",
             f"{m.e('chart')} `/stats` — Stats", f"{m.e('sparkle')} `/dhikr` — Dhikr",
             "🎲 `/rhadith` — Random Sahih Hadith", "🎲 `/rquran` — Random Verse",
-            "🔍 `/search` — Quran & Hadith Search", "📚 `/fatwa` — Search fatwas", "📖 `/book` — Read book scans", "📖 `/mushaf` — Read Mushaf pages", "🔗 `/add` — Invite Bot", f"{m.e('info')} `/help` — Menu"]), inline=False)
+            "🔍 `/search` — Quran & Hadith Search", "📚 `/fatwa` — Search fatwas", "📖 `/book` — Read book scans", "📖 `/mushaf` — Read Mushaf pages", "🎬 `/video` — Make a Quran video", "🔗 `/add` — Invite Bot", f"{m.e('info')} `/help` — Menu"]), inline=False)
         emb.add_field(name=f"{m.e('crown')} Hadith", value=", ".join(k.title() for k in HMAP), inline=False)
         emb.add_field(name=f"{m.e('quran')} Quran", value=nl.join([f"{m.e('check')} 12 Translations", f"{m.e('mic')} 8 Reciters"]), inline=True)
         emb.add_field(name=f"{m.e('book')} Tafsir", value=nl.join(["7 Arabic + 3 English editions"]), inline=True)

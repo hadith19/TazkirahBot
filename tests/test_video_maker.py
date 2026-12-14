@@ -1,0 +1,63 @@
+import asyncio
+import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+import video_maker as vm
+
+
+class RangeTests(unittest.TestCase):
+    def test_valid(self):
+        self.assertEqual(vm.parse_range('6-10', 2), (6, 10))
+        self.assertEqual(vm.parse_range(' 7 ', 1), (7, 7))
+        self.assertEqual(vm.parse_range(' 1 - 5 ', 1), (1, 5))
+
+    def test_invalid(self):
+        for text, surah in [('0', 1), ('6-8', 1), ('1-6', 2), ('7-2', 2), ('x', 2), ('1;2', 2), ('1', 115)]:
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                vm.parse_range(text, surah)
+
+
+class VideoViewTests(unittest.IsolatedAsyncioTestCase):
+    async def test_pages_and_default_selection(self):
+        view = vm.VideoMaker(123)
+        self.assertTrue(view.make.disabled)
+        for page, expected in [(0, 25), (1, 25), (2, 25), (3, 25), (4, 14)]:
+            view.page = page
+            view.refresh()
+            select = next(c for c in view.children if isinstance(c, vm.SurahSelect))
+            self.assertEqual(len(select.options), expected)
+        view.verse_range = (1, 5)
+        view.refresh()
+        self.assertFalse(view.make.disabled)
+
+    async def test_other_user_cannot_control(self):
+        view = vm.VideoMaker(123)
+        interaction = SimpleNamespace(user=SimpleNamespace(id=456), response=SimpleNamespace(send_message=AsyncMock()))
+        self.assertFalse(await view.interaction_check(interaction))
+        interaction.response.send_message.assert_awaited_once()
+
+    async def test_make_uses_five_verses_and_sends_mp4(self):
+        view = vm.VideoMaker(123)
+        view.surah = 2
+        view.verse_range = (6, 10)
+        interaction = SimpleNamespace(guild=SimpleNamespace(filesize_limit=10_000_000),
+            response=SimpleNamespace(edit_message=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()), message=SimpleNamespace(edit=AsyncMock()))
+        with patch.object(vm.noor, 'render', return_value=b'fake mp4') as render:
+            await view.make.callback(interaction)
+        self.assertEqual(render.call_args.kwargs['verses'], '2:6,2:7,2:8,2:9,2:10')
+        self.assertEqual(interaction.followup.send.await_count, 2)
+        self.assertFalse(vm._render_lock.locked())
+        self.assertFalse(view.busy)
+
+    async def test_failed_render_releases_lock(self):
+        view = vm.VideoMaker(123)
+        view.verse_range = (1, 1)
+        interaction = SimpleNamespace(guild=None, response=SimpleNamespace(edit_message=AsyncMock()),
+            followup=SimpleNamespace(send=AsyncMock()), message=SimpleNamespace(edit=AsyncMock()))
+        with patch.object(vm.noor, 'render', side_effect=RuntimeError('offline')):
+            await view.make.callback(interaction)
+        self.assertFalse(vm._render_lock.locked())
+        self.assertFalse(view.busy)
+        self.assertEqual(interaction.followup.send.await_count, 2)

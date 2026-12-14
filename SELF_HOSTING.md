@@ -6,8 +6,8 @@ This guide covers Discord setup, Docker/Compose, Coolify, manual Python hosting 
 
 - A Discord application/bot, its token, and the owner's Discord user ID.
 - Docker with Compose, **or Python 3.13** and the packages in `requirements.txt`. The provided Dockerfile uses Python 3.13.
-- Deno and yt-dlp for YouTube downloads; ffmpeg is included in the Docker image. YouTube can still block downloads, particularly from datacenter IPs.
-- A persistent, writable location for the SQLite database. A 512 MiB RAM limit is configured in the example Compose file; actual usage and disk needs depend on video downloads and the deployment.
+- Deno and yt-dlp for YouTube downloads; ffmpeg with libx264 and Pillow with RAQM for the in-process Quran video renderer. The Docker image includes ffmpeg and installs Pillow from `requirements.txt`. YouTube can still block downloads, particularly from datacenter IPs.
+- A persistent, writable location for the SQLite database. The example Compose file has a 512 MiB RAM limit. Quran video rendering adds significant temporary memory pressure (upstream estimates ~90 MB Python plus ~280 MB ffmpeg); 512 MiB may not suffice alongside the bot. Increase the container limit if needed.
 
 ## 1. Set up the Discord application
 
@@ -76,7 +76,7 @@ The paths in `.env.example` are **container-oriented**. On a manual install, cha
 - `config.json` contains bot and feature defaults, including prefix, reminder channels and the default daily UTC hours. Admin-set daily channel and time overrides live in SQLite per server.
 - `.env.example` documents environment variables. `TOKEN`, `OWNER_ID`, `DB_PATH`, `YTDLP_PATH` and `DENO_PATH` are the important starting settings. Optional `COOKIES_PATH`, `COBALT_API_URL` and `COBALT_JWT` control download fallbacks.
 - `emojis.json` maps custom emoji IDs. If missing, the bot uses Unicode fallbacks where available. `dhikr.json` supplies dhikr data; image assets such as `welcome_banner.gif` support the welcome message.
-- The code modules include `main.py`, `commands.py`, `reminder.py`, `daily_schedule.py`, `feedback.py`, `ui_helpers.py`, `book_reader.py`, `mushaf_reader.py` and `fatwa.py`. Keep these together with `config.json`, `requirements.txt` and the data/assets used by your deployment.
+- The code modules include `main.py`, `commands.py`, `reminder.py`, `daily_schedule.py`, `feedback.py`, `ui_helpers.py`, `book_reader.py`, `mushaf_reader.py`, `quran_video.py`, `video_maker.py` and `fatwa.py`. Keep these together with `config.json`, `requirements.txt` and the data/assets used by your deployment.
 
 ### Daily schedules
 
@@ -100,3 +100,5 @@ Server administrators can use `!dailychannel #reminders 08:30`, `!quranchannel #
 For cookies, set `COOKIES_PATH` to the path of an exported **Netscape-format file** accessible inside the running environment. `COOKIES_PATH=chrome` is not a browser integration in this code. In Docker, mount the file and pass the matching path as an environment variable; do not bake cookies into an image. Cookies can expire and may not bypass YouTube's checks.
 
 To use a Cobalt instance, set `COBALT_API_URL` to its reachable API base URL and, if required by that instance, set `COBALT_JWT`. The example Compose file must be extended to pass these variables. Functionality depends on the Cobalt instance, its configuration and the source service.
+
+The `!video` and `/video` commands use the in-process [Noor renderer](https://noor-quran-reader-2026.surge.sh/api/); no Chromium or separate HTTP service is required. They require internet access to download the font, verse text and audio. Only one render can run at a time. Very long ayahs can take several minutes to render or exceed Discord upload limits.

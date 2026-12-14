@@ -11,6 +11,7 @@ A self-hostable Discord bot for Islamic reminders, Quran, hadith, tafsir and rea
 - **Video reminders** from tracked YouTube Shorts channels, with a save/bookmark button. If downloading fails, the bot sends a separate koutube.com link so Discord may generate a playable preview.
 - **Quran and tafsir:** verse ranges, translations, Arabic text, recitation audio, and paginated Arabic/English tafsir.
 - **Random content:** a Quran verse with previous/next navigation and recitation, a hadith, or dhikr.
+- **Quran videos:** choose any surah, one of eight reciters and up to five consecutive ayahs to render an MP4.
 - **Mushaf reader:** seven scanned Madani and IndoPak editions; pick an edition, enter a page, or use Previous/Next.
 - **Book reader:** browse the Know Your Creed library by book and edition/explanation, then view page images.
 - **Search:** search Quran or hadith, or find related English fatwas with scholar attribution and source links.
@@ -51,6 +52,7 @@ For a personal installation, run `!add` or `/add` and choose **Install as App**.
 | `!quran 2:255` or `!quran 1:1-7` (`!q`) | `/quran` | Quran verses, translation selection, Arabic, copy and recitation. |
 | `!rquran` (`!rq`) | `/rquran` | Random verse with previous/next, random, Arabic and reciter controls. |
 | `!mushaf` | `/mushaf` | Choose a Mushaf edition and view a scanned page. |
+| `!video` | `/video` | Choose a surah, reciter and up to five consecutive ayahs, then create an MP4. |
 | `!hadith bukhari 1` (`!hd`) | `/hadith` | Look up a hadith by collection and number; Arabic and copy buttons. |
 | `!rhadith` (`!rh`) | `/rhadith` | Random result from Sahih al-Bukhari or Riyad as-Salihin. |
 | `!tafsir 2 255` | `/tafsir` | Arabic or English tafsir, with pagination for long text. |
@@ -102,6 +104,12 @@ Set `OWNER_ID` to the owner's Discord user ID. The owner is separate from a serv
 The tafsir selector includes seven Arabic options (Al-Muyassar, Al-Jalalayn, Al-Qurtubi, Ibn Abbas/Tanwir, Al-Waseet, Al-Baghawi and Ibn Kathir) and three English options (Ibn Kathir, Maarif Ul Quran and Tazkirul Quran).
 
 `!rhadith` chooses between Bukhari and Riyad as-Salihin and prefers entries marked as agreed upon when selecting from Riyad. **Not every Riyad result is independently verified as Sahih by the bot**: check the displayed reference and grading. More generally, verify religious content and translations with their sources.
+
+### Quran video maker
+
+Use `!video` or `/video`, browse the surah dropdown with the arrow buttons, select a reciter, and press **Choose ayahs**. Enter a single number or a range such as `6-10` (five ayahs), then press **Make video**. The selected surah must contain those ayahs. The video includes recitation, Arabic and, when available, Saheeh International English translation.
+
+The bot uses the [Noor in-process Python renderer](https://noor-quran-reader-2026.surge.sh/api/) with Pillow and ffmpeg; it does **not** need Chromium or a separate server. It needs internet for text, audio and the font. Only one render runs at a time; rendering can take minutes, and long verses may still exceed Discord upload limits. Rendering is resource-intensive: the upstream estimates roughly 90 MB Python plus 280 MB ffmpeg, in addition to the rest of the bot. A 512 MiB container may be insufficient; increase the limit if it runs out of memory. Output is 720p/24fps to reduce resource use. See [self-hosting](SELF_HOSTING.md) for dependencies.
 
 ### Mushaf and books
 
