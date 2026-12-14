@@ -157,7 +157,7 @@ class VideoMaker(discord.ui.View):
             await interaction.followup.send(add_note('🎬 Rendering your video; this may take several minutes.'))
             data = await asyncio.to_thread(noor.render, reciter=reciter,
                 verses=','.join(f'{surah}:{n}' for n in range(start, end + 1)),
-                preset='discord', width=1280, height=720, fps=24, max_bytes=limit)
+                preset='shorts', width=720, height=1280, fps=24, max_bytes=limit)
             if len(data) > limit:
                 return await interaction.followup.send(add_note('The video is too large for Discord. Try fewer ayahs.'))
             await interaction.followup.send(content=add_note(f'📖 Surah {surah}, ayahs {start}–{end}'),

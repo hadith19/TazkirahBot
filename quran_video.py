@@ -84,7 +84,10 @@ LATIN_FONT_REMOTE = SITE + "/quran-video-maker/fonts/inter-regular.ttf"
 AUDIO_BASE = "https://everyayah.com/data"
 QURAN_API = "https://api.alquran.cloud/v1"
 
-PRESETS = {"discord": dict(width=1920, height=1080, fps=30, video_bitrate=1_500_000, audio_bitrate=96_000)}
+PRESETS = {
+    "shorts": dict(width=1080, height=1920, fps=30, video_bitrate=2_000_000, audio_bitrate=128_000),
+    "discord": dict(width=1920, height=1080, fps=30, video_bitrate=1_500_000, audio_bitrate=96_000),
+}
 
 # design tokens (match the website)
 COL_BLACK = (0, 0, 0)
@@ -308,15 +311,116 @@ def _rgb_to_yuv420(img) -> bytes:
     return y.tobytes() + cb.tobytes() + cr.tobytes()
 
 
+# ------------------------------------------------------------ word chunks ---
+# TikTok-style word-by-word reveal: at most 5 words at a time (a 6-word verse
+# stays whole; a trailing 1-word remainder merges into the previous group),
+# advanced in step with the reciter's pace, with the translation sliced to
+# match the visible words. Inter-word gaps are 1.1x the font space width.
+WORD_GAP = 1.1
+
+
+def _is_annotation(tok: str) -> bool:
+    """Quranic pause marks / lone diacritics (e.g. U+06D6 ۖ) are not words."""
+    return bool(tok) and all(
+        0x06D6 <= ord(c) <= 0x06ED or c in "\u0670\u0640\u06E9" for c in tok)
+
+
+def _split_words(text: str) -> list[str]:
+    words: list[str] = []
+    for tok in str(text or "").split():
+        if words and _is_annotation(tok):
+            words[-1] += tok          # waqf mark belongs to the word before it
+        else:
+            words.append(tok)
+    return words
+
+
+def _timing_weight(word: str) -> int:
+    """Approx spoken length: letters without tashkeel / pause marks."""
+    n = sum(1 for c in word
+            if not (0x0610 <= ord(c) <= 0x061A or 0x064B <= ord(c) <= 0x065F
+                    or 0x06D6 <= ord(c) <= 0x06ED or c in "\u0670\u0640"))
+    return max(1, n)
+
+
+def _chunk_words(words: list[str], size: int = 5) -> list[tuple[int, int]]:
+    n = len(words)
+    if n <= 6:
+        return [(0, n)]
+    groups = [(i, min(i + size, n)) for i in range(0, n, size)]
+    if groups[-1][1] - groups[-1][0] == 1 and len(groups) > 1:
+        groups[-2] = (groups[-2][0], groups[-1][1])
+        groups.pop()
+    return groups
+
+
+def _wrap_words(words, get_w, get_sp, max_w: float) -> list[list]:
+    """Wrap [(word, width)] into lines with WORD_GAP inter-word spacing."""
+    lines, cur, curw = [], [], 0.0
+    for w in words:
+        wl = get_w(w)
+        sp = get_sp() * WORD_GAP if cur else 0.0
+        if cur and curw + sp + wl > max_w:
+            lines.append(cur)
+            cur, curw = [], 0.0
+            sp = 0.0
+        cur.append((w, wl))
+        curw += sp + wl
+    if cur:
+        lines.append(cur)
+    return lines or [[]]
+
+
+def _draw_words(d, line, x_c, y, font, fill, get_sp, rtl: bool):
+    sp = get_sp() * WORD_GAP
+    total = sum(wl for _, wl in line) + sp * (len(line) - 1)
+    x = x_c + total / 2 if rtl else x_c - total / 2
+    for w, wl in line:
+        if rtl:
+            d.text((x, y), w, font=font, fill=fill, anchor="rm", direction="rtl")
+            x -= wl + sp
+        else:
+            d.text((x, y), w, font=font, fill=fill, anchor="lm", direction="ltr")
+            x += wl + sp
+
+
 # ---------------------------------------------------------------- frames ---
 class _FramePainter:
-    """Port of the website's drawVerseFrame (base = 720-tall design space)."""
+    """Port of the website's drawVerseFrame. Landscape uses the 720-tall
+    design space; portrait (TikTok/Shorts) uses a 1080-wide design space."""
 
     def __init__(self, W: int, H: int, reciter_name: str, range_label: str):
         from PIL import Image, ImageDraw
         self.W, self.H = W, H
-        self.scale = H / 720
-        self.Wb = W / self.scale
+        portrait = H > W
+        if portrait:
+            # TikTok/Shorts: 1080-wide design space
+            self.scale = W / 1080
+            self.Wb = 1080.0
+            self.hdr_y, self.hdr_font = 150.0, 36
+            self.tick_x, self.tick_y, self.tick_w, self.tick_h = 72.0, 212.0, 96.0, 5.0
+            self.ref_y, self.ref_font = 430.0, 54
+            self.margin = 160.0
+            self.mid_top, self.TOTAL, self.tr_base = 540.0, 1120.0, 1660.0
+            self.ar_size0, self.ar_min = 88, 30
+            self.tr_size0, self.tr_line0, self.tr_min = 44, 60, 26
+            self.ar_gap = 28.0
+            self.counter_x, self.counter_y_off, self.counter_font = 72.0, 170.0, 36
+            self.bar_h = 12.0
+        else:
+            # landscape: the original 720-tall design space (unchanged)
+            self.scale = H / 720
+            self.Wb = W / self.scale
+            self.hdr_y, self.hdr_font = 74.0, 24
+            self.tick_x, self.tick_y, self.tick_w, self.tick_h = 56.0, 96.0, 64.0, 3.0
+            self.ref_y, self.ref_font = 190.0, 30
+            self.margin = 220.0
+            self.mid_top, self.TOTAL, self.tr_base = 236.0, 410.0, 646.0
+            self.ar_size0, self.ar_min = 56, 18
+            self.tr_size0, self.tr_line0, self.tr_min = 27, 37, 15
+            self.ar_gap = 16.0
+            self.counter_x, self.counter_y_off, self.counter_font = 56.0, 46.0, 24
+            self.bar_h = 8.0
         self.reciter_name, self.range_label = reciter_name, range_label
 
         # static base: black + header + accent tick + progress track
@@ -324,12 +428,13 @@ class _FramePainter:
         d = ImageDraw.Draw(base)
         px = lambda v: max(1, round(v * self.scale))
         self.px = px
-        d.text((px(56), px(74)), reciter_name, font=_latin_font(px(24)), fill=COL_GRAY, anchor="ls")
-        d.text((W - px(56), px(74)), range_label, font=_latin_font(px(24)), fill=COL_GRAY, anchor="rs")
-        d.rectangle([px(56), px(96), px(56) + px(64), px(96) + max(2, px(3))], fill=COL_BLUE)
-        d.rectangle([0, H - px(8), W, H], fill=BAR_BG)
+        d.text((px(self.tick_x), px(self.hdr_y)), reciter_name, font=_latin_font(px(self.hdr_font)), fill=COL_GRAY, anchor="ls")
+        d.text((W - px(self.tick_x), px(self.hdr_y)), range_label, font=_latin_font(px(self.hdr_font)), fill=COL_GRAY, anchor="rs")
+        d.rectangle([px(self.tick_x), px(self.tick_y), px(self.tick_x) + px(self.tick_w),
+                     px(self.tick_y) + max(2, px(self.tick_h))], fill=COL_BLUE)
+        d.rectangle([0, H - px(self.bar_h), W, H], fill=BAR_BG)
         self.base = base
-        self._bar_bg_bottom = H - px(8)
+        self._bar_bg_bottom = H - px(self.bar_h)
 
     def content(self, ref: str, arabic: str, translation: str):
         """RGBA layer: blue reference + Arabic + translation (fades together)."""
@@ -337,45 +442,56 @@ class _FramePainter:
         W, H, px = self.W, self.H, self.px
         layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
-        d.text((W // 2, px(190)), ref, font=_latin_font(px(30)), fill=COL_BLUE + (255,), anchor="ms")
+        d.text((W // 2, px(self.ref_y)), ref, font=_latin_font(px(self.ref_font)), fill=COL_BLUE + (255,), anchor="ms")
 
-        max_w = px(self.Wb - 220)
-        mid_top, TOTAL = 236, 410
+        max_w = px(self.Wb - self.margin)
+        mid_top, TOTAL = self.mid_top, self.TOTAL
 
-        # translation block (Saheeh International)
-        tr_size, tr_line = 27, 37
+        # translation block (Saheeh International), 1.1x word gaps
+        tr_size, tr_line = self.tr_size0, self.tr_line0
+        tr_words = _split_words(translation) if translation else []
         tr_lines = []
-        if translation:
-            tr_lines = _wrap(lambda t: _latin_font(px(tr_size)).getlength(t), translation, max_w)
-            while len(tr_lines) * px(tr_line) > px(TOTAL * 0.47) and tr_size > 15:
+        if tr_words:
+            def tr_measure(sz):
+                get_w = lambda t: _latin_font(px(sz)).getlength(t)
+                get_sp = lambda: _latin_font(px(sz)).getlength(" ")
+                return _wrap_words(tr_words, get_w, get_sp, max_w)
+            tr_lines = tr_measure(tr_size)
+            while len(tr_lines) * px(tr_line) > px(TOTAL * 0.47) and tr_size > self.tr_min:
                 tr_size -= 1
                 tr_line = round(tr_size * 1.36)
-                tr_lines = _wrap(lambda t: _latin_font(px(tr_size)).getlength(t), translation, max_w)
+                tr_lines = tr_measure(tr_size)
         tr_block = (len(tr_lines) * px(tr_line)) / self.scale if tr_lines else 0
 
-        # arabic block, auto-fit
-        ar_region = TOTAL - tr_block - (16 if tr_block else 0)
-        ar_size, ar_line = 56, 84
-        ar_lines = _wrap(lambda t: _font(px(ar_size)).getlength(t, direction="rtl"), arabic, max_w)
-        while len(ar_lines) * px(ar_line) > px(ar_region) and ar_size > 18:
+        # arabic block, auto-fit (1.1x word gaps)
+        ar_region = TOTAL - tr_block - (self.ar_gap if tr_block else 0)
+        ar_size, ar_line = self.ar_size0, round(self.ar_size0 * 1.5)
+        ar_words = _split_words(arabic) if arabic else []
+
+        def ar_measure(sz):
+            get_w = lambda t: _font(px(sz)).getlength(t, direction="rtl")
+            get_sp = lambda: _font(px(sz)).getlength(" ")
+            return _wrap_words(ar_words, get_w, get_sp, max_w)
+        ar_lines = ar_measure(ar_size) if ar_words else []
+        while ar_lines and len(ar_lines) * px(ar_line) > px(ar_region) and ar_size > self.ar_min:
             ar_size -= 2
             ar_line = round(ar_size * 1.5)
-            ar_lines = _wrap(lambda t: _font(px(ar_size)).getlength(t, direction="rtl"), arabic, max_w)
-        ar_block = (len(ar_lines) * px(ar_line)) / self.scale
+            ar_lines = ar_measure(ar_size)
+        ar_block = (len(ar_lines) * px(ar_line)) / self.scale if ar_lines else 0
 
         ar_top = mid_top + max(0, (ar_region - ar_block) / 2)
         y = px(ar_top + ar_line / 2)
         for ln in ar_lines:
-            d.text((W // 2, y), ln, font=_font(px(ar_size)), fill=COL_WHITE + (255,),
-                   anchor="mm", direction="rtl")
+            _draw_words(d, ln, W // 2, y, _font(px(ar_size)), COL_WHITE + (255,),
+                        lambda: _font(px(ar_size)).getlength(" "), rtl=True)
             y += px(ar_line)
 
         if tr_lines:
-            tr_top = 646 - tr_block
+            tr_top = self.tr_base - tr_block
             y = px(tr_top + tr_line / 2)
             for ln in tr_lines:
-                d.text((W // 2, y), ln, font=_latin_font(px(tr_size)), fill=COL_TRANS + (255,),
-                       anchor="mm", direction="ltr")
+                _draw_words(d, ln, W // 2, y, _latin_font(px(tr_size)), COL_TRANS + (255,),
+                            lambda: _latin_font(px(tr_size)).getlength(" "), rtl=False)
                 y += px(tr_line)
         return layer
 
@@ -388,8 +504,8 @@ class _FramePainter:
             img.paste(content_rgb, (0, 0), mask)
         d = ImageDraw.Draw(img)
         px = self.px
-        d.text((self.W - px(56), self.H - px(46)), counter, font=_latin_font(px(24)),
-               fill=COL_GRAY, anchor="rs")
+        d.text((self.W - px(self.counter_x), self.H - px(self.counter_y_off)),
+               counter, font=_latin_font(px(self.counter_font)), fill=COL_GRAY, anchor="rs")
         w = int(self.W * max(0.0, min(1.0, progress)))
         if w > 0:
             d.rectangle([0, self._bar_bg_bottom, w, self.H], fill=COL_BLUE)
@@ -411,7 +527,7 @@ def render(reciter: str = "alafasy", verses="1:1", *, preset: str | None = None,
     _reciter(reciter)
     verse_list = parse_verses(verses)
 
-    cfg = dict(width=1920, height=1080, fps=Fps, video_bitrate=2_000_000, audio_bitrate=128_000)
+    cfg = dict(width=1080, height=1920, fps=Fps, video_bitrate=2_000_000, audio_bitrate=128_000)
     if preset:
         if preset not in PRESETS:
             raise ValueError(f'Unknown preset "{preset}". Valid: {", ".join(PRESETS)}')
@@ -474,11 +590,11 @@ def render(reciter: str = "alafasy", verses="1:1", *, preset: str | None = None,
             budget = max(max_bytes - audio_bytes - overhead, max_bytes * 0.4)
             auto = budget * 8.0 / max(total, 1e-6) * 0.95
             cfg["video_bitrate"] = max(200_000, min(cfg["video_bitrate"], int(auto)))
-            if auto < 450_000 and W > 1280:
-                W, H = 1280, 720
+            if auto < 450_000 and max(W, H) > 1280:
+                W, H = (720, 1280) if H > W else (1280, 720)
         vb, ab = cfg["video_bitrate"], cfg["audio_bitrate"]
 
-        # --- verse visuals: PNG-compressed layers, only the active one decoded ---
+        # --- word-chunk visuals: PNG-compressed layers, one per chunk ---
         from PIL import Image
         rname = _reciter(reciter)[1]
         rlabel = _range_label(verse_list)
@@ -487,16 +603,37 @@ def render(reciter: str = "alafasy", verses="1:1", *, preset: str | None = None,
         for dur in durations:
             starts.append(t)
             t += dur
-        layers = []
+        chunks = []        # per visible word group: texts + timing + chrome
         for i, (s, a) in enumerate(verse_list):
             ref = f"{SURAH_NAMES[s - 1]} · {a}"
             counter = f"{i + 1} / {len(verse_list)}"
-            c = painter.content(ref, texts[s].get(a, ""), trans[s].get(a, ""))
+            words = _split_words(texts[s].get(a, ""))
+            tr_words = _split_words(trans[s].get(a, ""))
+            groups = _chunk_words(words)
+            wts = [_timing_weight(w) for w in words]
+            tot = sum(wts) or 1
+            dur = durations[i]
+            for gi, (i0, i1) in enumerate(groups):
+                f0, f1 = sum(wts[:i0]) / tot, sum(wts[:i1]) / tot
+                k0 = round(len(tr_words) * f0)
+                k1 = (len(tr_words) if gi == len(groups) - 1
+                      else min(len(tr_words), max(k0 + 1, round(len(tr_words) * f1))))
+                chunks.append(dict(vi=i, ref=ref, counter=counter,
+                                   ar=" ".join(words[i0:i1]),
+                                   tr=" ".join(tr_words[k0:k1]),
+                                   t0=starts[i] + f0 * dur,
+                                   t1=starts[i] + f1 * dur,
+                                   first=(gi == 0)))
+
+        layers = []
+        for ci, ch in enumerate(chunks):
+            c = painter.content(ch["ref"], ch["ar"], ch["tr"])
             rgb_png, alpha_png = io.BytesIO(), io.BytesIO()
             c.convert("RGB").save(rgb_png, format="PNG")
             c.getchannel("A").save(alpha_png, format="PNG")
             layers.append((rgb_png.getvalue(), alpha_png.getvalue()))
-            note(0.35 + 0.04 * (i + 1) / len(verse_list), f"Drawing verse {i + 1} of {len(verse_list)}…")
+            note(0.35 + 0.04 * (ci + 1) / len(chunks),
+                 f"Drawing verse {ch['vi'] + 1} of {len(verse_list)}…")
             del c
         del texts, trans, rgb_png, alpha_png
         import gc as _gc
@@ -563,15 +700,16 @@ def render(reciter: str = "alafasy", verses="1:1", *, preset: str | None = None,
             try:
                 for i in range(n_frames):
                     ti = i / fps
-                    vi = 0
-                    while vi < len(verse_list) - 1 and starts[vi + 1] <= ti:
-                        vi += 1
-                    if vi != cur["i"]:
-                        cur["i"] = vi
-                        cur["rgb"] = Image.open(io.BytesIO(layers[vi][0])); cur["rgb"].load()
-                        cur["alpha"] = Image.open(io.BytesIO(layers[vi][1])); cur["alpha"].load()
-                    alpha = min(1.0, max(0.0, (ti - starts[vi]) / 0.25))
-                    img = painter.frame(cur["rgb"], cur["alpha"], f"{vi + 1} / {len(verse_list)}",
+                    ci = 0
+                    while ci < len(chunks) - 1 and chunks[ci + 1]["t0"] <= ti:
+                        ci += 1
+                    if ci != cur["i"]:
+                        cur["i"] = ci
+                        cur["rgb"] = Image.open(io.BytesIO(layers[ci][0])); cur["rgb"].load()
+                        cur["alpha"] = Image.open(io.BytesIO(layers[ci][1])); cur["alpha"].load()
+                    fade = 0.25 if chunks[ci]["first"] else 0.12
+                    alpha = min(1.0, max(0.0, (ti - chunks[ci]["t0"]) / fade))
+                    img = painter.frame(cur["rgb"], cur["alpha"], chunks[ci]["counter"],
                                         alpha, ti / max(total, 1e-6))
                     t_frame = time.time()
                     # hysteresis pause at >=20 in-flight (resume at <=12):

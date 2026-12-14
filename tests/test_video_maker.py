@@ -18,6 +18,16 @@ class RangeTests(unittest.TestCase):
                 vm.parse_range(text, surah)
 
 
+class UpdatedRendererTests(unittest.TestCase):
+    def test_portrait_preset_and_word_chunks(self):
+        self.assertEqual((vm.noor.PRESETS['shorts']['width'], vm.noor.PRESETS['shorts']['height']), (1080, 1920))
+        self.assertEqual(vm.noor._chunk_words(['x'] * 11), [(0, 5), (5, 11)])
+        self.assertEqual(vm.noor._chunk_words(['x'] * 6), [(0, 6)])
+
+    def test_quranic_pause_mark_kept_with_word(self):
+        self.assertEqual(vm.noor._split_words('كلمة ۖ كلمة'), ['كلمةۖ', 'كلمة'])
+
+
 class VideoViewTests(unittest.IsolatedAsyncioTestCase):
     async def test_pages_and_default_selection(self):
         view = vm.VideoMaker(123)
@@ -68,6 +78,8 @@ class VideoViewTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(vm.noor, 'render', return_value=b'fake mp4') as render:
             await view.make.callback(interaction)
         self.assertEqual(render.call_args.kwargs['verses'], '2:6,2:7,2:8,2:9,2:10')
+        self.assertEqual(render.call_args.kwargs['preset'], 'shorts')
+        self.assertEqual((render.call_args.kwargs['width'], render.call_args.kwargs['height']), (720, 1280))
         self.assertEqual(interaction.followup.send.await_count, 2)
         self.assertFalse(vm._render_lock.locked())
         self.assertFalse(view.busy)
