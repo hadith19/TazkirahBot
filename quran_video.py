@@ -5,8 +5,8 @@ Noor Quran Video — in-process video renderer for Discord bots.
 Renders recitation videos (MP4, H.264 + AAC) entirely inside your bot process:
 frames drawn with Pillow (HarfBuzz/raqm Arabic shaping, Digital Khatt typeface),
 encoded with ffmpeg. No server, no headless Chromium, no daemon — memory is
-bounded (~90 MB Python + ~280 MB ffmpeg during a render, then released) and
-the feed is paced so long videos cannot OOM.
+bounded (~80 MB Python; ffmpeg at its binary baseline, ~180 MB bundled or
+much less with a system ffmpeg) and the feed is paced so long videos cannot OOM.
 
     from quran_video import render
     mp4 = render(reciter="alafasy", verses="1:1,1:2", preset="discord")   # -> bytes
@@ -80,6 +80,7 @@ SURAH_NAMES = [ 'Al-Faatiha', 'Al-Baqara', 'Aal-i-Imraan', 'An-Nisaa', 'Al-Maaid
 
 SITE = "https://noor-quran-reader-2026.surge.sh"
 FONT_REMOTE = SITE + "/quran-video-maker/fonts/digital-khatt-v1.otf"
+LATIN_FONT_REMOTE = SITE + "/quran-video-maker/fonts/inter-regular.ttf"
 AUDIO_BASE = "https://everyayah.com/data"
 QURAN_API = "https://api.alquran.cloud/v1"
 
@@ -98,6 +99,7 @@ _cache_dir = Path(os.environ.get("NOOR_QURAN_CACHE",
 _texts: dict[int, dict[int, str]] = {}
 _trans: dict[int, dict[int, str]] = {}
 _font_cache: dict[int, "object"] = {}
+_latin_font_cache: dict[int, "object"] = {}
 
 
 # ------------------------------------------------------------------ http ---
@@ -148,6 +150,33 @@ def _font(size: int):
     if size not in _font_cache:
         _font_cache[size] = ImageFont.truetype(str(ensure_font()), size)
     return _font_cache[size]
+
+
+def ensure_latin_font() -> Path:
+    """Inter Regular for Latin text (reciter/ref/translation/counter).
+    Digital Khatt has no Latin glyphs (its .notdef is a '?'), so every
+    non-Arabic string must use this font. Same chain: fonts/ -> cache -> web."""
+    name = "inter-regular.ttf"
+    local = Path(__file__).resolve().parent / "fonts" / name
+    if local.is_file():
+        return local
+    cached = _cache_dir / name
+    if cached.is_file():
+        return cached
+    cached.parent.mkdir(parents=True, exist_ok=True)
+    data = _get(LATIN_FONT_REMOTE)
+    cached.write_bytes(data)
+    return cached
+
+
+def _latin_font(size: int):
+    from PIL import ImageFont
+    if size not in _latin_font_cache:
+        try:
+            _latin_font_cache[size] = ImageFont.truetype(str(ensure_latin_font()), size)
+        except Exception:
+            return _font(size)          # worst case: old behavior
+    return _latin_font_cache[size]
 
 
 # ---------------------------------------------------------------- verses ---
@@ -260,6 +289,25 @@ def _wrap(get_len, text: str, max_w: float) -> list[str]:
     return lines or [""]
 
 
+# ------------------------------------------------------------- pixel i/o ---
+# LUTs mapping full-range PIL YCbCr to the limited-range (16-235 / 16-240)
+# BT.601 yuv420p that ffmpeg's swscale produced from rgb24 — feeding yuv420p
+# halves every raw frame in flight (6.2 MB -> 3.1 MB), the single biggest
+# memory term in the pipeline.
+_Y_LUT = [round(16 + v * 219 / 255) for v in range(256)]
+_C_LUT = [round(128 + (v - 128) * 224 / 255) for v in range(256)]
+
+
+def _rgb_to_yuv420(img) -> bytes:
+    from PIL import Image
+    W, H = img.size
+    y, cb, cr = img.convert("YCbCr").split()
+    y = y.point(_Y_LUT)
+    cb = cb.point(_C_LUT).resize((W // 2, H // 2), Image.BILINEAR)
+    cr = cr.point(_C_LUT).resize((W // 2, H // 2), Image.BILINEAR)
+    return y.tobytes() + cb.tobytes() + cr.tobytes()
+
+
 # ---------------------------------------------------------------- frames ---
 class _FramePainter:
     """Port of the website's drawVerseFrame (base = 720-tall design space)."""
@@ -276,8 +324,8 @@ class _FramePainter:
         d = ImageDraw.Draw(base)
         px = lambda v: max(1, round(v * self.scale))
         self.px = px
-        d.text((px(56), px(74)), reciter_name, font=_font(px(24)), fill=COL_GRAY, anchor="ls")
-        d.text((W - px(56), px(74)), range_label, font=_font(px(24)), fill=COL_GRAY, anchor="rs")
+        d.text((px(56), px(74)), reciter_name, font=_latin_font(px(24)), fill=COL_GRAY, anchor="ls")
+        d.text((W - px(56), px(74)), range_label, font=_latin_font(px(24)), fill=COL_GRAY, anchor="rs")
         d.rectangle([px(56), px(96), px(56) + px(64), px(96) + max(2, px(3))], fill=COL_BLUE)
         d.rectangle([0, H - px(8), W, H], fill=BAR_BG)
         self.base = base
@@ -289,7 +337,7 @@ class _FramePainter:
         W, H, px = self.W, self.H, self.px
         layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
-        d.text((W // 2, px(190)), ref, font=_font(px(30)), fill=COL_BLUE + (255,), anchor="ms")
+        d.text((W // 2, px(190)), ref, font=_latin_font(px(30)), fill=COL_BLUE + (255,), anchor="ms")
 
         max_w = px(self.Wb - 220)
         mid_top, TOTAL = 236, 410
@@ -298,11 +346,11 @@ class _FramePainter:
         tr_size, tr_line = 27, 37
         tr_lines = []
         if translation:
-            tr_lines = _wrap(lambda t: _font(px(tr_size)).getlength(t), translation, max_w)
+            tr_lines = _wrap(lambda t: _latin_font(px(tr_size)).getlength(t), translation, max_w)
             while len(tr_lines) * px(tr_line) > px(TOTAL * 0.47) and tr_size > 15:
                 tr_size -= 1
                 tr_line = round(tr_size * 1.36)
-                tr_lines = _wrap(lambda t: _font(px(tr_size)).getlength(t), translation, max_w)
+                tr_lines = _wrap(lambda t: _latin_font(px(tr_size)).getlength(t), translation, max_w)
         tr_block = (len(tr_lines) * px(tr_line)) / self.scale if tr_lines else 0
 
         # arabic block, auto-fit
@@ -326,7 +374,7 @@ class _FramePainter:
             tr_top = 646 - tr_block
             y = px(tr_top + tr_line / 2)
             for ln in tr_lines:
-                d.text((W // 2, y), ln, font=_font(px(tr_size)), fill=COL_TRANS + (255,),
+                d.text((W // 2, y), ln, font=_latin_font(px(tr_size)), fill=COL_TRANS + (255,),
                        anchor="mm", direction="ltr")
                 y += px(tr_line)
         return layer
@@ -340,7 +388,7 @@ class _FramePainter:
             img.paste(content_rgb, (0, 0), mask)
         d = ImageDraw.Draw(img)
         px = self.px
-        d.text((self.W - px(56), self.H - px(46)), counter, font=_font(px(24)),
+        d.text((self.W - px(56), self.H - px(46)), counter, font=_latin_font(px(24)),
                fill=COL_GRAY, anchor="rs")
         w = int(self.W * max(0.0, min(1.0, progress)))
         if w > 0:
@@ -391,6 +439,7 @@ def render(reciter: str = "alafasy", verses="1:1", *, preset: str | None = None,
 
     note(0.06, "Loading typeface…")
     ensure_font()
+    ensure_latin_font()
 
     ffmpeg = find_ffmpeg()
     if not _has_x264(ffmpeg):
@@ -449,6 +498,9 @@ def render(reciter: str = "alafasy", verses="1:1", *, preset: str | None = None,
             layers.append((rgb_png.getvalue(), alpha_png.getvalue()))
             note(0.35 + 0.04 * (i + 1) / len(verse_list), f"Drawing verse {i + 1} of {len(verse_list)}…")
             del c
+        del texts, trans, rgb_png, alpha_png
+        import gc as _gc
+        _gc.collect()
 
         def encode(vbr: int) -> bytes:
             note(0.40, "Encoding video…")
@@ -457,11 +509,20 @@ def render(reciter: str = "alafasy", verses="1:1", *, preset: str | None = None,
             # Holding the feed (throttle) deadlocks x264 below its lookahead
             # threshold; feeding unthrottled OOM-kills the decoder queue.
             # Continuous adaptive pacing avoids both.
+            # thread_queue_size bounds the demux->decode packet queue (rawvideo
+            # packets are whole 6 MB frames); rc-lookahead bounds x264's frame
+            # cache and keeps its warmup tiny (~5 frames) so a feed pause can
+            # never starve it below its emit threshold.
             cmd = [ffmpeg, "-y",
-                   "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-",
+                   "-thread_queue_size", "2",
+                   "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-",
+                   "-thread_queue_size", "2",
                    "-i", str(audio),
                    "-c:v", "libx264", "-preset", "veryfast", "-tune", "stillimage",
                    "-threads", "2", "-b:v", str(vbr), "-maxrate", str(vbr), "-bufsize", str(vbr * 2),
+                   # bf=0: no B-frame reorder buffers (~-47 MB heap);
+                   # sync-lookahead=0: no threaded lookahead copies
+                   "-x264-params", "rc-lookahead=4:sync-lookahead=0", "-bf", "0",
                    "-pix_fmt", "yuv420p",
                    "-c:a", "aac", "-b:a", str(ab),
                    "-progress", "pipe:2",
@@ -492,6 +553,13 @@ def render(reciter: str = "alafasy", verses="1:1", *, preset: str | None = None,
             cur = {"i": -1, "rgb": None, "alpha": None}
             written, last_tick, last_seen = 0, time.time(), time.time()
             pace = 15.0                  # fps feed target
+            # -progress reports frame= in ~0.5 s batches; extrapolate between
+            # ticks so the pause logic never chases a stale counter
+            enc_rate, tick_t, tick_enc = 25.0, time.time(), 0
+
+            def enc_est():
+                e = min(written, tick_enc + enc_rate * (time.time() - tick_t))
+                return max(e, float(encoded[0]))
             try:
                 for i in range(n_frames):
                     ti = i / fps
@@ -506,22 +574,36 @@ def render(reciter: str = "alafasy", verses="1:1", *, preset: str | None = None,
                     img = painter.frame(cur["rgb"], cur["alpha"], f"{vi + 1} / {len(verse_list)}",
                                         alpha, ti / max(total, 1e-6))
                     t_frame = time.time()
-                    # hard pause only when far ahead (60 x 6 MB = 360 MB max);
-                    # encoder healthy -> drains -> we resume (pause-test safe)
-                    while written - encoded[0] >= 60:
+                    # hysteresis pause at >=20 in-flight (resume at <=12):
+                    # bounds every pipeline buffer (~65 MB of raw frames) while
+                    # long gaps between pauses keep the encoder saturated
+                    pausing = False
+                    while True:
                         if proc.poll() is not None:
                             raise BrokenPipeError("ffmpeg exited")
+                        e = enc_est()
+                        if written - e >= 20 and not pausing:
+                            pausing = True
+                        if pausing and written - e <= 12:
+                            break
+                        if not pausing:
+                            break
                         if encoded[0] != last_seen:
+                            enc_rate = max(1.0, (encoded[0] - tick_enc) / max(time.time() - tick_t, 1e-3))                                 if encoded[0] >= tick_enc else enc_rate
+                            tick_t, tick_enc = time.time(), encoded[0]
                             last_seen, last_tick = encoded[0], time.time()
                         elif time.time() - last_tick > 45:
                             err = b"".join(err_chunks).decode(errors="replace")[-400:]
                             raise RuntimeError(f"ffmpeg made no progress for 45s: {err}")
-                        time.sleep(0.1)
-                    proc.stdin.write(img.tobytes())
+                        time.sleep(0.01)
+                    proc.stdin.write(_rgb_to_yuv420(img))
                     written += 1
 
                     enc_now = encoded[0]
                     if enc_now != last_seen:
+                        if enc_now >= tick_enc:
+                            enc_rate = max(1.0, (enc_now - tick_enc) / max(time.time() - tick_t, 1e-3))
+                        tick_t, tick_enc = time.time(), enc_now
                         last_seen, last_tick = enc_now, time.time()
                     elif time.time() - last_tick > 45:
                         err = b"".join(err_chunks).decode(errors="replace")[-400:]
@@ -529,12 +611,8 @@ def render(reciter: str = "alafasy", verses="1:1", *, preset: str | None = None,
                     if proc.poll() is not None:
                         raise BrokenPipeError("ffmpeg exited")
 
-                    # AIMD feed control: back off when far ahead of the encoder,
-                    # speed up when it keeps up — converges on the encoder's true
-                    # rate (measuring frame= directly would just mirror our feed)
-                    # offer feed at 40 fps; the >=60 in-flight pause below
-                    # absorbs any slower encoder, so throughput self-regulates
-                    # to the encoder's true rate on any machine
+                    # offer feed at 40 fps (probe phase 15); the hysteresis
+                    # pause above absorbs any slower encoder
                     pace = 15.0 if enc_now == 0 else 40.0
                     sleep_for = (1.0 / pace) - (time.time() - t_frame)
                     if sleep_for > 0:

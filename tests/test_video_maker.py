@@ -31,6 +31,27 @@ class VideoViewTests(unittest.IsolatedAsyncioTestCase):
         view.refresh()
         self.assertFalse(view.make.disabled)
 
+    async def test_surah_and_reciter_callbacks_ack_and_rebuild(self):
+        view = vm.VideoMaker(123)
+        view.verse_range = (1, 2)
+        interaction = SimpleNamespace(response=SimpleNamespace(defer=AsyncMock()), edit_original_response=AsyncMock())
+        surah = next(c for c in view.children if isinstance(c, vm.SurahSelect))
+        surah._values = ['2']
+        await surah.callback(interaction)
+        self.assertIsNone(surah.view)  # refresh detached the old component
+        self.assertEqual(view.surah, 2)
+        self.assertIsNone(view.verse_range)
+        interaction.response.defer.assert_awaited_once()
+        self.assertIs(interaction.edit_original_response.await_args.kwargs['view'], view)
+        reciter = next(c for c in view.children if isinstance(c, vm.ReciterSelect))
+        reciter._values = ['husary']
+        interaction.response.defer.reset_mock()
+        await reciter.callback(interaction)
+        self.assertIsNone(reciter.view)
+        self.assertEqual(view.reciter, 'husary')
+        interaction.response.defer.assert_awaited_once()
+        self.assertIs(interaction.edit_original_response.await_args.kwargs['view'], view)
+
     async def test_other_user_cannot_control(self):
         view = vm.VideoMaker(123)
         interaction = SimpleNamespace(user=SimpleNamespace(id=456), response=SimpleNamespace(send_message=AsyncMock()))

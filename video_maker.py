@@ -34,10 +34,15 @@ class SurahSelect(discord.ui.Select):
         super().__init__(placeholder=f'Select surah ({start + 1}–{min(start + 25, 114)})', options=choices, row=0)
 
     async def callback(self, interaction):
-        self.view.surah = int(self.values[0])
-        self.view.verse_range = None
-        self.view.refresh()
-        await interaction.response.edit_message(embed=self.view.embed(), view=self.view)
+        # refresh() replaces this select, detaching it from the view; retain
+        # the parent before rebuilding components. Acknowledge Discord first.
+        view = self.view
+        selected = int(self.values[0])
+        await interaction.response.defer()
+        view.surah = selected
+        view.verse_range = None
+        view.refresh()
+        await interaction.edit_original_response(embed=view.embed(), view=view)
 
 
 class ReciterSelect(discord.ui.Select):
@@ -47,9 +52,12 @@ class ReciterSelect(discord.ui.Select):
         super().__init__(placeholder='Select a reciter', options=choices, row=1)
 
     async def callback(self, interaction):
-        self.view.reciter = self.values[0]
-        self.view.refresh()
-        await interaction.response.edit_message(embed=self.view.embed(), view=self.view)
+        view = self.view
+        selected = self.values[0]
+        await interaction.response.defer()
+        view.reciter = selected
+        view.refresh()
+        await interaction.edit_original_response(embed=view.embed(), view=view)
 
 
 class RangeModal(discord.ui.Modal, title='Choose ayah range'):

@@ -7,7 +7,7 @@ This guide covers Discord setup, Docker/Compose, Coolify, manual Python hosting 
 - A Discord application/bot, its token, and the owner's Discord user ID.
 - Docker with Compose, **or Python 3.13** and the packages in `requirements.txt`. The provided Dockerfile uses Python 3.13.
 - Deno and yt-dlp for YouTube downloads; ffmpeg with libx264 and Pillow with RAQM for the in-process Quran video renderer. The Docker image includes ffmpeg and installs Pillow from `requirements.txt`. YouTube can still block downloads, particularly from datacenter IPs.
-- A persistent, writable location for the SQLite database. The example Compose file has a 512 MiB RAM limit. Quran video rendering adds significant temporary memory pressure (upstream estimates ~90 MB Python plus ~280 MB ffmpeg); 512 MiB may not suffice alongside the bot. Increase the container limit if needed.
+- A persistent, writable location for the SQLite database. The example Compose file has a 512 MiB RAM limit. Quran video rendering adds significant temporary memory pressure (upstream estimates ~80 MB Python plus ffmpeg’s baseline); 512 MiB may not suffice alongside the bot. Increase the container limit if needed.
 
 ## 1. Set up the Discord application
 
