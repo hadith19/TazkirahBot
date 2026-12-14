@@ -11,6 +11,7 @@ A self-hostable Discord bot for Islamic reminders, Quran, hadith, tafsir and rea
 - **Video reminders** from tracked YouTube Shorts channels, with a save/bookmark button. If downloading fails, the bot sends a separate koutube.com link so Discord may generate a playable preview.
 - **Quran and tafsir:** verse ranges, translations, Arabic text, recitation audio, and paginated Arabic/English tafsir.
 - **Random content:** a Quran verse with previous/next navigation and recitation, a hadith, or dhikr.
+- **Islamic quiz:** choose English or Arabic, multiple categories, difficulty and round length.
 - **Quran videos:** choose any surah, one of eight reciters and up to five consecutive ayahs to render an MP4.
 - **Mushaf reader:** seven scanned Madani and IndoPak editions; pick an edition, enter a page, or use Previous/Next.
 - **Book reader:** browse the Know Your Creed library by book and edition/explanation, then view page images.
@@ -53,6 +54,7 @@ For a personal installation, run `!add` or `/add` and choose **Install as App**.
 | `!rquran` (`!rq`) | `/rquran` | Random verse with previous/next, random, Arabic and reciter controls. |
 | `!mushaf` | `/mushaf` | Choose a Mushaf edition and view a scanned page. |
 | `!video` | `/video` | Choose a surah, reciter and up to five consecutive ayahs, then create an MP4. |
+| `!quiz` | `/quiz` | Configure and play an Islamic multiple-choice quiz. |
 | `!hadith bukhari 1` (`!hd`) | `/hadith` | Look up a hadith by collection and number; Arabic and copy buttons. |
 | `!rhadith` (`!rh`) | `/rhadith` | Random result from Sahih al-Bukhari or Riyad as-Salihin. |
 | `!tafsir 2 255` | `/tafsir` | Arabic or English tafsir, with pagination for long text. |
@@ -104,6 +106,12 @@ Set `OWNER_ID` to the owner's Discord user ID. The owner is separate from a serv
 The tafsir selector includes seven Arabic options (Al-Muyassar, Al-Jalalayn, Al-Qurtubi, Ibn Abbas/Tanwir, Al-Waseet, Al-Baghawi and Ibn Kathir) and three English options (Ibn Kathir, Maarif Ul Quran and Tazkirul Quran).
 
 `!rhadith` chooses between Bukhari and Riyad as-Salihin and prefers entries marked as agreed upon when selecting from Riyad. **Not every Riyad result is independently verified as Sahih by the bot**: check the displayed reference and grading. More generally, verify religious content and translations with their sources.
+
+### Islamic quiz
+
+Use `!quiz` or `/quiz`, select a language, one or more categories, a difficulty (any, easy, medium or hard), and a round length (10, 25, 50 or 100). Press **Start quiz**, then use A–D buttons to answer. The bot shows the correct answer and source after each question, and a final score at the end. Each quiz belongs to the person who started it; other users can start their own.
+
+Questions come from the [Noor Quiz API](https://noor-quran-reader-2026.surge.sh/api/). Available categories depend on the language. The bot randomly selects questions from the chosen filters; if there are too few, choose a shorter round or more categories. The API includes translated and sourced material, but answers and translations can contain errors or reflect a particular scholarly view, so check the cited source. Sessions are temporary and reset on restart.
 
 ### Quran video maker
 

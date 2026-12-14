@@ -722,6 +722,30 @@ def setup_commands(bot):
         except discord.HTTPException:
             log.exception("Could not DM server inventory to owner")
 
+    # ─── ISLAMIC QUIZ ───
+    from quiz import QuizSetup, load_banks as load_quiz_banks
+
+    async def show_quiz(user_id, send):
+        try:
+            banks = await asyncio.to_thread(load_quiz_banks)
+        except Exception:
+            log.exception('Could not load quiz settings')
+            return await send(add_note('The quiz service is unavailable right now. Please try again later.'))
+        view = QuizSetup(user_id, banks)
+        await send(embed=view.embed(), view=view, allowed_mentions=discord.AllowedMentions.none())
+
+    @bot.command(name="quiz")
+    async def p_quiz(ctx):
+        async with ctx.typing():
+            await show_quiz(ctx.author.id, ctx.send)
+
+    @bot.tree.command(name="quiz", description="🧠 Play an Islamic quiz")
+    @m.USER_APP
+    @m.DM_CTX
+    async def s_quiz(i: discord.Interaction):
+        await i.response.defer()
+        await show_quiz(i.user.id, i.followup.send)
+
     # ─── QURAN VIDEO MAKER ───
     from video_maker import VideoMaker
 
@@ -1455,7 +1479,7 @@ def setup_commands(bot):
             f"{m.e('quran')} `!quran 17:9-12` — Quran", f"{m.e('book')} `!tafsir 2 255` — Tafsir",
             f"{m.e('chart')} `!stats` — Stats", f"{m.e('sparkle')} `!dhikr` — Dhikr",
             "🎲 `!rhadith` — Random Sahih Hadith", "🎲 `!rquran` — Random Verse",
-            "🔍 `!search hadith Arsh` — Search", "📚 `!fatwa <question>` — Search fatwas", "📖 `!book` — Read book scans", "📖 `!mushaf` — Read Mushaf pages", "🎬 `!video` — Make a Quran video", "⭐ `!feedback` — Rate the bot", "🔗 `!add` — Invite Bot", f"{m.e('info')} `!help` — Menu"]), inline=False)
+            "🔍 `!search hadith Arsh` — Search", "📚 `!fatwa <question>` — Search fatwas", "📖 `!book` — Read book scans", "📖 `!mushaf` — Read Mushaf pages", "🎬 `!video` — Make a Quran video", "🧠 `!quiz` — Islamic quiz", "⭐ `!feedback` — Rate the bot", "🔗 `!add` — Invite Bot", f"{m.e('info')} `!help` — Menu"]), inline=False)
         emb.add_field(name=f"{m.e('crown')} Hadith", value=", ".join(k.title() for k in HMAP), inline=False)
         emb.add_field(name=f"{m.e('quran')} Quran", value=nl.join([f"{m.e('check')} 12 Translations", f"{m.e('mic')} 8 Reciters", f"{m.e('sparkle')} Copy & Arabic"]), inline=True)
         emb.add_field(name=f"{m.e('book')} Tafsir", value=nl.join(["7 Arabic + 3 English editions", "Ibn Kathir full tafsir"]), inline=True)
@@ -1475,7 +1499,7 @@ def setup_commands(bot):
             f"{m.e('quran')} `/quran` — Quran", f"{m.e('book')} `/tafsir` — Tafsir",
             f"{m.e('chart')} `/stats` — Stats", f"{m.e('sparkle')} `/dhikr` — Dhikr",
             "🎲 `/rhadith` — Random Sahih Hadith", "🎲 `/rquran` — Random Verse",
-            "🔍 `/search` — Quran & Hadith Search", "📚 `/fatwa` — Search fatwas", "📖 `/book` — Read book scans", "📖 `/mushaf` — Read Mushaf pages", "🎬 `/video` — Make a Quran video", "🔗 `/add` — Invite Bot", f"{m.e('info')} `/help` — Menu"]), inline=False)
+            "🔍 `/search` — Quran & Hadith Search", "📚 `/fatwa` — Search fatwas", "📖 `/book` — Read book scans", "📖 `/mushaf` — Read Mushaf pages", "🎬 `/video` — Make a Quran video", "🧠 `/quiz` — Islamic quiz", "🔗 `/add` — Invite Bot", f"{m.e('info')} `/help` — Menu"]), inline=False)
         emb.add_field(name=f"{m.e('crown')} Hadith", value=", ".join(k.title() for k in HMAP), inline=False)
         emb.add_field(name=f"{m.e('quran')} Quran", value=nl.join([f"{m.e('check')} 12 Translations", f"{m.e('mic')} 8 Reciters"]), inline=True)
         emb.add_field(name=f"{m.e('book')} Tafsir", value=nl.join(["7 Arabic + 3 English editions"]), inline=True)

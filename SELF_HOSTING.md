@@ -76,7 +76,7 @@ The paths in `.env.example` are **container-oriented**. On a manual install, cha
 - `config.json` contains bot and feature defaults, including prefix, reminder channels and the default daily UTC hours. Admin-set daily channel and time overrides live in SQLite per server.
 - `.env.example` documents environment variables. `TOKEN`, `OWNER_ID`, `DB_PATH`, `YTDLP_PATH` and `DENO_PATH` are the important starting settings. Optional `COOKIES_PATH`, `COBALT_API_URL` and `COBALT_JWT` control download fallbacks.
 - `emojis.json` maps custom emoji IDs. If missing, the bot uses Unicode fallbacks where available. `dhikr.json` supplies dhikr data; image assets such as `welcome_banner.gif` support the welcome message.
-- The code modules include `main.py`, `commands.py`, `reminder.py`, `daily_schedule.py`, `feedback.py`, `ui_helpers.py`, `book_reader.py`, `mushaf_reader.py`, `quran_video.py`, `video_maker.py` and `fatwa.py`. Keep these together with `config.json`, `requirements.txt` and the data/assets used by your deployment.
+- The code modules include `main.py`, `commands.py`, `reminder.py`, `daily_schedule.py`, `feedback.py`, `ui_helpers.py`, `book_reader.py`, `mushaf_reader.py`, `quran_video.py`, `video_maker.py`, `quiz.py` and `fatwa.py`. Keep these together with `config.json`, `requirements.txt` and the data/assets used by your deployment.
 
 ### Daily schedules
 
