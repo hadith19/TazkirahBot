@@ -106,8 +106,8 @@ class TafsirView(discord.ui.View):
 
     async def update_message(self, i):
         sn = m.SNAMES.get(self.surah, str(self.surah))
-        lang_flag = "🇸🇦" if self.lang == "ar" else "🇬🇧"
-        emb = FeedbackEmbed(title=f"{m.e('book')} {self.edition_name} {lang_flag}", description=self.pages[self.page],
+        lang_label = "Arabic" if self.lang == "ar" else "English"
+        emb = FeedbackEmbed(title=f"Quran tafsir • {self.edition_name} ({lang_label})", description=self.pages[self.page],
             colour=m.BROWN if self.lang == "ar" else m.BLUE)
         emb.set_footer(text=f"Surah {sn} ({self.surah}:{self.ayah}) • Page {self.page + 1}/{self.total}")
         self.page_btn.label = f"{self.page + 1}/{self.total}"
@@ -135,16 +135,16 @@ class QuranView(discord.ui.View):
         self.listen = discord.ui.Select(placeholder="Choose a reciter", options=rec_opts[:25], row=1)
         self.listen.callback = self.on_listen; self.add_item(self.listen)
 
-    @discord.ui.button(label="Arabic", emoji=m.pe("language") or "📖", style=discord.ButtonStyle.secondary, row=2)
+    @discord.ui.button(label="Arabic", emoji=m.pe("language") or "文", style=discord.ButtonStyle.secondary, row=2)
     async def arabic(self, i: discord.Interaction, btn):
         await i.response.defer(ephemeral=True)
         verses = await asyncio.get_event_loop().run_in_executor(None, fetch_quran_arabic_fast, self.surah, self.start, self.end)
         sn = m.SNAMES.get(self.surah, str(self.surah))
         txt = chr(10).join(f"**{v}.** {t}" for v, t in verses)[:4096] if verses else "Arabic unavailable"
-        emb = FeedbackEmbed(title=f"🇸🇦 {sn} ({self.surah}:{self.start}-{self.end})", description=txt, colour=m.GOLD)
+        emb = FeedbackEmbed(title=f"Arabic Quran • {sn} ({self.surah}:{self.start}-{self.end})", description=txt, colour=m.GOLD)
         await i.followup.send(embed=emb, ephemeral=True)
 
-    @discord.ui.button(label="Copy", emoji=m.pe("copy") or "📋", style=discord.ButtonStyle.secondary, row=2)
+    @discord.ui.button(label="Copy", emoji=m.pe("copy") or "▣", style=discord.ButtonStyle.secondary, row=2)
     async def copy(self, i: discord.Interaction, btn):
         sn = m.SNAMES.get(self.surah, str(self.surah))
         lines = [f"Surah {sn} ({self.surah}:{self.start}-{self.end}) — {self.edition}"]
@@ -202,21 +202,21 @@ class QuranLayout(discord.ui.LayoutView):
         self.listen = discord.ui.Select(placeholder='Listen to a reciter', options=[
             discord.SelectOption(label=name, value=name) for name in m.RECITERS])
         self.listen.callback = self.on_listen
-        self.arabic_btn = discord.ui.Button(label='Arabic', emoji=m.pe('language') or '📖', style=discord.ButtonStyle.secondary)
-        self.copy_btn = discord.ui.Button(label='Copy', emoji=m.pe('copy') or '📋', style=discord.ButtonStyle.secondary)
+        self.arabic_btn = discord.ui.Button(label='Arabic', emoji=m.pe('language') or '文', style=discord.ButtonStyle.secondary)
+        self.copy_btn = discord.ui.Button(label='Copy', emoji=m.pe('copy') or '▣', style=discord.ButtonStyle.secondary)
         self.arabic_btn.callback, self.copy_btn.callback = self.arabic, self.copy
-        self.prev_btn = discord.ui.Button(label='Previous', emoji=m.pe('previous') or '◀️', style=discord.ButtonStyle.secondary)
-        self.next_btn = discord.ui.Button(label='Next', emoji=m.pe('next') or '▶️', style=discord.ButtonStyle.secondary)
+        self.prev_btn = discord.ui.Button(label='Previous', emoji=m.pe('previous') or '‹', style=discord.ButtonStyle.secondary)
+        self.next_btn = discord.ui.Button(label='Next', emoji=m.pe('next') or '›', style=discord.ButtonStyle.secondary)
         self.prev_btn.callback, self.next_btn.callback = self.previous_page, self.next_page
         self.add_item(discord.ui.Container(
             self.title, discord.ui.Separator(), self.body, discord.ui.Separator(), self.footer,
             discord.ui.ActionRow(self.trans), discord.ui.ActionRow(self.listen),
-            discord.ui.ActionRow(self.prev_btn, self.next_btn, self.arabic_btn, self.copy_btn), accent_colour=m.TEAL))
+            discord.ui.ActionRow(self.prev_btn, self.next_btn, self.arabic_btn, self.copy_btn), accent_colour=m.GOLD))
         self.update_text()
 
     def update_text(self):
         name = m.SNAMES.get(self.surah, str(self.surah))
-        self.title.content = f"{m.e('quran')}  **QURAN**\n## Surah {name}\n-# {self.surah}:{self.start}–{self.end}"
+        self.title.content = f"## {m.e('quran')} {name}\n-# SURAH {self.surah}  ·  AYAHS {self.start}–{self.end}"
         text = '\n\n'.join(f'**{v}**  {t}' for v, t in self.verses)
         # Split without losing text; leave room for headers and metadata within
         # the Components V2 shared text limit.
@@ -279,17 +279,17 @@ class HadithView(discord.ui.View):
         super().__init__(timeout=300)
         self.coll = coll; self.num = num; self.hd = hd
 
-    @discord.ui.button(label="Arabic", emoji=m.pe("language") or "📖", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="Arabic", emoji=m.pe("language") or "文", style=discord.ButtonStyle.secondary)
     async def arabic(self, i: discord.Interaction, btn):
         await i.response.defer(ephemeral=True)
         key = HMAP.get(self.coll, ""); ar_ed = key.replace("eng-", "ara-")
         d = await asyncio.get_event_loop().run_in_executor(None, fetch_hadith, self.coll, self.num, ar_ed)
         if not d: return await i.followup.send(f"{m.e('cross')} Arabic not available.", ephemeral=True)
-        emb = FeedbackEmbed(title=f"🇸🇦 {d['book']}", description=d["text"][:4096], colour=m.GOLD)
+        emb = FeedbackEmbed(title=f"Arabic hadith • {d['book']}", description=d["text"][:4096], colour=m.GOLD)
         emb.set_footer(text=f"Hadith #{d['num']}")
         await i.followup.send(embed=emb, ephemeral=True)
 
-    @discord.ui.button(label="Copy", emoji=m.pe("copy") or "📋", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="Copy", emoji=m.pe("copy") or "▣", style=discord.ButtonStyle.secondary)
     async def copy(self, i: discord.Interaction, btn):
         txt = f"**{self.hd['book']}** — Hadith #{self.hd['num']}\n\n{self.hd['text']}\n\nGrading: {self.hd['grades']}"
         await i.response.send_message(f"```{txt[:1900]}```", ephemeral=True)
@@ -299,10 +299,10 @@ class HadithLayout(discord.ui.LayoutView):
     def __init__(self, coll, num, hd):
         super().__init__(timeout=300)
         self.coll, self.num, self.hd = coll, num, hd
-        arabic = discord.ui.Button(label='Arabic', emoji=m.pe('language') or '📖', style=discord.ButtonStyle.secondary)
-        copy = discord.ui.Button(label='Copy', emoji=m.pe('copy') or '📋', style=discord.ButtonStyle.secondary)
+        arabic = discord.ui.Button(label='Arabic', emoji=m.pe('language') or '文', style=discord.ButtonStyle.secondary)
+        copy = discord.ui.Button(label='Copy', emoji=m.pe('copy') or '▣', style=discord.ButtonStyle.secondary)
         arabic.callback, copy.callback = self.arabic, self.copy
-        heading = f"{m.e('book')}  **HADITH**\n## {hd['book']}\n-# Hadith #{hd['num']}"
+        heading = f"## {m.e('book')} {hd['book']}\n-# HADITH {hd['num']}  ·  SOURCE & GRADING BELOW"
         body = hd['text'][:2500]
         grading = hd['grades'][:600]
         self.add_item(discord.ui.Container(
@@ -336,13 +336,13 @@ def _fetch_bukhari_random():
         if d:
             return {"kind": "bukhari", "num": num, "source": "Sahih al-Bukhari", "book": "",
                     "ref": f"Hadith #{d['num']}", "narrator": "", "text": d["text"],
-                    "grade": f"✅ {d['grades']}", "arabic": None}
+                    "grade": f"{m.e('check')} {d['grades']}", "arabic": None}
     return None
 
 def _riyad_grade(ar):
-    if "متفق عليه" in ar: return "✅ Sahih — Agreed upon (Al-Bukhari & Muslim)"
-    if "رواه مسلم" in ar: return "✅ Sahih — Muslim"
-    if "رواه البخاري" in ar: return "✅ Sahih — Al-Bukhari"
+    if "متفق عليه" in ar: return f"{m.e('check')} Sahih — Agreed upon (Al-Bukhari & Muslim)"
+    if "رواه مسلم" in ar: return f"{m.e('check')} Sahih — Muslim"
+    if "رواه البخاري" in ar: return f"{m.e('check')} Sahih — Al-Bukhari"
     return "Riyad as-Salihin (Imam An-Nawawi)"
 
 def fetch_rhadith():
@@ -370,7 +370,7 @@ def rhadith_embed(d):
     if d.get("narrator"): desc = f"*{d['narrator']}*\n\n{desc}"
     emb = FeedbackEmbed(title=f"{m.e('star')} Random Hadith — {d['source']}", description=desc,
                         colour=m.GOLD, timestamp=datetime.now(timezone.utc))
-    emb.add_field(name="📌 Reference", value=f"**{d['ref']}**" + (f"\n{d['book']}" if d.get("book") else ""), inline=True)
+    emb.add_field(name=f"{m.e('info')} Reference", value=f"**{d['ref']}**" + (f"\n{d['book']}" if d.get("book") else ""), inline=True)
     emb.add_field(name=f"{m.e('shield')} Authenticity", value=d["grade"][:1024], inline=True)
     emb.set_footer(text="TazkirahBot • Random hadith • Check source and grading")
     return emb
@@ -380,7 +380,7 @@ class RHadithView(discord.ui.View):
         super().__init__(timeout=300)
         self.d = d
 
-    @discord.ui.button(label="Another hadith", emoji=m.pe("shuffle") or "🔀", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="Another hadith", emoji=m.pe("shuffle") or "↝", style=discord.ButtonStyle.primary)
     async def reroll(self, i: discord.Interaction, btn):
         await i.response.defer()
         d = await asyncio.get_event_loop().run_in_executor(None, fetch_rhadith)
@@ -388,7 +388,7 @@ class RHadithView(discord.ui.View):
         self.d = d
         await i.edit_original_response(embed=rhadith_embed(d), view=self)
 
-    @discord.ui.button(label="Arabic", emoji=m.pe("language") or "📖", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="Arabic", emoji=m.pe("language") or "文", style=discord.ButtonStyle.secondary)
     async def arabic(self, i: discord.Interaction, btn):
         await i.response.defer(ephemeral=True)
         d = self.d; ar = d.get("arabic")
@@ -396,11 +396,11 @@ class RHadithView(discord.ui.View):
             dd = await asyncio.get_event_loop().run_in_executor(None, fetch_hadith, "bukhari", d["num"], "ara-bukhari")
             ar = dd["text"] if dd else None
         if not ar: return await i.followup.send(f"{m.e('cross')} Arabic not available.", ephemeral=True)
-        emb = FeedbackEmbed(title=f"🇸🇦 {d['source']}", description=ar[:4096], colour=m.GOLD)
+        emb = FeedbackEmbed(title=f"Arabic hadith • {d['source']}", description=ar[:4096], colour=m.GOLD)
         emb.set_footer(text=d["ref"])
         await i.followup.send(embed=emb, ephemeral=True)
 
-    @discord.ui.button(label="Copy", emoji=m.pe("copy") or "📋", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="Copy", emoji=m.pe("copy") or "▣", style=discord.ButtonStyle.secondary)
     async def copy(self, i: discord.Interaction, btn):
         d = self.d
         txt = f"**{d['source']}** — {d['ref']}\n\n{d['text']}\n\nAuthenticity: {d['grade']}"
@@ -413,7 +413,7 @@ def _rq_fetch(s, a):
     return m.SNAMES.get(s, str(s)), (verses[0][1] if verses else None)
 
 def rq_embed(sn, s, a, text):
-    emb = FeedbackEmbed(title=f"{m.e('quran')} {sn} ({s}:{a})",
+    emb = FeedbackEmbed(title=f"Quran • {sn} ({s}:{a})",
                         description=(text or "Verse unavailable, try another.")[:4096],
                         colour=m.TEAL, timestamp=datetime.now(timezone.utc))
     emb.set_footer(text=f"Ayah {a} of {m.ayah_max(s)} • Saheeh International")
@@ -432,30 +432,30 @@ class RandomQuranView(discord.ui.View):
         sn, text = await asyncio.get_event_loop().run_in_executor(None, _rq_fetch, self.s, self.a)
         await i.edit_original_response(embed=rq_embed(sn, self.s, self.a, text), view=self)
 
-    @discord.ui.button(label="Previous", emoji=m.pe("previous") or "◀️", style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(label="Previous", emoji=m.pe("previous") or "‹", style=discord.ButtonStyle.secondary, row=1)
     async def prev(self, i: discord.Interaction, btn):
         r = m.ref_prev(self.s, self.a)
         if not r: return await i.response.send_message("Already at the first verse (Al-Fatihah 1:1).", ephemeral=True)
         self.s, self.a = r; await self._refresh(i)
 
-    @discord.ui.button(label="Random", emoji=m.pe("shuffle") or "🔀", style=discord.ButtonStyle.primary, row=1)
+    @discord.ui.button(label="Random", emoji=m.pe("shuffle") or "↝", style=discord.ButtonStyle.primary, row=1)
     async def reroll(self, i: discord.Interaction, btn):
         self.s = random.randint(1, 114); self.a = random.randint(1, m.ayah_max(self.s))
         await self._refresh(i)
 
-    @discord.ui.button(label="Next", emoji=m.pe("next") or "▶️", style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(label="Next", emoji=m.pe("next") or "›", style=discord.ButtonStyle.secondary, row=1)
     async def next(self, i: discord.Interaction, btn):
         r = m.ref_next(self.s, self.a)
         if not r: return await i.response.send_message("Already at the last verse (An-Nas 114:6).", ephemeral=True)
         self.s, self.a = r; await self._refresh(i)
 
-    @discord.ui.button(label="Arabic", emoji=m.pe("language") or "📖", style=discord.ButtonStyle.secondary, row=2)
+    @discord.ui.button(label="Arabic", emoji=m.pe("language") or "文", style=discord.ButtonStyle.secondary, row=2)
     async def arabic(self, i: discord.Interaction, btn):
         await i.response.defer(ephemeral=True)
         verses = await asyncio.get_event_loop().run_in_executor(None, fetch_quran_arabic_fast, self.s, self.a, self.a)
         txt = verses[0][1] if verses else "Arabic unavailable"
         sn = m.SNAMES.get(self.s, str(self.s))
-        emb = FeedbackEmbed(title=f"🇸🇦 {sn} ({self.s}:{self.a})", description=txt[:4096], colour=m.GOLD)
+        emb = FeedbackEmbed(title=f"Arabic Quran • {sn} ({self.s}:{self.a})", description=txt[:4096], colour=m.GOLD)
         await i.followup.send(embed=emb, ephemeral=True)
 
     async def on_listen(self, i: discord.Interaction):
@@ -533,13 +533,15 @@ def search_hadith_api(q):
         if snippet: items.append((ref.strip(), f"{snippet}\n[Read hadith]({url})"))
     return items, total
 
-def search_embed(icon, kind, q, items, total, note):
-    emb = FeedbackEmbed(title=f"{icon} {kind} Search — “{q[:50]}”", colour=m.GOLD, timestamp=datetime.now(timezone.utc))
+def search_embed(kind, q, items, total, note):
+    emb = FeedbackEmbed(title=f"{kind} search results", colour=m.GOLD, timestamp=datetime.now(timezone.utc))
+    emb.description = f"**Search query**\n`{q[:180]}`\n\n**Matches:** {total}"
     if items:
-        for head, snip in items: emb.add_field(name=head[:256], value=snip[:600] or "—", inline=False)
+        for head, snip in items:
+            emb.add_field(name=head[:256], value=snip[:600] or "—", inline=False)
     else:
-        emb.description = f"{m.e('cross')} No results for **{q}**."
-    emb.set_footer(text=f"{total} total match(es) • {note}")
+        emb.add_field(name="No matches", value=f"Try different keywords for *{q[:180]}*.", inline=False)
+    emb.set_footer(text=note)
     return emb
 
 # ═══════ DHIKR ═══════
@@ -550,7 +552,7 @@ class DhikrView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=120)
 
-    @discord.ui.button(label="Another dhikr", emoji=m.pe("shuffle") or "🔀", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="Another dhikr", emoji=m.pe("shuffle") or "↝", style=discord.ButtonStyle.primary)
     async def refresh(self, i: discord.Interaction, btn):
         if not _DHIKR: return await i.response.send_message("No dhikr available.", ephemeral=True)
         d = random.choice(_DHIKR)
@@ -573,9 +575,9 @@ class BookmarksView(discord.ui.View):
         self.url_msg = url_msg  # the separate plain-URL message that Discord auto-embeds as video
         self.bms = m.db_bm_all(user_id); self.idx = current_idx; self.total = len(self.bms)
 
-        self.prev_btn = discord.ui.Button(label="Previous", emoji=m.pe("previous") or "◀️", style=discord.ButtonStyle.secondary, disabled=True)
+        self.prev_btn = discord.ui.Button(label="Previous", emoji=m.pe("previous") or "‹", style=discord.ButtonStyle.secondary, disabled=True)
         self.page_btn = discord.ui.Button(label=f"{self.idx + 1}/{self.total}", style=discord.ButtonStyle.primary, disabled=self.total <= 1)
-        self.next_btn = discord.ui.Button(label="Next", emoji=m.pe("next") or "▶️", style=discord.ButtonStyle.secondary, disabled=self.total <= 1 or self.idx >= self.total - 1)
+        self.next_btn = discord.ui.Button(label="Next", emoji=m.pe("next") or "›", style=discord.ButtonStyle.secondary, disabled=self.total <= 1 or self.idx >= self.total - 1)
         self.search_btn = discord.ui.Button(label=" Jump", emoji=m.pe("bmsearch"), style=discord.ButtonStyle.secondary)
         self.rm_btn = discord.ui.Button(label=" Remove", emoji=m.pe("bmtrash"), style=discord.ButtonStyle.danger)
         if self.idx > 0: self.prev_btn.disabled = False
@@ -641,7 +643,7 @@ class BookmarksView(discord.ui.View):
                 await i.message.edit(embed=emb, view=self)
                 await self._update_url_msg(b)
         v = discord.ui.View(timeout=120); v.add_item(JumpSelect())
-        await i.response.send_message("🔍 **Jump to bookmark:**", view=v, ephemeral=True)
+        await i.response.send_message(f"{m.e('search')} **Jump to bookmark**", view=v, ephemeral=True)
 
     async def on_remove(self, i: discord.Interaction):
         if i.user.id != self.author_id: return await i.response.send_message("Not yours.", ephemeral=True)
@@ -675,7 +677,7 @@ class ContactView(discord.ui.View):
         super().__init__(timeout=None)
         self.user_id = user_id; self.user_name = user_name
 
-    @discord.ui.button(label="Reply", emoji=m.pe("share") or "✉️", style=discord.ButtonStyle.primary, custom_id="contact_reply")
+    @discord.ui.button(label="Reply", emoji=m.pe("share") or "↗", style=discord.ButtonStyle.primary, custom_id="contact_reply")
     async def reply_btn(self, i: discord.Interaction, btn):
         bot = i.client; uid = self.user_id
 
@@ -687,7 +689,7 @@ class ContactView(discord.ui.View):
                     if user:
                         emb = FeedbackEmbed(title=f"{m.e('mosque')} Reply from TazkirahBot Owner", description=s.text.value, colour=m.GREEN)
                         await user.send(embed=emb)
-                        await si.response.send_message("✅ Reply sent.", ephemeral=True)
+                        await si.response.send_message(f"{m.e('check')} Reply sent.", ephemeral=True)
                     else:
                         await si.response.send_message(f"{m.e('cross')} Cannot reach user.", ephemeral=True)
                 except Exception as ex:
@@ -706,7 +708,7 @@ class ContactView(discord.ui.View):
         m.db_ticket_close(uid)
         for item in self.children: item.disabled = True
         self.stop()
-        await i.response.edit_message(content=f"✅ Ticket with **{self.user_name}** closed.", view=None)
+        await i.response.edit_message(content=f"{m.e('check')} Ticket with **{self.user_name}** closed.", view=None)
 
 class ContactModal(discord.ui.Modal, title="Contact TazkirahBot Owner"):
     message = discord.ui.TextInput(label="Your Message", style=discord.TextStyle.paragraph, max_length=1900)
@@ -736,16 +738,16 @@ class WelcomeSetupView(discord.ui.View):
         super().__init__(timeout=None)
 
     @discord.ui.button(label="Quran", emoji=m.pe("quran"), style=discord.ButtonStyle.primary, custom_id="welcome_quran")
-    async def quran_btn(self, i, btn): await i.response.send_message("📖 `/quran 17 9` — Saheeh International!", ephemeral=True)
+    async def quran_btn(self, i, btn): await i.response.send_message(f"{m.e('quran')} `/quran 17 9` — Saheeh International.", ephemeral=True)
 
     @discord.ui.button(label="Tafsir", emoji=m.pe("book"), style=discord.ButtonStyle.primary, custom_id="welcome_tafsir")
-    async def tafsir_btn(self, i, btn): await i.response.send_message("📚 `/tafsir 2 255 en` — Ibn Kathir English. 10 editions!", ephemeral=True)
+    async def tafsir_btn(self, i, btn): await i.response.send_message(f"{m.e('book')} `/tafsir 2 255 en` — Ibn Kathir English, with 10 editions.", ephemeral=True)
 
     @discord.ui.button(label="Reminder", emoji=m.pe("play"), style=discord.ButtonStyle.success, custom_id="welcome_reminder")
-    async def reminder_btn(self, i, btn): await i.response.send_message("▶️ `!reminder` — random Islamic short. 🔖 to save!", ephemeral=True)
+    async def reminder_btn(self, i, btn): await i.response.send_message(f"{m.e('mosque')} `!reminder` — watch a short reminder; use {m.e('bmsave')} to save it.", ephemeral=True)
 
     @discord.ui.button(label="Dhikr", emoji=m.pe("sparkle"), style=discord.ButtonStyle.success, custom_id="welcome_dhikr")
-    async def dhikr_btn(self, i, btn): await i.response.send_message("🕌 `/dhikr` — random authentic dhikr!", ephemeral=True)
+    async def dhikr_btn(self, i, btn): await i.response.send_message(f"{m.e('sparkle')} `/dhikr` — read a sourced daily dhikr.", ephemeral=True)
 
     @discord.ui.button(label="Admin Setup", emoji=m.pe("crown"), style=discord.ButtonStyle.secondary, custom_id="welcome_admin", row=1)
     async def admin_btn(self, i, btn):
@@ -755,7 +757,7 @@ class WelcomeSetupView(discord.ui.View):
 
 # ═══════ SETUP ALL COMMANDS ═══════
 async def ack(ctx, label):
-    return await ctx.send(embed=FeedbackEmbed(description=f"⏳ **{label}** — please wait...", colour=m.TEAL))
+    return await ctx.send(embed=FeedbackEmbed(description=f"{m.e('clock')} **{label}** — please wait...", colour=m.TEAL))
 
 def setup_commands(bot):
     OWN = commands.check(lambda c: c.author.id == m.OWNER_ID)
@@ -780,12 +782,12 @@ def setup_commands(bot):
                 if not 1 <= user_id <= 2**63 - 1:
                     raise ValueError('Invalid user ID')
                 user = bot.get_user(user_id) or await bot.fetch_user(user_id)
-                emb = FeedbackEmbed(title="💬 Reply from the bot developer", description=message, colour=m.GREEN,
+                emb = FeedbackEmbed(title="Reply from the bot developer", description=message, colour=m.GREEN,
                                     timestamp=datetime.now(timezone.utc))
                 await user.send(embed=emb, allowed_mentions=discord.AllowedMentions.none())
             except (ValueError, discord.HTTPException):
                 return await ctx.send("Could not DM that user. Check the user ID and their DM settings.")
-            return await ctx.send("✅ Your reply was sent in DM.")
+            return await ctx.send(f"{m.e('check')} Your reply was sent in DM.")
         if text.strip():
             return await ctx.send("Use `!feedback` to open a review panel.")
         view = FeedbackView(ctx.author.id)
@@ -857,7 +859,7 @@ def setup_commands(bot):
         async with ctx.typing():
             await show_quiz(ctx.author.id, ctx.send)
 
-    @bot.tree.command(name="quiz", description="🧠 Play an Islamic quiz")
+    @bot.tree.command(name="quiz", description="Play an Islamic quiz")
     @m.USER_APP
     @m.DM_CTX
     async def s_quiz(i: discord.Interaction):
@@ -872,7 +874,7 @@ def setup_commands(bot):
         view = VideoMaker(ctx.author.id)
         await ctx.send(embed=view.embed(), view=view)
 
-    @bot.tree.command(name="video", description="🎬 Make a Quran recitation video")
+    @bot.tree.command(name="video", description="Create a Quran recitation video")
     @m.USER_APP
     @m.DM_CTX
     async def s_video(i: discord.Interaction):
@@ -898,7 +900,7 @@ def setup_commands(bot):
         async with ctx.typing():
             await show_mushaf(ctx.author.id, ctx.send)
 
-    @bot.tree.command(name="mushaf", description="📖 Read Mushaf page images by edition and page number")
+    @bot.tree.command(name="mushaf", description="Read a Mushaf page by edition and page number")
     @m.USER_APP
     @m.DM_CTX
     async def s_mushaf(i: discord.Interaction):
@@ -927,7 +929,7 @@ def setup_commands(bot):
         async with ctx.typing():
             await show_book_reader(ctx.author.id, ctx.send)
 
-    @bot.tree.command(name="book", description="📚 Browse book scans and open a page")
+    @bot.tree.command(name="book", description="Browse book scans and open a page")
     @m.USER_APP
     @m.DM_CTX
     async def s_book(i: discord.Interaction):
@@ -985,7 +987,7 @@ def setup_commands(bot):
         emb.set_footer(text="Fawaz Ahmed Hadith API")
         await ctx.send(view=HadithLayout(p[0].lower(), int(p[1]), d), allowed_mentions=discord.AllowedMentions.none())
 
-    @bot.tree.command(name="hadith", description="⭐ Get a hadith by collection and number")
+    @bot.tree.command(name="hadith", description="Get a hadith by collection and number")
     @m.USER_APP
     @m.DM_CTX
     @app_commands.describe(collection="Hadith collection", number="Hadith number")
@@ -1016,7 +1018,7 @@ def setup_commands(bot):
         emb.set_footer(text=f"Translation: {ed}")
         await ctx.send(view=QuranLayout(s, st, en, ed, verses), allowed_mentions=discord.AllowedMentions.none())
 
-    @bot.tree.command(name="quran", description="📖 Get Quran verses with translations, audio & copy")
+    @bot.tree.command(name="quran", description="Read Quran verses with translation, audio and copy")
     @m.USER_APP
     @m.DM_CTX
     @app_commands.describe(surah="Surah number (1-114)", verse="Verse e.g. 9 or range 9-12")
@@ -1053,7 +1055,7 @@ def setup_commands(bot):
             text = en_data.get(chosen, "")
             if not text: return await ctx.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Not found", colour=m.RED))
             pages = [text[i:i + 1900] for i in range(0, len(text), 1900)]
-            emb = FeedbackEmbed(title=f"{m.e('book')} {chosen} 🇬🇧", description=pages[0], colour=m.BLUE)
+            emb = FeedbackEmbed(title=f"{chosen} • English", description=pages[0], colour=m.BLUE)
             emb.set_footer(text=f"Surah {sn} ({s}:{a}) • Page 1/{len(pages)}")
             return await ctx.send(embed=emb, view=TafsirView(s, a, chosen, "en", pages) if len(pages) > 1 else None)
         if "kathir" in edition_input or "ibn" in edition_input:
@@ -1063,7 +1065,7 @@ def setup_commands(bot):
             except: pass
             if not text: return await ctx.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Not available", colour=m.RED))
             pages = [text[i:i + 1900] for i in range(0, len(text), 1900)]
-            emb = FeedbackEmbed(title=f"{m.e('book')} Ibn Kathir (Arabic) 🇸🇦", description=pages[0], colour=m.BROWN)
+            emb = FeedbackEmbed(title="Ibn Kathir • Arabic", description=pages[0], colour=m.BROWN)
             emb.set_footer(text=f"Surah {sn} ({s}:{a}) • Page 1/{len(pages)}")
             return await ctx.send(embed=emb, view=TafsirView(s, a, "Ibn Kathir (Arabic)", "ar", pages) if len(pages) > 1 else None)
         ed_name, ed_key = next(((name, key) for name, key in TAFSIR_AR_CLOUD.items() if edition_input in name.lower() or edition_input in key.lower()), ("Al-Muyassar", "ar.muyassar"))
@@ -1073,22 +1075,22 @@ def setup_commands(bot):
         except: pass
         if not text: return await ctx.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Not found", colour=m.RED))
         pages = [text[i:i + 1900] for i in range(0, len(text), 1900)]
-        emb = FeedbackEmbed(title=f"{m.e('book')} {ed_name} 🇸🇦", description=pages[0], colour=m.BROWN)
+        emb = FeedbackEmbed(title=f"{ed_name} • Arabic", description=pages[0], colour=m.BROWN)
         emb.set_footer(text=f"Surah {sn} ({s}:{a}) • Page 1/{len(pages)}")
         await ctx.send(embed=emb, view=TafsirView(s, a, ed_name, "ar", pages) if len(pages) > 1 else None)
 
-    @bot.tree.command(name="tafsir", description="📚 Get Tafsir for a verse")
+    @bot.tree.command(name="tafsir", description="Read tafsir for a Quran verse")
     @m.USER_APP
     @m.DM_CTX
     @app_commands.describe(surah="Surah number (1-114)", ayah="Ayah number", edition="Tafsir edition")
     @app_commands.choices(edition=[
-        app_commands.Choice(name="🇸🇦 Al-Muyassar", value="ar.muyassar"), app_commands.Choice(name="🇸🇦 Al-Jalalayn", value="ar.jalalayn"),
-        app_commands.Choice(name="🇸🇦 Al-Qurtubi", value="ar.qurtubi"), app_commands.Choice(name="🇸🇦 Ibn Abbas (Tanwir)", value="ar.miqbas"),
-        app_commands.Choice(name="🇸🇦 Al-Waseet", value="ar.waseet"), app_commands.Choice(name="🇸🇦 Al-Baghawi", value="ar.baghawi"),
-        app_commands.Choice(name="🇸🇦 Ibn Kathir (Arabic)", value="ar.ibnkathir"),
-        app_commands.Choice(name="🇬🇧 Ibn Kathir (English)", value="en.ibnkathir"),
-        app_commands.Choice(name="🇬🇧 Maarif Ul Quran", value="en.maarif"),
-        app_commands.Choice(name="🇬🇧 Tazkirul Quran", value="en.tazkirul"),
+        app_commands.Choice(name="Al-Muyassar (Arabic)", value="ar.muyassar"), app_commands.Choice(name="Al-Jalalayn (Arabic)", value="ar.jalalayn"),
+        app_commands.Choice(name="Al-Qurtubi (Arabic)", value="ar.qurtubi"), app_commands.Choice(name="Ibn Abbas / Tanwir (Arabic)", value="ar.miqbas"),
+        app_commands.Choice(name="Al-Waseet (Arabic)", value="ar.waseet"), app_commands.Choice(name="Al-Baghawi (Arabic)", value="ar.baghawi"),
+        app_commands.Choice(name="Ibn Kathir (Arabic)", value="ar.ibnkathir"),
+        app_commands.Choice(name="Ibn Kathir (English)", value="en.ibnkathir"),
+        app_commands.Choice(name="Maarif Ul Quran (English)", value="en.maarif"),
+        app_commands.Choice(name="Tazkirul Quran (English)", value="en.tazkirul"),
     ])
     async def s_taf(i: discord.Interaction, surah: int, ayah: int, edition: app_commands.Choice[str] = None):
         await i.response.defer(); sn = m.SNAMES.get(surah, str(surah))
@@ -1101,21 +1103,21 @@ def setup_commands(bot):
             text = en_data.get(chosen, "")
             if not text: return await i.followup.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Not found", colour=m.RED))
             pages = [text[i:i + 1900] for i in range(0, len(text), 1900)]
-            emb = FeedbackEmbed(title=f"{m.e('book')} {chosen} 🇬🇧", description=pages[0], colour=m.BLUE)
+            emb = FeedbackEmbed(title=f"{chosen} • English", description=pages[0], colour=m.BLUE)
             emb.set_footer(text=f"Surah {sn} ({surah}:{ayah}) • Page 1/{len(pages)}")
             return await i.followup.send(embed=emb, view=TafsirView(surah, ayah, chosen, "en", pages) if len(pages) > 1 else None)
         if ed_val == "ar.ibnkathir":
             text = await asyncio.get_event_loop().run_in_executor(None, fetch_tafsir_ar_ibnkathir, surah, ayah)
             if not text: return await i.followup.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Unavailable", colour=m.RED))
             pages = [text[i:i + 1900] for i in range(0, len(text), 1900)]
-            emb = FeedbackEmbed(title=f"{m.e('book')} Ibn Kathir (Arabic) 🇸🇦", description=pages[0], colour=m.BROWN)
+            emb = FeedbackEmbed(title="Ibn Kathir • Arabic", description=pages[0], colour=m.BROWN)
             emb.set_footer(text=f"Surah {sn} ({surah}:{ayah}) • Page 1/{len(pages)}")
             return await i.followup.send(embed=emb, view=TafsirView(surah, ayah, "Ibn Kathir (Arabic)", "ar", pages) if len(pages) > 1 else None)
         ed_name = next((name for name, key in TAFSIR_AR_CLOUD.items() if key == ed_val), "Al-Muyassar")
         text = await asyncio.get_event_loop().run_in_executor(None, fetch_tafsir_ar_cloud, surah, ayah, ed_val)
         if not text: return await i.followup.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Not found", colour=m.RED))
         pages = [text[i:i + 1900] for i in range(0, len(text), 1900)]
-        emb = FeedbackEmbed(title=f"{m.e('book')} {ed_name} 🇸🇦", description=pages[0], colour=m.BROWN)
+        emb = FeedbackEmbed(title=f"{ed_name} • Arabic", description=pages[0], colour=m.BROWN)
         emb.set_footer(text=f"Surah {sn} ({surah}:{ayah}) • Page 1/{len(pages)}")
         await i.followup.send(embed=emb, view=TafsirView(surah, ayah, ed_name, "ar", pages) if len(pages) > 1 else None)
 
@@ -1126,7 +1128,7 @@ def setup_commands(bot):
         d = random.choice(_DHIKR)
         await ctx.send(embed=_dhikr_embed(d), view=DhikrView())
 
-    @bot.tree.command(name="dhikr", description="🕌 Get a random authentic dhikr")
+    @bot.tree.command(name="dhikr", description="Read a sourced random dhikr")
     @m.USER_APP
     @m.DM_CTX
     async def s_dkr(i: discord.Interaction):
@@ -1164,7 +1166,7 @@ def setup_commands(bot):
         except: pass
         await ctx.send(embed=rq_embed(sn, s, ay, text), view=RandomQuranView(s, ay))
 
-    @bot.tree.command(name="rquran", description="📖 Random Quranic verse — listen, browse next/previous")
+    @bot.tree.command(name="rquran", description="Explore a random Quranic verse with audio and navigation")
     @m.USER_APP
     @m.DM_CTX
     async def s_rq(i: discord.Interaction):
@@ -1190,35 +1192,35 @@ def setup_commands(bot):
         a = await ack(ctx, f"Searching {kind} for “{query}”...")
         if kind == "quran":
             items, total = await asyncio.get_event_loop().run_in_executor(None, search_quran_api, query)
-            emb = search_embed(m.e("quran"), "Quran", query, items, total, "alquran.cloud")
+            emb = search_embed("Quran", query, items, total, "alquran.cloud")
         else:
             items, total = await asyncio.get_event_loop().run_in_executor(None, search_hadith_api, query)
-            emb = search_embed(m.e("star"), "Hadith", query, items, total, "sunnah.com")
+            emb = search_embed("Hadith", query, items, total, "sunnah.com")
         try: await a.delete()
         except: pass
         await ctx.send(embed=emb)
 
-    @bot.tree.command(name="search", description="🔍 Search the Quran or Hadith (e.g. /search Quran Arsh)")
+    @bot.tree.command(name="search", description="Search Quran or hadith (e.g. /search Quran Arsh)")
     @app_commands.describe(source="What to search", query="Search text, e.g. Arsh")
-    @app_commands.choices(source=[app_commands.Choice(name="📖 Quran", value="quran"),
-                                  app_commands.Choice(name="⭐ Hadith", value="hadith")])
+    @app_commands.choices(source=[app_commands.Choice(name="Quran", value="quran"),
+                                  app_commands.Choice(name="Hadith", value="hadith")])
     @m.USER_APP
     @m.DM_CTX
     async def s_search(i: discord.Interaction, source: app_commands.Choice[str], query: str):
         await i.response.defer()
         if source.value == "quran":
             items, total = await asyncio.get_event_loop().run_in_executor(None, search_quran_api, query)
-            emb = search_embed(m.e("quran"), "Quran", query, items, total, "alquran.cloud")
+            emb = search_embed("Quran", query, items, total, "alquran.cloud")
         else:
             items, total = await asyncio.get_event_loop().run_in_executor(None, search_hadith_api, query)
-            emb = search_embed(m.e("star"), "Hadith", query, items, total, "sunnah.com")
+            emb = search_embed("Hadith", query, items, total, "sunnah.com")
         await i.followup.send(embed=emb)
 
     # ─── BOOKMARKS ───
     @bot.command(name="bookmarks", aliases=["bm", "saved"])
     async def p_bm(ctx, *, q=""):
         bms = m.db_bm_all(ctx.author.id)
-        if not bms: return await ctx.send(embed=FeedbackEmbed(title=f"{m.e('book')} Bookmarks", description="No bookmarks yet.\nUse `!reminder` and click 🔖!", colour=m.BLUE))
+        if not bms: return await ctx.send(embed=FeedbackEmbed(title="Your bookmarks", description=f"No reminders saved yet.\nUse `!reminder` and click {m.e('bmsave')} to save one.", colour=m.BLUE))
         q = q.strip()
         if q:
             last = bms[-1]
@@ -1248,13 +1250,13 @@ def setup_commands(bot):
         except: pass
     
 
-    @bot.tree.command(name="bookmarks", description="🔖 View your bookmarked reminders")
+    @bot.tree.command(name="bookmarks", description="Browse your saved reminders")
     @m.USER_APP
     @m.DM_CTX
     async def s_bm(i: discord.Interaction):
         await i.response.defer()
         bms = m.db_bm_all(i.user.id)
-        if not bms: return await i.followup.send(embed=FeedbackEmbed(title=f"{m.e('book')} Bookmarks", description="No bookmarks yet.\nUse `/reminder` and click 🔖!", colour=m.BLUE))
+        if not bms: return await i.followup.send(embed=FeedbackEmbed(title="Your bookmarks", description=f"No reminders saved yet.\nUse `/reminder` and click {m.e('bmsave')} to save one.", colour=m.BLUE))
         b = bms[0]; fp = await asyncio.get_event_loop().run_in_executor(None, yt_dl, b["vid"])
         emb = _bm_send_embed(i.user.id, b, 0, len(bms))
         emb.add_field(name=f"{m.e('play')} Source", value=f"[@{b['channel']}]({b['url']})")
@@ -1292,13 +1294,13 @@ def setup_commands(bot):
         try:
             emb = FeedbackEmbed(title=f"{m.e('mosque')} Contact TazkirahBot Owner",
                 description="*Have a question, suggestion, or issue? Send a message directly to the bot owner.*", colour=m.GOLD)
-            emb.add_field(name="📋 How it works", value="1. Click **Open Ticket** below\n2. Type your message\n3. The owner will reply to you in DMs", inline=False)
+            emb.add_field(name=f"{m.e('info')} How it works", value="1. Click **Open Ticket** below\n2. Type your message\n3. The owner will reply to you in DMs", inline=False)
             emb.set_footer(text="Your message is private • TazkirahBot Support")
 
             class OpenTicketView(discord.ui.View):
                 def __init__(self):
                     super().__init__(timeout=None)
-                @discord.ui.button(label="Open Ticket", emoji=m.pe("share") or "✉️", style=discord.ButtonStyle.primary, custom_id="contact_open")
+                @discord.ui.button(label="Open Ticket", emoji=m.pe("share") or "↗", style=discord.ButtonStyle.primary, custom_id="contact_open")
                 async def open_ticket(self2, si: discord.Interaction, btn):
                     await si.response.send_modal(ContactModal())
 
@@ -1332,7 +1334,7 @@ def setup_commands(bot):
         h2 = h.strip().lstrip("@"); m.db_rm(h2)
         await ctx.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Removed", description=f"**@{h2}**", colour=m.RED))
 
-    @bot.tree.command(name="channels", description="⭐ View tracked YouTube channels")
+    @bot.tree.command(name="channels", description="View tracked reminder channels")
     @m.USER_APP
     @m.DM_CTX
     async def s_ch(i: discord.Interaction):
@@ -1343,14 +1345,14 @@ def setup_commands(bot):
         if half < len(chs): emb.add_field(name="▸", value=chr(10).join(f"• [@{c}](https://youtube.com/@{c})" for c in chs[half:]), inline=True)
         emb.set_footer(text=f"{len(chs)} channels"); await i.response.send_message(embed=emb)
 
-    @bot.tree.command(name="chadd", description="✅ Add a YouTube channel (Owner)")
+    @bot.tree.command(name="chadd", description="Add a YouTube channel (owner only)")
     @m.GUILD_CTX
     @app_commands.describe(handle="YouTube @handle")
     @app_commands.default_permissions(administrator=True)
     @OWN_S
     async def s_ca(i: discord.Interaction, handle: str): h = handle.strip().lstrip("@"); m.db_add(h); await i.response.send_message(embed=FeedbackEmbed(title=f"{m.e('check')} Added", description=f"**@{h}**", colour=m.GREEN))
 
-    @bot.tree.command(name="chremove", description="❌ Remove a YouTube channel (Owner)")
+    @bot.tree.command(name="chremove", description="Remove a YouTube channel (owner only)")
     @m.GUILD_CTX
     @app_commands.describe(handle="YouTube @handle")
     @app_commands.default_permissions(administrator=True)
@@ -1361,9 +1363,9 @@ def setup_commands(bot):
     # Keys are stored as "<kind>_channel:<guild_id>" so every server has its own daily settings.
     _DAILY_KINDS = [
         # cmd_name, alias, title, config key prefix, hour (UTC), emoji key
-        ("dailychannel", ["daily"], "Daily Reminder", "daily_channel", m.REM_HOUR, "📅"),
-        ("quranchannel", None, "Daily Quran", "quran_channel", m.QURAN_HOUR, None),
-        ("hadithchannel", None, "Daily Hadith", "hadith_channel", m.HADITH_HOUR, None),
+        ("dailychannel", ["daily"], "Daily Reminder", "daily_channel", m.REM_HOUR, "clock"),
+        ("quranchannel", None, "Daily Quran", "quran_channel", m.QURAN_HOUR, "quran"),
+        ("hadithchannel", None, "Daily Hadith", "hadith_channel", m.HADITH_HOUR, "book"),
     ]
 
     from daily_schedule import parse_input, parse_time, due, default_time
@@ -1388,7 +1390,8 @@ def setup_commands(bot):
         ch_id = m.db_cfg_get(channel_key)
         ts = m.db_cfg_get(time_key) or default_time(hour)
         channel_text = f"<#{ch_id}>" if ch_id else "Not set — provide a channel mention."
-        return FeedbackEmbed(title=f"{ek} {title}", description=f"Channel: {channel_text}\nTime: **{ts} UTC daily**\nChange with `#channel 13:30` or `time 13:30`.", colour=m.GREEN if channel_id or selected_time else m.BLUE)
+        marker = m.e(ek) if ek else ''
+        return FeedbackEmbed(title=f"{marker} {title}", description=f"**Channel**  {channel_text}\n**Daily time**  {ts} UTC\n\nChange with `#channel 13:30` or `time 13:30`.", colour=m.GREEN if channel_id or selected_time else m.BLUE)
 
     def _mk_daily_prefix(name, aliases, title, kind, hour, ek):
         @bot.command(name=name, aliases=aliases or [])
@@ -1465,8 +1468,8 @@ def setup_commands(bot):
         except Exception:
             log.exception("daily reminder fetch failed; will retry next minute")
             return
-        emb = FeedbackEmbed(title="🕌 Daily Islamic Reminder", description=v["title"], colour=m.GOLD, timestamp=now)
-        emb.add_field(name="▶️ Source", value=f"[@{v['channel']}]({v['url']})")
+        emb = FeedbackEmbed(title="Daily Islamic Reminder", description=v["title"], colour=m.GOLD, timestamp=now)
+        emb.add_field(name=f"{m.e('play')} Source", value=f"[@{v['channel']}]({v['url']})")
         try:
             fp = await asyncio.get_event_loop().run_in_executor(None, yt_dl, v["vid"])
         except Exception:
@@ -1558,7 +1561,7 @@ def setup_commands(bot):
         emb = FeedbackEmbed(title=f"{m.e('chart')}  Community overview", colour=m.TEAL, timestamp=datetime.now(timezone.utc))
         emb.add_field(name=f"{m.e('play')} Videos Sent", value=f"**{n}**", inline=True)
         review_count, average = m.db_feedback_stats()
-        rating = f"**{average:.1f}/5** ⭐ ({review_count} {'review' if review_count == 1 else 'reviews'})" if review_count else "No reviews yet"
+        rating = f"**{average:.1f}/5** {m.e('star') * round(average)} ({review_count} {'review' if review_count == 1 else 'reviews'})" if review_count else "No reviews yet"
         emb.add_field(name=f"{m.e('star')} Community rating", value=rating, inline=True)
         emb.add_field(name=f"{m.e('star')} Channels", value=f"**{c}**", inline=True)
         emb.add_field(name=f"{m.e('shield')} Servers", value=f"**{len(bot.guilds)}**", inline=True)
@@ -1580,7 +1583,7 @@ def setup_commands(bot):
     async def p_st(ctx):
         await ctx.send(embed=_stats_embed(ctx.guild))
 
-    @bot.tree.command(name="stats", description="📊 View bot statistics")
+    @bot.tree.command(name="stats", description="View community and bot statistics")
     @m.USER_APP
     @m.DM_CTX
     async def s_st(i: discord.Interaction):
@@ -1606,7 +1609,7 @@ def setup_commands(bot):
     @bot.command(name="ping")
     async def p_ping(ctx): await ctx.send(embed=FeedbackEmbed(title=f"{m.e('check')} Pong!", description=f"**{round(bot.latency * 1000)}ms**", colour=m.GREEN))
 
-    @bot.tree.command(name="ping", description="⏳ Check bot latency")
+    @bot.tree.command(name="ping", description="Check bot latency")
     @m.USER_APP
     @m.DM_CTX
     async def s_ping(i: discord.Interaction): await i.response.send_message(embed=FeedbackEmbed(title=f"{m.e('check')} Pong!", description=f"**{round(bot.latency * 1000)}ms**", colour=m.GREEN))
@@ -1627,8 +1630,8 @@ def setup_commands(bot):
         emb.add_field(name=f"{m.e('sparkle')} Install as Personal App", value="Use `/reminder` `/quran` `/hadith` `/tafsir` `/dhikr` — in your DMs, group chats, or any server!", inline=False)
         emb.set_footer(text="JazakAllah Khair • TazkirahBot")
         view = discord.ui.View(timeout=None)
-        view.add_item(discord.ui.Button(label="Add to Server", emoji="🕌", style=discord.ButtonStyle.link, url=server_url))
-        view.add_item(discord.ui.Button(label="Install as App", emoji="📱", style=discord.ButtonStyle.link, url=user_url))
+        view.add_item(discord.ui.Button(label="Add to Server", emoji=m.pe("mosque") or "⌂", style=discord.ButtonStyle.link, url=server_url))
+        view.add_item(discord.ui.Button(label="Install as App", emoji=m.pe("info") or "i", style=discord.ButtonStyle.link, url=user_url))
         return emb, view
 
     @bot.command(name="add", aliases=["invite"])
@@ -1636,7 +1639,7 @@ def setup_commands(bot):
         emb, view = _add_embed_view()
         await ctx.send(embed=emb, view=view)
 
-    @bot.tree.command(name="add", description="🕌 Add TazkirahBot to your server or install as personal app")
+    @bot.tree.command(name="add", description="Add TazkirahBot to a server or install the personal app")
     @m.USER_APP
     @m.DM_CTX
     async def s_add(i: discord.Interaction):

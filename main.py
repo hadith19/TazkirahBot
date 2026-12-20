@@ -30,7 +30,7 @@ CONFIG_FILE = os.path.join(_BASE, "config.json")
 _CFG = json.load(open(CONFIG_FILE)) if os.path.exists(CONFIG_FILE) else {}
 BOT_NAME = _CFG.get("bot", {}).get("name", "TazkirahBot")
 PREFIX = _CFG.get("bot", {}).get("prefix", "!")
-ACTIVITY = _CFG.get("bot", {}).get("activity", "!reminder | 🕌 Tazkirah")
+ACTIVITY = _CFG.get("bot", {}).get("activity", "!reminder | Tazkirah ✦")
 
 _c = _CFG.get("colors", {})
 GOLD = int(_c.get("gold", "DAA520"), 16)
@@ -82,11 +82,14 @@ log = logging.getLogger(BOT_NAME)
 # ─── EMOJIS ──────────────────────────────────────────────────
 _E = json.load(open(EMOJI_FILE)) if os.path.exists(EMOJI_FILE) else {}
 _UNICODE_FALLBACK = {
-    "mosque": "🕌", "quran": "📖", "star": "⭐", "book": "📚", "play": "▶️",
-    "chart": "📊", "clock": "⏳", "check": "✅", "cross": "❌", "crown": "👑",
-    "sparkle": "✨", "shield": "🛡️", "info": "ℹ️", "mic": "🎙️", "bell": "🔔",
-    "heart": "💚", "lock": "🔒", "eye": "👁️", "gear": "⚙️", "pen": "✏️",
-    "lamp": "🏮", "warn": "⚠️", "share": "📤",
+    "mosque": "⌂", "quran": "▤", "star": "✦", "book": "▤", "play": "▶",
+    "chart": "▥", "clock": "◷", "check": "✓", "cross": "×", "crown": "♔",
+    "sparkle": "✧", "shield": "⬡", "info": "i", "mic": "◉", "bell": "♢",
+    "heart": "♡", "lock": "◇", "eye": "◉", "gear": "⚙", "pen": "✎",
+    "lamp": "✧", "warn": "!", "share": "↗", "language": "文", "copy": "▣",
+    "search": "⌕", "quiz": "?", "video": "▶", "previous": "‹", "next": "›",
+    "bmsave": "◇", "bmfill": "✓", "bmsearch": "⌕", "bmtrash": "×",
+    "bmrename": "✎", "shuffle": "↝", "prayer": "♡",
 }
 def e(n):
     return _E.get(n, _UNICODE_FALLBACK.get(n, ""))
@@ -310,7 +313,7 @@ class TazkirahBot(commands.Bot):
         banner_path = os.path.join(_BASE, "welcome_banner.gif")
         banner_file = discord.File(banner_path, "welcome.gif") if os.path.exists(banner_path) else None
         nl = chr(10)
-        emb = discord.Embed(title=f"{e('mosque')}  Welcome to {BOT_NAME}!",
+        emb = FeedbackEmbed(title=f"{e('mosque')}  Welcome to {BOT_NAME}!",
             description=f"*Alhamdulillah — authentic Islamic reminders from Quran & Sunnah, now in **{guild.name}**.*",
             colour=GOLD, timestamp=datetime.now(timezone.utc))
         emb.add_field(name=f"{e('quran')}  Quick Start", value=nl.join([
@@ -319,12 +322,12 @@ class TazkirahBot(commands.Bot):
             f"{e('sparkle')} `{PREFIX}dhikr` — Random dhikr", f"{e('chart')} `{PREFIX}stats` — Bot statistics",
         ]), inline=False)
         emb.add_field(name=f"{e('crown')}  Features", value=nl.join([
-            f"{e('mic')} 8 reciters + audio", f"{e('book')} 10 tafsir editions", "📖 12 translations",
-            "🔖 Bookmarks + titles", "📅 Auto daily reminders, Quran & Hadith",
+            f"{e('mic')} 8 reciters + audio", f"{e('book')} 10 tafsir editions", f"{e('language')} 12 translations",
+            f"{e('bmsave')} Bookmarks + titles", f"{e('clock')} Auto daily reminders, Quran & Hadith",
         ]), inline=False)
         emb.set_image(url="attachment://welcome.gif")
         emb.set_footer(text=f"JazakAllah Khair for inviting me! • {BOT_NAME}")
-        ping_text = f">>> Welcome {inviter.mention}! 🕌" if inviter else ""
+        ping_text = f">>> Welcome {inviter.mention}!" if inviter else ""
         from commands import WelcomeSetupView
         if banner_file: await ch.send(content=ping_text, embed=emb, file=banner_file, view=WelcomeSetupView())
         else: await ch.send(content=ping_text, embed=emb, view=WelcomeSetupView())

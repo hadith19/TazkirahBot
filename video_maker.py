@@ -115,13 +115,15 @@ class VideoMaker(discord.ui.View):
                 item.disabled = self.busy
 
     def embed(self):
-        verse = 'Not selected — press **Choose ayahs**' if self.verse_range is None else f'{self.verse_range[0]}–{self.verse_range[1]}'
+        verse = 'Choose an ayah range below' if self.verse_range is None else f'{self.verse_range[0]}–{self.verse_range[1]}'
         reciter = next(name for rid, name, _ in noor.RECITERS if rid == self.reciter)
-        return FeedbackEmbed(title=f"{icon('video')}  Quran video maker", color=0x1ABC9C,
-            description=(f'**Surah:** {self.surah}. {noor.SURAH_NAMES[self.surah - 1]}\n'
-                         f'**Reciter:** {reciter}\n**Ayahs:** {verse}\n\n'
-                         'Choose a surah and reciter, then enter up to 5 ayahs. '
-                         'Use the arrows to browse all 114 surahs. Rendering can take several minutes.'))
+        emb = FeedbackEmbed(title='Create a Quran video', color=0x1ABC9C,
+            description='Choose a surah, reciter and up to five ayahs. The finished portrait video will be sent here.')
+        emb.add_field(name='Surah', value=f'{self.surah}. {noor.SURAH_NAMES[self.surah - 1]}', inline=True)
+        emb.add_field(name='Reciter', value=reciter, inline=True)
+        emb.add_field(name='Ayah range', value=verse, inline=False)
+        emb.set_footer(text='Use the arrows to browse all 114 surahs • Rendering may take several minutes')
+        return emb
 
     @discord.ui.button(label='Previous surahs', emoji=button_icon('previous'), style=discord.ButtonStyle.secondary, row=2)
     async def prev(self, interaction, button):
@@ -154,13 +156,13 @@ class VideoMaker(discord.ui.View):
         limit = min(9_500_000, getattr(interaction.guild, 'filesize_limit', 10_000_000) - 100_000)
         try:
             await interaction.response.edit_message(embed=self.embed(), view=self)
-            await interaction.followup.send(add_note('🎬 Rendering your video; this may take several minutes.'))
+            await interaction.followup.send(add_note(f'{icon("video")} Rendering your video; this may take several minutes.'))
             data = await asyncio.to_thread(noor.render, reciter=reciter,
                 verses=','.join(f'{surah}:{n}' for n in range(start, end + 1)),
                 preset='shorts', width=720, height=1280, fps=24, max_bytes=limit)
             if len(data) > limit:
                 return await interaction.followup.send(add_note('The video is too large for Discord. Try fewer ayahs.'))
-            await interaction.followup.send(content=add_note(f'📖 Surah {surah}, ayahs {start}–{end}'),
+            await interaction.followup.send(content=add_note(f'{icon("quran")} Surah {surah}, ayahs {start}–{end}'),
                 file=discord.File(io.BytesIO(data), filename=f'quran-{surah}-{start}-{end}.mp4'))
         except Exception:
             log.exception('Quran video render or upload failed')

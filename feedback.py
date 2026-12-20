@@ -6,7 +6,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 
 import discord
-from ui_helpers import FeedbackEmbed
+from ui_helpers import FeedbackEmbed, button_icon, icon
 import main as m
 
 log = logging.getLogger('TazkirahBot')
@@ -69,7 +69,7 @@ class FeedbackView(discord.ui.View):
         self.busy = False
         # Discord supports red/green/blurple/grey; it has no pale-red or yellow button styles.
         for rating in range(1, 6):
-            button = discord.ui.Button(label=f'{rating} ⭐', row=0,
+            button = discord.ui.Button(label=str(rating), emoji=button_icon('star'), row=0,
                 style=(discord.ButtonStyle.danger if rating <= 2 else discord.ButtonStyle.secondary if rating == 3 else discord.ButtonStyle.success))
             async def choose(interaction, rating=rating):
                 self.rating = rating
@@ -82,15 +82,16 @@ class FeedbackView(discord.ui.View):
         for button in self.children:
             if getattr(button, 'row', None) == 0:
                 n = int(button.label[0])
-                button.label = f'{n} ⭐' + (' ✓' if n == self.rating else '')
+                button.label = f'{n} · selected' if n == self.rating else str(n)
 
     def embed(self):
-        rating = f'{self.rating}/5' if self.rating else 'Not selected'
-        note = 'Added ✅' if self.note else 'Not added'
-        emb = FeedbackEmbed(title=f"{m.e('star')}  Rate the bot", description='Choose a rating from 1–5, write a note to the developer, then send your review.', colour=m.GOLD)
-        emb.add_field(name='Your rating', value=rating, inline=True)
-        emb.add_field(name='Your note', value=note, inline=True)
-        emb.set_footer(text='One submitted review per user every 7 days • Notes are sent privately to the developer')
+        rating = f'{self.rating} / 5' if self.rating else 'Choose a rating below'
+        note = f'{icon("check")} Added' if self.note else 'Not added yet'
+        emb = FeedbackEmbed(title='Share your feedback',
+            description='Help improve TazkirahBot. Your note is delivered privately to the developer.', colour=m.GOLD)
+        emb.add_field(name='Rating', value=rating, inline=True)
+        emb.add_field(name='Private note', value=note, inline=True)
+        emb.set_footer(text='One submitted review per user every 7 days')
         return emb
 
     async def interaction_check(self, interaction):
@@ -99,11 +100,11 @@ class FeedbackView(discord.ui.View):
             return False
         return True
 
-    @discord.ui.button(label='Write a note', style=discord.ButtonStyle.secondary, emoji=m.pe('pen') or '📝', row=1)
+    @discord.ui.button(label='Write a note', style=discord.ButtonStyle.secondary, emoji=m.pe('pen') or '✎', row=1)
     async def write_note(self, interaction, button):
         await interaction.response.send_modal(NoteModal(self))
 
-    @discord.ui.button(label='Send review', style=discord.ButtonStyle.primary, emoji=m.pe('share') or '📨', row=1)
+    @discord.ui.button(label='Send review', style=discord.ButtonStyle.primary, emoji=m.pe('share') or '↗', row=1)
     async def send_review(self, interaction, button):
         if not self.rating or not self.note:
             return await interaction.response.send_message('Choose a rating and write a note before sending.', ephemeral=True)
@@ -128,9 +129,9 @@ class FeedbackView(discord.ui.View):
                 raise ValueError('OWNER_ID is not configured')
             owner = interaction.client.get_user(m.OWNER_ID) or await interaction.client.fetch_user(m.OWNER_ID)
             user = interaction.user
-            emb = discord.Embed(title='📨 New bot feedback', description=note[:1000], colour=m.GOLD,
+            emb = FeedbackEmbed(title='New feedback', description=note[:1000], colour=m.GOLD,
                                 timestamp=datetime.fromtimestamp(value, tz=timezone.utc))
-            emb.add_field(name='Rating', value=f'{rating}/5 ' + '⭐' * rating, inline=False)
+            emb.add_field(name='Rating', value=f'{rating} / 5 ' + (m.e('star') * rating), inline=False)
             emb.add_field(name='User', value=f'{discord.utils.escape_markdown(str(user))[:200]}\nID: `{user.id}`\n[View profile](https://discord.com/users/{user.id})', inline=False)
             emb.add_field(name='Reply command (use in bot DM)', value=f'`!feedback owner {user.id} <your message>`', inline=False)
             emb.set_footer(text='Feedback submitted • UTC')

@@ -167,12 +167,16 @@ class QuizSetup(discord.ui.View):
 
     def embed(self):
         names = dict(self.banks[self.bank]['categories'])
-        selected = ', '.join(names[x] for x in self.categories)
-        status = '⏳ Loading questions…' if self.loading else 'Use the category menu to select multiple topics. Only you can answer your quiz.'
-        return FeedbackEmbed(title=f"{icon('quiz')}  Islamic quiz", color=0x1ABC9C,
-            description=(f"**Language:** {self.banks[self.bank]['name']}\n**Categories:** {selected}\n"
-                         f"**Difficulty:** {LEVELS[self.level]}\n**Questions:** {self.amount}\n\n"
-                         f'{status}'))
+        selected = ', '.join(names[x] for x in self.categories) or 'Choose one or more topics below'
+        status = f"{icon('clock')} Loading questions…" if self.loading else 'Select your options, then start when you’re ready.'
+        emb = FeedbackEmbed(title='Build your quiz', color=0x1ABC9C,
+            description='A quick knowledge check across Quran, hadith and Islamic studies.')
+        emb.add_field(name='Language', value=self.banks[self.bank]['name'], inline=True)
+        emb.add_field(name='Difficulty', value=LEVELS[self.level], inline=True)
+        emb.add_field(name='Length', value=f'{self.amount} questions', inline=True)
+        emb.add_field(name='Topics', value=selected[:1024], inline=False)
+        emb.add_field(name='Next step', value=status, inline=False)
+        return emb
 
     @discord.ui.button(label='Start quiz', emoji=button_icon('play'), style=discord.ButtonStyle.success, row=4)
     async def start(self, interaction, button):
@@ -257,19 +261,23 @@ class QuizGame(discord.ui.View):
     def embed(self):
         total = len(self.questions)
         if self.finished:
-            return FeedbackEmbed(title=f"{icon('check')}  Quiz complete", description=f'**Score: {self.score}/{total}**\nRun `!quiz` to play again.', color=0x1ABC9C)
+            return FeedbackEmbed(title='Quiz complete',
+                description=f'## {self.score} / {total}\n\nThat’s your final score. Run `!quiz` to build another round.',
+                color=0x1ABC9C)
         q = self.current
         options = '\n'.join(f'**{chr(65 + i)}.** {choice}' for i, choice in enumerate(q['choices']))
         text = f"{q['q']}\n\n{options}"
         if self.answered:
             correct = q['answer']
-            result = '✅ Correct!' if self.selected == correct else f'❌ Incorrect. The answer is **{chr(65 + correct)}**.'
+            result = f"{icon('check')} Correct!" if self.selected == correct else f"{icon('cross')} Not quite — the answer is **{chr(65 + correct)}**."
             source = q.get('source')
             if not isinstance(source, str):
                 source = ''
             source = re.sub(r'[\r\n]+', ' ', source).strip()[:300]
             text += f'\n\n{result}' + (f'\n**Source:** {source}' if source else '')
-        return FeedbackEmbed(title=f'Question {self.index + 1}/{total} • Score {self.score}', description=text, color=0x1ABC9C)
+        emb = FeedbackEmbed(title=f'Question {self.index + 1} of {total}', description=text, color=0x1ABC9C)
+        emb.set_footer(text=f'Score: {self.score} correct • {"Answer submitted" if self.answered else "Choose an answer below"}')
+        return emb
 
     @discord.ui.button(label='Next question', emoji=button_icon('next'), style=discord.ButtonStyle.primary, row=1)
     async def next_question(self, interaction, button):

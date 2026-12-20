@@ -70,7 +70,7 @@ class ViewTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(game.next_question.disabled)
         await game.next_question.callback(i)
         self.assertTrue(game.finished)
-        self.assertIn('0/1', game.embed().description)
+        self.assertIn('0 / 1', game.embed().description)
 
     async def test_owner_check_and_full_score(self):
         game = quiz.QuizGame(42, questions(1))

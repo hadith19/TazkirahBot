@@ -34,6 +34,17 @@ SECTIONS = {
         ('contact reply <id> <message>', 'Privately reply to a support ticket.')]),
 }
 
+_COMMAND_ICONS = {
+    'reminder': 'mosque', 'quiz': 'quiz', 'help': 'info', 'add': 'mosque',
+    'quran': 'quran', 'rquran': 'quran', 'mushaf': 'book', 'tafsir': 'book',
+    'book': 'book', 'video': 'video', 'hadith': 'book', 'rhadith': 'star',
+    'dhikr': 'sparkle', 'search': 'search', 'fatwa': 'search',
+    'bookmarks': 'bmsave', 'feedback': 'star', 'contact': 'bell', 'stats': 'chart',
+    'ping': 'clock', 'channels': 'play', 'dailychannel': 'clock',
+    'quranchannel': 'quran', 'hadithchannel': 'book', 'servers': 'shield',
+    'chadd': 'check', 'chremove': 'cross',
+}
+
 class HelpSelect(discord.ui.Select):
     def __init__(self, panel):
         super().__init__(placeholder='Browse command categories', options=[
@@ -57,14 +68,27 @@ class HelpPanel(discord.ui.LayoutView):
         self.foot = discord.ui.TextDisplay('')
         self.selector = HelpSelect(self)
         self.add_item(discord.ui.Container(self.title, discord.ui.Separator(), self.body,
-                      discord.ui.Separator(), self.foot, discord.ui.ActionRow(self.selector), accent_colour=m.TEAL))
+                      discord.ui.Separator(), self.foot, discord.ui.ActionRow(self.selector), accent_colour=m.GOLD))
         self.update_content()
 
     def update_content(self):
-        title, icon, lines = SECTIONS[self.section]
-        self.title.content = f"{m.e(icon)}  **TAZKIRAHBOT**\n## {title}"
-        self.body.content = '\n\n'.join(f'`{m.PREFIX}{name}`\n-# {description}' for name, description in lines)
-        self.foot.content = f'-# Most commands also have a / version. Daily times are UTC.\n-# {FEEDBACK_NOTE}'
+        title, section_icon, lines = SECTIONS[self.section]
+        section_number = list(SECTIONS).index(self.section) + 1
+        self.title.content = (
+            f"**{m.BOT_NAME}**  ·  **QUICK GUIDE**\n"
+            f"## {m.e(section_icon)} {title}\n"
+            f"-# CATEGORY {section_number:02d}  /  {len(SECTIONS):02d}"
+        )
+        rows = []
+        for name, description in lines:
+            command = name.split(maxsplit=1)[0]
+            marker = m.e(_COMMAND_ICONS.get(command, section_icon))
+            rows.append(f"{marker}  **`{m.PREFIX}{name}`**  —  {description}")
+        self.body.content = '\n'.join(rows)
+        self.foot.content = (
+            f'-# Prefix commands use `{m.PREFIX}`; most are also available as `/` commands. Daily times are UTC.\n'
+            f'-# {FEEDBACK_NOTE}'
+        )
         for option in self.selector.options:
             option.default = option.value == self.section
 
