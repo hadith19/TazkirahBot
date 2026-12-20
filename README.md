@@ -14,7 +14,7 @@ A self-hostable Discord bot for Islamic reminders, Quran, hadith, tafsir and rea
 - **Quran and tafsir:** verse ranges, translations, Arabic text, recitation audio, and paginated Arabic/English tafsir.
 - **Random content:** a Quran verse with previous/next navigation and recitation, a hadith, or dhikr.
 - **Islamic quiz:** choose English or Arabic, multiple categories, difficulty and round length.
-- **Quran videos:** choose any surah, one of eight reciters and up to five consecutive ayahs to render an MP4.
+- **Quran videos:** choose any surah, one of nine reciters and up to five consecutive ayahs to render an MP4.
 - **Mushaf reader:** seven scanned Madani and IndoPak editions; pick an edition, enter a page, or use Previous/Next.
 - **Book reader:** browse the Know Your Creed library by book and edition/explanation, then view page images.
 - **Search:** search Quran or hadith, or find related English fatwas with scholar attribution and source links.
@@ -104,7 +104,7 @@ Set `OWNER_ID` to the owner's Discord user ID. The owner is separate from a serv
 
 ### Quran, hadith and tafsir
 
-`!quran` accepts a single verse or a range of up to 10 verses. The translation dropdown currently includes Saheeh International, Mustafa Khattab, Hilali & Khan, Abdel Haleem, Pickthall, Qarai, Ahmed Ali, Arberry, Asad, Dawood and Sarwar. The reciter selector offers eight reciters.
+`!quran` accepts a single verse or a range of up to 10 verses. The translation dropdown currently includes Saheeh International, Mustafa Khattab, Hilali & Khan, Abdel Haleem, Pickthall, Qarai, Ahmed Ali, Arberry, Asad, Dawood and Sarwar. The reciter selector offers nine reciters.
 
 The tafsir selector includes seven Arabic options (Al-Muyassar, Al-Jalalayn, Al-Qurtubi, Ibn Abbas/Tanwir, Al-Waseet, Al-Baghawi and Ibn Kathir) and three English options (Ibn Kathir, Maarif Ul Quran and Tazkirul Quran).
 

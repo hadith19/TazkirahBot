@@ -1418,7 +1418,7 @@ class WelcomeSetupView(discord.ui.LayoutView):
         ])
         self.features_display.content = '\n'.join([
             '**Features**',
-            f"{m.e('mic')} 8 reciters + audio  •  {m.e('book')} 10 tafsir editions",
+            f"{m.e('mic')} 9 reciters + audio  •  {m.e('book')} 10 tafsir editions",
             f"{m.e('language')} 12 translations  •  {m.e('bmsave')} Bookmarks + titles",
             f"{m.e('clock')} Automated daily reminders, Quran & Hadith",
         ])

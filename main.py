@@ -226,7 +226,8 @@ SNAMES = {1: "Al-Fatihah", 2: "Al-Baqarah", 3: "Aal-E-Imran", 4: "An-Nisa", 5: "
 RECITERS = {"Yasser Al-Dossari": "Yasser_Ad-Dussary_128kbps", "Abdul Basit (Murattal)": "Abdul_Basit_Murattal_192kbps",
     "Mishary Al-Afasy": "Alafasy_128kbps", "Sudais": "Abdurrahmaan_As-Sudais_192kbps",
     "Abu Bakr Al-Shatri": "Abu_Bakr_Ash-Shaatree_128kbps", "Hani Ar-Rifai": "Hani_Rifai_192kbps",
-    "Nasser Al-Qatami": "Nasser_Alqatami_128kbps", "Mahmoud Al-Husary": "Husary_128kbps"}
+    "Nasser Al-Qatami": "Nasser_Alqatami_128kbps", "Mahmoud Al-Husary": "Husary_128kbps",
+    "Muhammad Ayub": "Muhammad_Ayyoub_128kbps"}
 
 # Verse count per surah (index 0 = Surah 1 Al-Fatihah)
 AYAH_COUNTS = [7, 286, 200, 176, 120, 165, 206, 75, 129, 109, 123, 111, 43, 52, 99, 128, 111, 110, 98, 135,

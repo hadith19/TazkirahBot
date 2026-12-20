@@ -50,6 +50,7 @@ RECITERS = [
     ("rifai",   "Hani Ar-Rifai",         "Hani_Rifai_192kbps"),
     ("qatami",  "Nasser Al-Qatami",      "Nasser_Alqatami_128kbps"),
     ("husary",  "Mahmoud Al-Husary",     "Husary_128kbps"),
+    ("ayub",    "Muhammad Ayub",        "Muhammad_Ayyoub_128kbps"),
 ]
 RECITER_IDS = [r[0] for r in RECITERS]
 
