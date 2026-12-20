@@ -23,9 +23,9 @@ class RandomViewTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(payload), 1)
         self.assertEqual(payload[0]['type'], 17)
         self.assertEqual(nested_select_placeholders(view), ['Translation', 'Listen to a reciter'])
-        reference = commands._quran_reference(1, 1, 1)
+        reference = commands._quran_reference(1, 1, 1, emoji=True)
         self.assertTrue(view.heading_display.content.startswith(f'# Al-Fatihah ({reference})'))
-        self.assertIn(f'> **{commands._number_text(1)}.** In the name', view.verse_display.content)
+        self.assertIn(f'> {commands._number_emoji(1)}. In the name', view.verse_display.content)
         self.assertIn('Random verse', view.footer_display.content)
         self.assertIn('Satisfied or Unsatisfied', view.footer_display.content)
         self.assertTrue(view.prev_btn.disabled)
@@ -67,7 +67,7 @@ class RandomViewTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(payload), 1)
         self.assertEqual(nested_select_placeholders(view), ['Hadith source'])
         self.assertTrue(view.heading_display.content.startswith(
-            f"# Sahih al-Bukhari — Hadith #{commands._number_text(123)}"))
+            f"# Sahih al-Bukhari — Hadith #{commands._number_emoji(123)}"))
         self.assertIn('> Hadith text', view.body_display.content)
         self.assertTrue(view.source_select.options[0].default)
 
