@@ -1,5 +1,6 @@
 """Private feedback delivery with a durable one-review-per-week limit."""
 import logging
+import math
 import sqlite3
 import time
 from contextlib import closing
@@ -40,8 +41,34 @@ def record_rating(user_id, submitted_at, stars):
                   (user_id, submitted_at, stars))
         c.commit()
 
-def cooldown_message(next_time):
-    return f'You can send your next review <t:{int(next_time)}:R>.'
+def review_available_at(user_id, now=None):
+    """Return the next allowed review timestamp, or None when a review is available."""
+    now = int(time.time() if now is None else now)
+    with closing(sqlite3.connect(m.DB, timeout=10)) as c:
+        row = c.execute('SELECT sent_at FROM feedback_cooldowns WHERE user_id=?', (user_id,)).fetchone()
+    if not row:
+        return None
+    next_time = int(row[0]) + WEEK
+    return next_time if next_time > now else None
+
+def cooldown_message(next_time, now=None):
+    """Explain the precise remaining cooldown and show Discord-relative and local times."""
+    now = int(time.time() if now is None else now)
+    next_time = int(next_time)
+    remaining = max(0, next_time - now)
+    if remaining < 60:
+        duration = 'less than a minute'
+    else:
+        minutes = math.ceil(remaining / 60)
+        days, minutes = divmod(minutes, 24 * 60)
+        hours, minutes = divmod(minutes, 60)
+        parts = []
+        for value, label in ((days, 'day'), (hours, 'hour'), (minutes, 'minute')):
+            if value and len(parts) < 2:
+                parts.append(f"{value} {label}{'' if value == 1 else 's'}")
+        duration = ', '.join(parts) or 'less than a minute'
+    return (f"Thanks for already sharing a review! You can submit another in **{duration}** "
+            f"(<t:{next_time}:R>; at <t:{next_time}:F>).")
 
 class NoteModal(discord.ui.Modal, title='Write a note to the developer'):
     note = discord.ui.TextInput(label='Your feedback', style=discord.TextStyle.paragraph,

@@ -1,5 +1,5 @@
 """TazkirahBot — All commands: Hadith, Quran, Tafsir, Dhikr, Bookmarks, Contact, Channels, Daily, Stats, Help, Ping"""
-import os, io, re, json, random, asyncio, logging
+import os, io, re, json, random, asyncio, logging, sqlite3
 from datetime import datetime, timezone
 import discord
 from ui_helpers import FeedbackEmbed, add_note
@@ -764,7 +764,7 @@ def setup_commands(bot):
     OWN_S = app_commands.check(lambda i: i.user.id == m.OWNER_ID)
 
     # ─── FEEDBACK ───
-    from feedback import FeedbackView
+    from feedback import FeedbackView, cooldown_message, review_available_at
 
     @bot.command(name="feedback")
     async def p_feedback(ctx, *, text=""):
@@ -790,6 +790,16 @@ def setup_commands(bot):
             return await ctx.send(f"{m.e('check')} Your reply was sent in DM.")
         if text.strip():
             return await ctx.send("Use `!feedback` to open a review panel.")
+        try:
+            next_review = review_available_at(ctx.author.id)
+        except sqlite3.Error:
+            log.exception('Could not check feedback review cooldown')
+            return await ctx.send(embed=FeedbackEmbed(title='Feedback temporarily unavailable',
+                description='I could not check your review status right now. Please try again shortly.', colour=m.RED))
+        if next_review is not None:
+            return await ctx.send(embed=FeedbackEmbed(title='Review cooldown',
+                description=cooldown_message(next_review), colour=m.GOLD),
+                allowed_mentions=discord.AllowedMentions.none())
         view = FeedbackView(ctx.author.id)
         await ctx.send(embed=view.embed(), view=view)
 

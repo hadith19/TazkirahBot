@@ -2,13 +2,15 @@ import asyncio
 import os
 import sqlite3
 import tempfile
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import AsyncMock, MagicMock
 
 import discord
 import main
-from feedback import FeedbackView, WEEK, claim_review, release_review
+from feedback import (FeedbackView, WEEK, claim_review, cooldown_message,
+                      release_review, review_available_at)
 from commands import setup_commands
 from reminder import setup_reminder
 
@@ -38,6 +40,18 @@ class FeedbackDatabaseTests(unittest.TestCase):
         with ThreadPoolExecutor(max_workers=2) as pool:
             results = list(pool.map(lambda _: claim_review(1, 1000), range(2)))
         self.assertEqual(sum(1 for ok, _ in results if ok), 1)
+    def test_review_available_at(self):
+        self.assertIsNone(review_available_at(1, now=1000))
+        claim_review(1, 1000)
+        self.assertEqual(review_available_at(1, now=1001), 1000 + WEEK)
+        self.assertIsNone(review_available_at(1, now=1000 + WEEK))
+    def test_cooldown_message_has_human_duration_and_exact_times(self):
+        now = 1000
+        next_time = now + 2 * 86400 + 3 * 3600 + 5 * 60
+        message = cooldown_message(next_time, now=now)
+        self.assertIn('2 days, 3 hours', message)
+        self.assertIn(f'<t:{next_time}:R>', message)
+        self.assertIn(f'<t:{next_time}:F>', message)
 
 class FeedbackUITests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -88,6 +102,20 @@ class FeedbackUITests(unittest.IsolatedAsyncioTestCase):
             await view.send_review.callback(i)
         self.assertTrue(claim_review(123)[0])
         self.assertEqual(main.db_feedback_stats(), (0, None))
+    async def test_feedback_command_shows_review_cooldown_and_next_time(self):
+        now = int(time.time())
+        remaining = 2 * 86400 + 3 * 3600 + 5 * 60
+        claim_review(123, now - (WEEK - remaining))
+        ctx = MagicMock(); ctx.author.id = 123; ctx.send = AsyncMock()
+        await self.bot.get_command('feedback').callback(ctx, text='')
+        kwargs = ctx.send.await_args.kwargs
+        embed = kwargs['embed']
+        self.assertEqual(embed.title, 'Review cooldown')
+        self.assertIn('2 days, 3 hours', embed.description)
+        self.assertIn(f'<t:{now + remaining}:R>', embed.description)
+        self.assertIn(f'<t:{now + remaining}:F>', embed.description)
+        self.assertNotIn('view', kwargs)
+
     async def test_non_owner_cannot_reply(self):
         ctx = MagicMock(); ctx.author.id = 99; ctx.send = AsyncMock()
         await self.bot.get_command('feedback').callback(ctx, text='owner 123 Hello')

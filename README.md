@@ -66,7 +66,7 @@ For a personal installation, run `!add` or `/add` and choose **Install as App**.
 | `!search quran mercy` / `!search hadith Arsh` (`!find`, `!se`) | `/search` | Search the Quran or hadith by text. |
 | `!book` | `/book` | Choose a book and edition/explanation, then view a scanned page. |
 | `!bookmarks` (`!bm`, `!saved`) | `/bookmarks` | Browse saved reminders. Prefix commands also support `!bookmarks title My title` and `!bookmarks remove`. |
-| `!feedback` | — | Rate the bot from 1–5 and send a note to the developer. |
+| `!feedback` | — | Rate the bot from 1–5 and send a note. One successful review per 7 days; if you’re on cooldown, the bot shows the remaining time and exact next-review date. |
 | `!contact` (`!support`, `!report`) | — | Open the bot-owner support panel in DM. |
 | `!channels` | `/channels` | List the tracked YouTube channels. |
 | `!stats` | `/stats` | Show reminder count, feedback rating, server count, ping and daily-channel status. |
@@ -165,7 +165,7 @@ Depending on the feature, the bot uses Discord, YouTube/yt-dlp, alquran.cloud, t
 
 ### UI and custom emoji
 
-The categorized help menu, Quran and individual hadith cards use Discord Components V2. The Quran card paginates longer passages and provides translation, Arabic, copy and reciter controls. Reader, quiz, reminder, feedback and search screens use a consistent TazkirahBot header, cleaner titles, structured fields and a restrained gold accent. The custom icons in `assets/emojis` are a matched gold set; the masjid glyph is an actual mosque symbol rather than a generic landmark. Lucide line icons carry the included ISC licence, and the Google Material mosque icon carries the included Apache 2.0 licence. The included `emojis.json` contains TazkirahBot application-specific IDs: self-hosters must upload the PNGs to their own application and update the IDs, or remove the file to use neutral fallback glyphs. Discord permissions and external-app context can affect custom-emoji availability. Components V2 requires discord.py 2.6 or newer.
+The categorized help menu, Quran and individual hadith cards use Discord Components V2. The Quran card paginates longer passages and provides translation, Arabic, copy and reciter controls. Reader, quiz, reminder, feedback and search screens use a consistent TazkirahBot header, cleaner titles, structured fields and a restrained gold accent. The custom icons in `assets/emojis` are a single-tone solid gold set (no multicolour gradients or tile backgrounds); the masjid glyph is an actual mosque symbol rather than a generic landmark. Lucide line icons carry the included ISC licence, and the Google Material mosque icon carries the included Apache 2.0 licence. The included `emojis.json` contains TazkirahBot application-specific IDs: self-hosters must upload the PNGs to their own application and update the IDs, or remove the file to use neutral fallback glyphs. Discord permissions and external-app context can affect custom-emoji availability. Components V2 requires discord.py 2.6 or newer.
 
 ---
 

@@ -3,9 +3,11 @@ import concurrent.futures
 import pathlib
 import urllib.request
 import cairosvg
+from PIL import Image
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / 'assets' / 'emojis'
-# Lucide line icons; mosque uses the actual Google Material mosque symbol.
+GOLD = '#D4AF37'
+# Every symbol uses the same flat gold. Lucide line icons; real Material mosque.
 ICONS = {
  'bell': 'bell', 'book': 'library-big', 'chart': 'chart-no-axes-combined',
  'check': 'check', 'clock': 'clock-3', 'crescent': 'moon-star',
@@ -31,15 +33,25 @@ def build(item):
  with urllib.request.urlopen(req, timeout=20) as response:
   svg = response.read().decode()
  inner = svg.split('>', 1)[1].rsplit('</svg>', 1)[0]
- # Transparent backgrounds keep the icons legible at Discord emoji size.
- # A soft dark under-stroke separates the gold from light and dark themes.
+ # Transparent backgrounds keep every icon pure gold on either Discord theme.
  if key == 'mosque':
-  drawing = f'<g fill="url(#gold)" stroke="none">{inner}</g>'
+  drawing = f'<g fill="{GOLD}" stroke="none">{inner}</g>'
  else:
-  drawing = f'<g fill="none" stroke="#63420f" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">{inner}</g><g fill="none" stroke="url(#gold)" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">{inner}</g>'
- badge = f'''<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><defs><linearGradient id="gold" x1="0" y1="0" x2="0.7" y2="1"><stop stop-color="#fff2b0"/><stop offset=".4" stop-color="#e7b94c"/><stop offset="1" stop-color="#ad721a"/></linearGradient></defs><g transform="translate(15 15) scale(4.0833)">{drawing}</g></svg>'''
+  drawing = f'<g fill="none" stroke="{GOLD}" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">{inner}</g>'
+ badge = f'''<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><g transform="translate(15 15) scale(4.0833)">{drawing}</g></svg>'''
  OUT.mkdir(parents=True, exist_ok=True)
- cairosvg.svg2png(bytestring=badge.encode(), write_to=str(OUT / f'{key}.png'))
+ path = OUT / f'{key}.png'
+ cairosvg.svg2png(bytestring=badge.encode(), write_to=str(path))
+ # Cairo may nudge RGB values while antialiasing translucent edge pixels.
+ # Keep the anti-alias alpha but make every visible pixel the exact same gold.
+ rgb = tuple(int(GOLD[index:index + 2].lstrip('#'), 16) for index in (1, 3, 5))
+ image = Image.open(path).convert('RGBA')
+ pixels = image.load()
+ for y in range(image.height):
+  for x in range(image.width):
+   alpha = pixels[x, y][3]
+   pixels[x, y] = (*rgb, alpha) if alpha else (0, 0, 0, 0)
+ image.save(path)
  return key
 
 if __name__ == '__main__':
