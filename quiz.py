@@ -8,7 +8,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 import discord
-from ui_helpers import FeedbackEmbed, add_note
+from ui_helpers import FeedbackEmbed, add_note, icon, button_icon
 
 log = logging.getLogger('TazkirahBot')
 BASE = 'https://noor-quran-reader-2026.surge.sh/api/v1/quiz'
@@ -169,12 +169,12 @@ class QuizSetup(discord.ui.View):
         names = dict(self.banks[self.bank]['categories'])
         selected = ', '.join(names[x] for x in self.categories)
         status = '⏳ Loading questions…' if self.loading else 'Use the category menu to select multiple topics. Only you can answer your quiz.'
-        return FeedbackEmbed(title='🧠 Islamic Quiz', color=0x1ABC9C,
+        return FeedbackEmbed(title=f"{icon('quiz')}  Islamic quiz", color=0x1ABC9C,
             description=(f"**Language:** {self.banks[self.bank]['name']}\n**Categories:** {selected}\n"
                          f"**Difficulty:** {LEVELS[self.level]}\n**Questions:** {self.amount}\n\n"
                          f'{status}'))
 
-    @discord.ui.button(label='Start quiz', style=discord.ButtonStyle.success, row=4)
+    @discord.ui.button(label='Start quiz', emoji=button_icon('play'), style=discord.ButtonStyle.success, row=4)
     async def start(self, interaction, button):
         if self.loading:
             return await interaction.response.send_message(add_note('Your quiz is loading.'), ephemeral=True)
@@ -257,7 +257,7 @@ class QuizGame(discord.ui.View):
     def embed(self):
         total = len(self.questions)
         if self.finished:
-            return FeedbackEmbed(title='🏁 Quiz complete', description=f'**Score: {self.score}/{total}**\nRun `!quiz` to play again.', color=0x1ABC9C)
+            return FeedbackEmbed(title=f"{icon('check')}  Quiz complete", description=f'**Score: {self.score}/{total}**\nRun `!quiz` to play again.', color=0x1ABC9C)
         q = self.current
         options = '\n'.join(f'**{chr(65 + i)}.** {choice}' for i, choice in enumerate(q['choices']))
         text = f"{q['q']}\n\n{options}"
@@ -271,7 +271,7 @@ class QuizGame(discord.ui.View):
             text += f'\n\n{result}' + (f'\n**Source:** {source}' if source else '')
         return FeedbackEmbed(title=f'Question {self.index + 1}/{total} • Score {self.score}', description=text, color=0x1ABC9C)
 
-    @discord.ui.button(label='Next question', style=discord.ButtonStyle.primary, row=1)
+    @discord.ui.button(label='Next question', emoji=button_icon('next'), style=discord.ButtonStyle.primary, row=1)
     async def next_question(self, interaction, button):
         if not self.answered or self.finished:
             return await interaction.response.send_message(add_note('Answer the current question first.'), ephemeral=True)

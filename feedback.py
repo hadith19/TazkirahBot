@@ -87,7 +87,7 @@ class FeedbackView(discord.ui.View):
     def embed(self):
         rating = f'{self.rating}/5' if self.rating else 'Not selected'
         note = 'Added ✅' if self.note else 'Not added'
-        emb = FeedbackEmbed(title='⭐ Rate our bot', description='Choose a rating from 1–5, write a note to the developer, then send your review.', colour=m.GOLD)
+        emb = FeedbackEmbed(title=f"{m.e('star')}  Rate the bot", description='Choose a rating from 1–5, write a note to the developer, then send your review.', colour=m.GOLD)
         emb.add_field(name='Your rating', value=rating, inline=True)
         emb.add_field(name='Your note', value=note, inline=True)
         emb.set_footer(text='One submitted review per user every 7 days • Notes are sent privately to the developer')
@@ -99,11 +99,11 @@ class FeedbackView(discord.ui.View):
             return False
         return True
 
-    @discord.ui.button(label='Write a note', style=discord.ButtonStyle.secondary, emoji='📝', row=1)
+    @discord.ui.button(label='Write a note', style=discord.ButtonStyle.secondary, emoji=m.pe('pen') or '📝', row=1)
     async def write_note(self, interaction, button):
         await interaction.response.send_modal(NoteModal(self))
 
-    @discord.ui.button(label='Send review', style=discord.ButtonStyle.primary, emoji='📨', row=1)
+    @discord.ui.button(label='Send review', style=discord.ButtonStyle.primary, emoji=m.pe('share') or '📨', row=1)
     async def send_review(self, interaction, button):
         if not self.rating or not self.note:
             return await interaction.response.send_message('Choose a rating and write a note before sending.', ephemeral=True)

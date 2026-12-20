@@ -7,7 +7,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 import discord
-from ui_helpers import FeedbackEmbed
+from ui_helpers import FeedbackEmbed, icon, button_icon
 
 log = logging.getLogger('TazkirahBot')
 API = 'https://know-your-creed.surge.sh/api/v1'
@@ -113,8 +113,8 @@ class BookReader(discord.ui.View):
 
     def embed(self, attached=False):
         f = self.current_file
-        e = FeedbackEmbed(title=self.book['title'][:256],
-            description=f"**{f['name'][:500]}**\nPage {self.page} of {f['pages']} (scan number)", colour=0x1ABC9C)
+        e = FeedbackEmbed(title=f"{icon('book')}  {self.book['title']}"[:256],
+            description=f"**{f['name'][:500]}**\n-# Scan {self.page} of {f['pages']}", colour=0x1ABC9C)
         e.set_image(url='attachment://page.jpg' if attached else scan_url(f, self.page))
         e.set_footer(text='Know Your Creed • Image scan; scan numbering may differ from printed page numbers')
         return e
@@ -158,14 +158,14 @@ class BookReader(discord.ui.View):
     async def choose_file(self, interaction):
         await self.change_page(interaction, file_index=int(self.file_select.values[0]))
 
-    @discord.ui.button(label='◀ Previous', style=discord.ButtonStyle.secondary, row=2)
+    @discord.ui.button(label='Previous', emoji=button_icon('previous'), style=discord.ButtonStyle.secondary, row=2)
     async def prev_page(self, interaction, button):
         await self.change_page(interaction, delta=-1)
 
-    @discord.ui.button(label='Go to page', style=discord.ButtonStyle.primary, row=2)
+    @discord.ui.button(label='Go to page', emoji=button_icon('pen'), style=discord.ButtonStyle.primary, row=2)
     async def go_page(self, interaction, button):
         await interaction.response.send_modal(PageModal(self))
 
-    @discord.ui.button(label='Next ▶', style=discord.ButtonStyle.secondary, row=2)
+    @discord.ui.button(label='Next', emoji=button_icon('next'), style=discord.ButtonStyle.secondary, row=2)
     async def next_page(self, interaction, button):
         await self.change_page(interaction, delta=1)

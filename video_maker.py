@@ -5,7 +5,7 @@ import logging
 import re
 
 import discord
-from ui_helpers import FeedbackEmbed, add_note
+from ui_helpers import FeedbackEmbed, add_note, icon, button_icon
 import quran_video as noor
 
 log = logging.getLogger('TazkirahBot')
@@ -117,29 +117,29 @@ class VideoMaker(discord.ui.View):
     def embed(self):
         verse = 'Not selected — press **Choose ayahs**' if self.verse_range is None else f'{self.verse_range[0]}–{self.verse_range[1]}'
         reciter = next(name for rid, name, _ in noor.RECITERS if rid == self.reciter)
-        return FeedbackEmbed(title='🎬 Quran video maker', color=0x1ABC9C,
+        return FeedbackEmbed(title=f"{icon('video')}  Quran video maker", color=0x1ABC9C,
             description=(f'**Surah:** {self.surah}. {noor.SURAH_NAMES[self.surah - 1]}\n'
                          f'**Reciter:** {reciter}\n**Ayahs:** {verse}\n\n'
                          'Choose a surah and reciter, then enter up to 5 ayahs. '
                          'Use the arrows to browse all 114 surahs. Rendering can take several minutes.'))
 
-    @discord.ui.button(label='Previous surahs', style=discord.ButtonStyle.secondary, row=2)
+    @discord.ui.button(label='Previous surahs', emoji=button_icon('previous'), style=discord.ButtonStyle.secondary, row=2)
     async def prev(self, interaction, button):
         self.page = max(0, self.page - 1)
         self.refresh()
         await interaction.response.edit_message(embed=self.embed(), view=self)
 
-    @discord.ui.button(label='Next surahs', style=discord.ButtonStyle.secondary, row=2)
+    @discord.ui.button(label='Next surahs', emoji=button_icon('next'), style=discord.ButtonStyle.secondary, row=2)
     async def next(self, interaction, button):
         self.page = min(4, self.page + 1)
         self.refresh()
         await interaction.response.edit_message(embed=self.embed(), view=self)
 
-    @discord.ui.button(label='Choose ayahs', style=discord.ButtonStyle.primary, row=2)
+    @discord.ui.button(label='Choose ayahs', emoji=button_icon('pen'), style=discord.ButtonStyle.primary, row=2)
     async def choose_range(self, interaction, button):
         await interaction.response.send_modal(RangeModal(self))
 
-    @discord.ui.button(label='Make video', style=discord.ButtonStyle.success, row=3)
+    @discord.ui.button(label='Make video', emoji=button_icon('video'), style=discord.ButtonStyle.success, row=3)
     async def make(self, interaction, button):
         if self.verse_range is None or self.busy:
             return await interaction.response.send_message(add_note('Choose an ayah range first.'), ephemeral=True)

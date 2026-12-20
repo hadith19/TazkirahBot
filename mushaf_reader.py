@@ -8,7 +8,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 import discord
-from ui_helpers import FeedbackEmbed
+from ui_helpers import FeedbackEmbed, icon, button_icon
 
 log = logging.getLogger('TazkirahBot')
 API = 'https://noor-quran-reader-2026.surge.sh/api/v1'
@@ -108,7 +108,7 @@ class MushafReader(discord.ui.View):
         self.next_page.disabled = self.page >= self.edition['pages']
 
     def embed(self):
-        e = FeedbackEmbed(title='📖 Mushaf', description=f"**{self.edition['name'][:500]}**\nPage {self.page} of {self.edition['pages']}", colour=0x1ABC9C)
+        e = FeedbackEmbed(title=f"{icon('quran')}  Mushaf reader", description=f"**{self.edition['name'][:500]}**\n-# Page {self.page} of {self.edition['pages']}", colour=0x1ABC9C)
         e.set_image(url='attachment://mushaf.webp')
         e.set_footer(text='Noor Quran • Printed page numbering')
         return e
@@ -143,14 +143,14 @@ class MushafReader(discord.ui.View):
     async def choose_edition(self, interaction):
         await self.change_page(interaction, edition_id=self.edition_select.values[0])
 
-    @discord.ui.button(label='◀ Previous', style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(label='Previous', emoji=button_icon('previous'), style=discord.ButtonStyle.secondary, row=1)
     async def prev_page(self, interaction, button):
         await self.change_page(interaction, delta=-1)
 
-    @discord.ui.button(label='Go to page', style=discord.ButtonStyle.primary, row=1)
+    @discord.ui.button(label='Go to page', emoji=button_icon('pen'), style=discord.ButtonStyle.primary, row=1)
     async def go_page(self, interaction, button):
         await interaction.response.send_modal(MushafPageModal(self))
 
-    @discord.ui.button(label='Next ▶', style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(label='Next', emoji=button_icon('next'), style=discord.ButtonStyle.secondary, row=1)
     async def next_page(self, interaction, button):
         await self.change_page(interaction, delta=1)

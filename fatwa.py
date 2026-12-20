@@ -8,7 +8,7 @@ import urllib.request
 from html.parser import HTMLParser
 
 import discord
-from ui_helpers import FeedbackEmbed
+from ui_helpers import FeedbackEmbed, icon, button_icon
 
 log = logging.getLogger('TazkirahBot')
 BASE = 'https://al-fatawa.com'
@@ -195,7 +195,7 @@ class FatwaView(discord.ui.View):
     def embed(self):
         row = self.results[self.index]
         pages = split_text(row['text'])
-        embed = FeedbackEmbed(title=row['title'][:256], url=row['url'],
+        embed = FeedbackEmbed(title=f"{icon('book')}  {row['title']}"[:256], url=row['url'],
                               description=pages[self.page], colour=0xDAA520)
         embed.add_field(name='Scholar', value=row['scholar'][:1024], inline=False)
         embed.add_field(name='Source', value=f"[Read on al-fatawa.com]({row['url']})", inline=False)
@@ -213,13 +213,13 @@ class FatwaView(discord.ui.View):
         self.update_buttons()
         await interaction.response.edit_message(embed=self.embed(), view=self)
 
-    @discord.ui.button(label='Previous part', style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(label='Previous', emoji=button_icon('previous'), style=discord.ButtonStyle.secondary, row=1)
     async def previous(self, interaction, button):
         self.page -= 1
         self.update_buttons()
         await interaction.response.edit_message(embed=self.embed(), view=self)
 
-    @discord.ui.button(label='Next part', style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(label='Next', emoji=button_icon('next'), style=discord.ButtonStyle.secondary, row=1)
     async def next_page(self, interaction, button):
         self.page += 1
         self.update_buttons()

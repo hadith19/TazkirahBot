@@ -182,9 +182,9 @@ class ReminderView(discord.ui.View):
         super().__init__(timeout=300)
         self.v = v
         if saved:
-            self.add_item(discord.ui.Button(label="✅ Saved", style=discord.ButtonStyle.success, disabled=True))
+            self.add_item(discord.ui.Button(label="Saved", emoji=m.pe("bmfill") or "✅", style=discord.ButtonStyle.success, disabled=True))
         else:
-            btn = discord.ui.Button(label="🔖 Save", style=discord.ButtonStyle.primary)
+            btn = discord.ui.Button(label="Save", emoji=m.pe("bmsave") or "🔖", style=discord.ButtonStyle.primary)
             btn.callback = self.on_bookmark
             self.add_item(btn)
 
