@@ -81,9 +81,9 @@ def parse_qref(q):
     return s, st, min(en, st + 9)
 
 
-def _number_emoji(number):
-    """Render digits as the bot's gold numeral emojis, with a plain-text fallback."""
-    return ''.join(m.e(f'num{digit}') or digit for digit in str(number))
+def _number_text(number):
+    """Use compact text digits; separate numeral emojis add excessive inline gaps."""
+    return str(number)
 
 
 def _blockquote(text):
@@ -100,11 +100,9 @@ def _quote_verses(verses):
     return '\n'.join(lines)
 
 
-def _quran_reference(surah, start, end, emoji=False):
-    if emoji:
-        surah, start, end = _number_emoji(surah), _number_emoji(start), _number_emoji(end)
-    verses = str(start) if start == end else f'{start}–{end}'
-    return f'{surah}:{verses}'
+def _quran_reference(surah, start, end):
+    verses = _number_text(start) if start == end else f'{_number_text(start)}–{_number_text(end)}'
+    return f'{_number_text(surah)}:{verses}'
 
 
 def _copy_payload(heading, body, limit=1820):
@@ -120,7 +118,7 @@ def _quran_pages(verses, limit=3400):
     lines = []
     for number, text in verses:
         remaining = re.sub(r'\s+', ' ', str(text or '')).strip()
-        prefix = f'> {_number_emoji(number)}. '
+        prefix = f'> **{_number_text(number)}.** '
         if not remaining:
             lines.append(prefix + 'Text unavailable.')
             continue
@@ -260,7 +258,7 @@ class TafsirView(discord.ui.LayoutView):
 
     def _render(self):
         surah_name = m.SNAMES.get(self.surah, str(self.surah))
-        reference = _quran_reference(self.surah, self.ayah, self.ayah, emoji=True)
+        reference = _quran_reference(self.surah, self.ayah, self.ayah)
         language = 'Arabic' if self.lang == 'ar' else 'English'
         self.heading_display.content = f'# Tafsir — {surah_name} ({reference})'
         self.edition_display.content = f'**{self.edition_name} · {language}**'
@@ -362,7 +360,7 @@ class QuranLayout(discord.ui.LayoutView):
     def _render(self):
         pages = self.update_page_state()
         name = m.SNAMES.get(self.surah, str(self.surah))
-        reference = _quran_reference(self.surah, self.start, self.end, emoji=True)
+        reference = _quran_reference(self.surah, self.start, self.end)
         self.heading_display.content = f'# {name} ({reference})'
         self.verse_display.content = pages[self.page]
         language = 'Arabic' if self.showing_arabic else f'Translation: {self.edition}'
@@ -450,7 +448,7 @@ class QuranLayout(discord.ui.LayoutView):
         file = discord.File(merged, filename)
         surah_name = m.SNAMES.get(self.surah, str(self.surah))
         embed = FeedbackEmbed(title=f'{m.e("mic")} {name}',
-                              description=f'Surah {surah_name} ({_quran_reference(self.surah, self.start, self.end, emoji=True)})',
+                              description=f'Surah {surah_name} ({_quran_reference(self.surah, self.start, self.end)})',
                               colour=m.GOLD)
         embed.set_footer(text=f'EveryAyah.com • {count} ayah(s) merged')
         await interaction.followup.send(embed=embed, file=file)
@@ -499,7 +497,7 @@ class HadithLayout(discord.ui.LayoutView):
     def _render(self):
         current = self.arabic_hd if self.showing_arabic and self.arabic_hd else self.hd
         book = current.get('book') or 'Hadith'
-        self.heading_display.content = f"# {book} — Hadith #{_number_emoji(current['num'])}"
+        self.heading_display.content = f"# {book} — Hadith #{_number_text(current['num'])}"
         self.body_display.content = _blockquote(current.get('text', '')[:3600])
         details = []
         if self.coll not in {'bukhari', 'muslim'}:
@@ -659,7 +657,7 @@ class RHadithView(discord.ui.LayoutView):
     def _render(self):
         text = self.arabic_text if self.showing_arabic else self.d.get('text', '')
         source = self.d.get('source') or 'Hadith'
-        number = _number_emoji(self.d.get('num') or '?')
+        number = _number_text(self.d.get('num') or '?')
         self.heading_display.content = f'# {source} — Hadith #{number}'
         quote = _blockquote(text)
         if self.d.get('narrator') and not self.showing_arabic:
@@ -812,12 +810,12 @@ class RandomQuranView(discord.ui.LayoutView):
     def _render(self):
         name = m.SNAMES.get(self.s, str(self.s))
         text = self.arabic_text if self.showing_arabic else self.translation_text
-        reference = _quran_reference(self.s, self.a, self.a, emoji=True)
+        reference = _quran_reference(self.s, self.a, self.a)
         self.heading_display.content = f'# {name} ({reference})'
         self.verse_display.content = _quran_pages([(self.a, text or '')])[0]
         language = 'Arabic' if self.showing_arabic else f'Translation: {self.edition}'
         self.footer_display.content = (
-            f'-# {language} • Random verse • Ayah {_number_emoji(self.a)} of {m.ayah_max(self.s)} • {FEEDBACK_NOTE}')
+            f'-# {language} • Random verse • Ayah {_number_text(self.a)} of {m.ayah_max(self.s)} • {FEEDBACK_NOTE}')
 
     async def _load_reference(self, interaction, reference):
         await interaction.response.defer()
@@ -904,7 +902,7 @@ class RandomQuranView(discord.ui.LayoutView):
         surah_name = m.SNAMES.get(self.s, str(self.s))
         if data and len(data) > 100:
             embed = FeedbackEmbed(title=f'{m.e("mic")} {name}',
-                                  description=f'Surah {surah_name} ({_quran_reference(self.s, self.a, self.a, emoji=True)})',
+                                  description=f'Surah {surah_name} ({_quran_reference(self.s, self.a, self.a)})',
                                   colour=m.GOLD)
             embed.set_footer(text='EveryAyah.com')
             await interaction.followup.send(embed=embed,

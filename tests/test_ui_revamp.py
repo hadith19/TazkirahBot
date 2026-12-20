@@ -33,8 +33,8 @@ class NewUITests(unittest.IsolatedAsyncioTestCase):
         children = payload[0]['components']
         self.assertEqual(sum(component.get('type') == 14 for component in children), 2)
         self.assertTrue(view.heading_display.content.startswith(
-            f'# Al-Fatihah ({commands._quran_reference(1, 1, 1, emoji=True)})'))
-        self.assertIn(f'> {commands._number_emoji(1)}. In the name', view.verse_display.content)
+            f'# Al-Fatihah ({commands._quran_reference(1, 1, 1)})'))
+        self.assertIn(f'> **{commands._number_text(1)}.** In the name', view.verse_display.content)
         self.assertIn(FEEDBACK_NOTE, view.footer_display.content)
         self.assertTrue(view.prev_btn.disabled)
         self.assertTrue(view.next_btn.disabled)
@@ -49,6 +49,16 @@ class NewUITests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('New translation', view.verse_display.content)
         interaction.response.defer.assert_awaited_once()
         self.assertIs(interaction.edit_original_response.await_args.kwargs['view'], view)
+
+    async def test_quran_reference_digits_are_compact_text(self):
+        self.assertEqual(commands._number_text(22), '22')
+        self.assertEqual(commands._quran_reference(22, 38, 38), '22:38')
+        view = commands.RandomQuranView(22, 38, 'Saheeh International', 'Allah defends the believers.')
+        self.assertIn('Al-Hajj (22:38)', view.heading_display.content)
+        self.assertIn('> **38.** Allah defends', view.verse_display.content)
+        self.assertIn('Ayah 38 of', view.footer_display.content)
+        self.assertNotIn('<:', view.heading_display.content)
+        self.assertNotIn('<:', view.verse_display.content)
 
     async def test_quran_arabic_edits_same_card_and_toggles_back(self):
         view = commands.QuranLayout(1, 1, 1, 'Saheeh International', [(1, 'In the name')])
@@ -88,7 +98,7 @@ class NewUITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(view.to_components()), 1)
         self.assertEqual(nested_select_placeholders(view), ['Hadith collection'])
         self.assertTrue(view.heading_display.content.startswith(
-            f"# Sahih al-Bukhari — Hadith #{commands._number_emoji(1)}"))
+            f"# Sahih al-Bukhari — Hadith #{commands._number_text(1)}"))
         self.assertIn('> A narration', view.body_display.content)
         self.assertIn(FEEDBACK_NOTE, view.footer_display.content)
         self.assertTrue(view.collection_select.options[0].default)
@@ -166,7 +176,7 @@ class NewUITests(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(view, discord.ui.LayoutView)
         self.assertEqual(len(view.to_components()), 1)
         self.assertEqual(nested_select_placeholders(view), ['Choose a tafsir edition'])
-        tafsir_ref = commands._quran_reference(2, 255, 255, emoji=True)
+        tafsir_ref = commands._quran_reference(2, 255, 255)
         self.assertTrue(view.heading_display.content.startswith(f'# Tafsir — Al-Baqarah ({tafsir_ref})'))
         self.assertIn('> Meaning text', view.body_display.content)
         self.assertIn(FEEDBACK_NOTE, view.footer_display.content)

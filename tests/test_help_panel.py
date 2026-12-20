@@ -51,8 +51,8 @@ class HelpPanelTests(unittest.IsolatedAsyncioTestCase):
         long = 'word ' * 900
         view = commands.QuranLayout(1, 1, 1, 'Saheeh International', [(1, long)])
         first = view.verse_display.content
-        expected_ref = commands._quran_reference(1, 1, 1, emoji=True)
-        verse_prefix = f'> {commands._number_emoji(1)}. '
+        expected_ref = commands._quran_reference(1, 1, 1)
+        verse_prefix = f'> **{commands._number_text(1)}.** '
         self.assertTrue(view.heading_display.content.startswith(f'# Al-Fatihah ({expected_ref})'))
         self.assertIn(verse_prefix, first)
         self.assertFalse(view.next_btn.disabled)
