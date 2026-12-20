@@ -10,7 +10,7 @@ import urllib.request
 from html.parser import HTMLParser
 
 import discord
-from ui_helpers import add_note, FEEDBACK_NOTE, icon, button_icon
+from ui_helpers import add_note, FEEDBACK_NOTE, icon, button_icon, divider
 
 log = logging.getLogger('TazkirahBot')
 BASE = 'https://al-fatawa.com'
@@ -371,12 +371,12 @@ class FatwaView(discord.ui.LayoutView):
             self.source_display,
             discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
             self.body_display,
-            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            divider(),
             self.selector_row,
-            self.navigation_row,
             self.footer_display,
             accent_colour=0xDAA520)
         self.add_item(self.container)
+        self.add_item(self.navigation_row)
         self.update_buttons()
         self._render()
 

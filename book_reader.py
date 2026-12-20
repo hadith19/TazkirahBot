@@ -7,7 +7,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 import discord
-from ui_helpers import icon, button_icon, FEEDBACK_NOTE
+from ui_helpers import icon, button_icon, FEEDBACK_NOTE, divider
 
 log = logging.getLogger('TazkirahBot')
 API = 'https://know-your-creed.surge.sh/api/v1'
@@ -116,13 +116,13 @@ class BookReader(discord.ui.LayoutView):
             self.heading_display,
             discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
             self.media_gallery,
-            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            divider(),
             self.book_row,
             self.file_row,
-            self.navigation_row,
             self.footer_display,
             accent_colour=0xDAA520)
         self.add_item(self.container)
+        self.add_item(self.navigation_row)
         self.update_buttons()
         self._render()
 

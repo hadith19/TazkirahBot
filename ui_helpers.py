@@ -66,6 +66,10 @@ def button_icon(name):
     value = icon(name)
     return discord.PartialEmoji.from_str(value) if value.startswith('<') else value
 
+def divider():
+    """Visible rule drawn between a card's text and its controls."""
+    return discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small)
+
 def _strip_leading_icon(title):
     value = str(title or '').strip()
     while value:

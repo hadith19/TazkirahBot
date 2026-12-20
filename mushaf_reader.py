@@ -8,7 +8,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 import discord
-from ui_helpers import icon, button_icon, FEEDBACK_NOTE
+from ui_helpers import icon, button_icon, FEEDBACK_NOTE, divider
 
 log = logging.getLogger('TazkirahBot')
 API = 'https://noor-quran-reader-2026.surge.sh/api/v1'
@@ -121,7 +121,7 @@ class MushafReader(discord.ui.LayoutView):
             self.heading_display,
             discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
             self.media_gallery,
-            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            divider(),
             self.edition_row,
             self.navigation_row,
             self.footer_display,

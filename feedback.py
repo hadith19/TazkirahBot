@@ -7,7 +7,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 
 import discord
-from ui_helpers import FeedbackEmbed, button_icon, FEEDBACK_NOTE
+from ui_helpers import FeedbackEmbed, button_icon, FEEDBACK_NOTE, divider
 import main as m
 
 log = logging.getLogger('TazkirahBot')
@@ -131,12 +131,12 @@ class FeedbackView(discord.ui.LayoutView):
             self.intro_display,
             discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
             self.status_display,
-            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
-            self.rating_row,
-            self.action_row,
+            divider(),
             self.footer_display,
             accent_colour=m.GOLD)
         self.add_item(self.container)
+        self.add_item(self.rating_row)
+        self.add_item(self.action_row)
         self._render()
 
     def _render(self):

@@ -2,7 +2,7 @@
 import os, io, re, json, random, asyncio, logging, sqlite3
 from datetime import datetime, timezone
 import discord
-from ui_helpers import FeedbackEmbed, add_note, FEEDBACK_NOTE
+from ui_helpers import FeedbackEmbed, add_note, FEEDBACK_NOTE, divider
 from discord.ext import commands, tasks
 from discord import app_commands
 
@@ -242,7 +242,7 @@ class TafsirView(discord.ui.LayoutView):
             discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
             self.edition_display,
             self.body_display,
-            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            divider(),
             self.edition_row,
             self.page_row,
             self.footer_display,
@@ -339,7 +339,7 @@ class QuranLayout(discord.ui.LayoutView):
             self.heading_display,
             discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
             self.verse_display,
-            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            divider(),
             self.trans_row,
             self.listen_row,
             self.action_row,
@@ -488,7 +488,7 @@ class HadithLayout(discord.ui.LayoutView):
             discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
             self.body_display,
             self.details_display,
-            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            divider(),
             self.collection_row,
             self.action_row,
             self.footer_display,
@@ -648,7 +648,7 @@ class RHadithView(discord.ui.LayoutView):
             discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
             self.body_display,
             self.metadata_display,
-            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            divider(),
             self.source_row,
             self.action_row,
             self.footer_display,
@@ -793,7 +793,7 @@ class RandomQuranView(discord.ui.LayoutView):
             self.heading_display,
             discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
             self.verse_display,
-            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            divider(),
             self.trans_row,
             self.listen_row,
             self.action_row,
@@ -1016,11 +1016,11 @@ class DhikrView(discord.ui.LayoutView):
             self.translation_display,
             self.virtue_display,
             self.source_display,
-            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
-            self.action_row,
+            divider(),
             self.footer_display,
             accent_colour=m.GOLD)
         self.add_item(self.container)
+        self.add_item(self.action_row)
 
     def _render(self):
         count = f" (x{self.dhikr['count']})" if self.dhikr.get('count', 1) > 1 else ''
@@ -1081,12 +1081,12 @@ class BookmarksView(discord.ui.LayoutView):
         children.extend([
             self.title_display,
             self.source_display,
-            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
-            self.navigation_row,
+            divider(),
             self.footer_display,
         ])
         self.container = discord.ui.Container(*children, accent_colour=m.BLUE)
         self.add_item(self.container)
+        self.add_item(self.navigation_row)
 
     def _current(self):
         return self.bms[self.idx] if self.bms and 0 <= self.idx < self.total else None
@@ -1171,7 +1171,7 @@ class BookmarksView(discord.ui.LayoutView):
         jump_select = JumpSelect()
         container = discord.ui.Container(
             discord.ui.TextDisplay(f"# {m.e('search')} Jump to bookmark"),
-            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            divider(),
             discord.ui.ActionRow(jump_select),
             discord.ui.TextDisplay(f'-# Choose a saved reminder • {FEEDBACK_NOTE}'),
             accent_colour=m.GOLD)
@@ -1235,11 +1235,11 @@ class ContactView(discord.ui.LayoutView):
             discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
             self.details_display,
             self.message_display,
-            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
-            self.action_row,
+            divider(),
             self.footer_display,
             accent_colour=m.GOLD)
         self.add_item(self.container)
+        self.add_item(self.action_row)
 
     def _render(self):
         name = discord.utils.escape_markdown(str(self.user_name))[:200]
@@ -1335,10 +1335,11 @@ class OpenTicketView(discord.ui.LayoutView):
             self.intro_display,
             discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
             self.steps_display,
-            self.action_row,
+            divider(),
             self.footer_display,
             accent_colour=m.GOLD)
         self.add_item(self.container)
+        self.add_item(self.action_row)
 
     async def on_open(self, interaction):
         await interaction.response.send_modal(ContactModal())
@@ -1391,13 +1392,13 @@ class WelcomeSetupView(discord.ui.LayoutView):
             children.append(discord.ui.MediaGallery(
                 discord.MediaGalleryItem('attachment://welcome.gif', description='TazkirahBot welcome banner')))
         children.extend([
-            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
-            self.quickstart_row,
-            self.admin_row,
+            divider(),
             self.footer_display,
         ])
         self.container = discord.ui.Container(*children, accent_colour=m.GOLD)
         self.add_item(self.container)
+        self.add_item(self.quickstart_row)
+        self.add_item(self.admin_row)
 
     def _render(self):
         guild = discord.utils.escape_markdown(str(self.guild_name or 'your server'))[:150]

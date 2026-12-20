@@ -78,16 +78,19 @@ class FeedbackUITests(unittest.IsolatedAsyncioTestCase):
         i.message.edit = AsyncMock()
         i.client.get_user.return_value.send = AsyncMock()
         return i
-    async def test_panel_has_seven_buttons_inside_v2_card(self):
+    async def test_panel_keeps_rating_buttons_below_the_card(self):
         v = FeedbackView(123)
         self.assertIsInstance(v, discord.ui.LayoutView)
-        self.assertEqual(len(v.children), 1)
         payload = v.to_components()
-        self.assertEqual(len(payload), 1)
+        self.assertEqual(len(payload), 3)
         self.assertEqual(payload[0]['type'], 17)
         children = payload[0]['components']
         self.assertEqual(sum(item.get('type') == 14 for item in children), 2)
-        rows = [item for item in children if item.get('type') == 1]
+        self.assertTrue(any(item.get('type') == 14 and item.get('divider') for item in children))
+        self.assertFalse(any(component.get('type') == 2
+                             for row in children if row.get('type') == 1
+                             for component in row.get('components', [])))
+        rows = [item for item in payload[1:] if item.get('type') == 1]
         self.assertEqual([len(row['components']) for row in rows], [5, 2])
         self.assertEqual(len(v.rating_buttons) + 2, 7)
     async def test_submit_delivers_and_cooldown(self):

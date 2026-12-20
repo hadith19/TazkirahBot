@@ -58,13 +58,20 @@ class BookTests(unittest.TestCase):
             self.assertFalse(view.next_page_button.disabled)
             self.assertEqual(view.media_gallery.items[0].media.url, 'attachment://page.jpg')
             payload = view.to_components()
-            self.assertEqual(len(payload), 1)
+            self.assertEqual(len(payload), 2)
             self.assertEqual(payload[0]['type'], 17)
-            nested_selects = [child for row in payload[0]['components'] if row.get('type') == 1
+            children = payload[0]['components']
+            nested_selects = [child for row in children if row.get('type') == 1
                               for child in row.get('components', []) if child.get('type') == 3]
             self.assertEqual([item['placeholder'] for item in nested_selects],
                              ['Choose a book', 'Choose an edition or explanation'])
-            self.assertEqual(sum(item.get('type') == 14 for item in payload[0]['components']), 2)
+            self.assertEqual(sum(item.get('type') == 14 for item in children), 2)
+            self.assertTrue(any(item.get('type') == 14 and item.get('divider') for item in children))
+            self.assertFalse(any(component.get('type') == 2
+                                 for row in children if row.get('type') == 1
+                                 for component in row.get('components', [])))
+            self.assertTrue(any(component.get('type') == 2
+                                for component in payload[1].get('components', [])))
         asyncio.run(run())
 
 if __name__ == '__main__': unittest.main()

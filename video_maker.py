@@ -5,7 +5,7 @@ import logging
 import re
 
 import discord
-from ui_helpers import add_note, icon, button_icon, FEEDBACK_NOTE
+from ui_helpers import add_note, icon, button_icon, FEEDBACK_NOTE, divider
 import quran_video as noor
 
 log = logging.getLogger('TazkirahBot')
@@ -146,7 +146,7 @@ class VideoMaker(discord.ui.LayoutView):
         self.container = discord.ui.Container(
             self.header_display,
             self.summary_display,
-            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            divider(),
             self.surah_row,
             self.reciter_row,
             self.navigation_row,

@@ -1,7 +1,7 @@
 """Compact Components V2 command guide with its section selector inside the card."""
 import discord
 import main as m
-from ui_helpers import FEEDBACK_NOTE
+from ui_helpers import FEEDBACK_NOTE, divider
 
 SECTIONS = {
     'start': ('Getting started', 'mosque', [
@@ -87,7 +87,7 @@ class HelpPanel(discord.ui.LayoutView):
             self.heading_display,
             discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
             self.body_display,
-            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            divider(),
             self.selector_row,
             self.footer_display,
             accent_colour=m.GOLD)

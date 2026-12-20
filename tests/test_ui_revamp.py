@@ -231,7 +231,7 @@ class NewUITests(unittest.IsolatedAsyncioTestCase):
                             for row in children))
         self.assertTrue(interaction.response.send_message.await_args.kwargs['ephemeral'])
 
-    async def test_action_only_command_views_are_v2_cards_with_spaced_controls(self):
+    async def test_action_only_command_views_keep_buttons_below_the_card(self):
         bookmark_rows = [
             {'id': 1, 'custom_title': 'Saved item', 'title': 'Reminder',
              'channel': 'example', 'url': 'https://koutube.com/shorts/example'},
@@ -257,17 +257,19 @@ class NewUITests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(view=type(view).__name__):
                 self.assertIsInstance(view, discord.ui.LayoutView)
                 payload = view.to_components()
-                self.assertEqual(len(payload), 1)
+                self.assertGreaterEqual(len(payload), 2, 'buttons should render below the card')
                 self.assertEqual(payload[0]['type'], 17)
                 children = payload[0]['components']
-                separators = [i for i, child in enumerate(children) if child.get('type') == 14]
-                action_rows = [i for i, child in enumerate(children)
-                               if child.get('type') == 1 and any(
-                                   component.get('type') in (2, 3)
-                                   for component in child.get('components', []))]
-                self.assertTrue(action_rows)
-                self.assertTrue(all(any(separator < row for separator in separators)
-                                    for row in action_rows))
+                # The card holds only text; a visible divider closes the text block.
+                self.assertTrue(any(child.get('type') == 14 and child.get('divider')
+                                    for child in children))
+                self.assertFalse(any(component.get('type') == 2
+                                     for row in children if row.get('type') == 1
+                                     for component in row.get('components', [])))
+                # Buttons live in top-level action rows below the card.
+                top_rows = [item for item in payload[1:] if item.get('type') == 1]
+                self.assertTrue(any(component.get('type') == 2
+                                    for row in top_rows for component in row.get('components', [])))
         self.assertTrue(views[4].is_persistent())
         self.assertTrue(views[-2].is_persistent())
         self.assertTrue(views[-1].is_persistent())
@@ -276,6 +278,26 @@ class NewUITests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(13, reminder_types)
         self.assertIn(13, bookmark_types)
         self.assertIn(12, [child.get('type') for child in views[-1].to_components()[0]['components']])
+
+    async def test_quran_and_hadith_cards_keep_buttons_inside_with_visible_dividers(self):
+        quran = commands.QuranLayout(1, 1, 1, 'Saheeh International', [(1, 'In the name')])
+        tafsir = commands.TafsirView(2, 255, 'Al-Muyassar', 'ar', ['Meaning text'], 'ar.muyassar')
+        hadith = commands.HadithLayout('bukhari', 1, {'book': 'Sahih al-Bukhari', 'num': 1,
+                                                      'text': 'A narration', 'grades': ''})
+        rhadith = commands.RHadithView({'kind': 'bukhari', 'num': 1, 'source': 'Sahih al-Bukhari',
+                                        'book': '', 'ref': 'Hadith #1', 'narrator': '',
+                                        'text': 'Hadith text', 'grade': '', 'arabic': None})
+        rquran = commands.RandomQuranView(1, 1, 'Saheeh International', 'In the name')
+        for view in (quran, tafsir, hadith, rhadith, rquran):
+            with self.subTest(view=type(view).__name__):
+                payload = view.to_components()
+                self.assertEqual(len(payload), 1, 'Quran/Hadith cards stay a single component')
+                children = payload[0]['components']
+                self.assertTrue(any(child.get('type') == 14 and child.get('divider')
+                                    for child in children))
+                self.assertTrue(any(component.get('type') == 2
+                                    for row in children if row.get('type') == 1
+                                    for component in row.get('components', [])))
 
     async def test_bookmark_navigation_updates_the_v2_card(self):
         rows = [

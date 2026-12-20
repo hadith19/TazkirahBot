@@ -47,13 +47,17 @@ class ViewTests(unittest.IsolatedAsyncioTestCase):
         setup = quiz.QuizSetup(42, BANKS)
         self.assertIsInstance(setup, discord.ui.LayoutView)
         payload = setup.to_components()
-        self.assertEqual(len(payload), 1)
+        self.assertEqual(len(payload), 2)
         self.assertEqual(payload[0]['type'], 17)
         selects = [child for row in payload[0]['components'] if row.get('type') == 1
                    for child in row.get('components', []) if child.get('type') == 3]
         self.assertEqual([item['placeholder'] for item in selects],
                          ['Language', 'Categories', 'Difficulty', 'Number of questions'])
         self.assertEqual(sum(item.get('type') == 14 for item in payload[0]['components']), 1)
+        self.assertTrue(any(item.get('type') == 14 and item.get('divider')
+                            for item in payload[0]['components']))
+        self.assertTrue(any(component.get('type') == 2
+                            for component in payload[1].get('components', [])))
         select = setup.selects['categories']
         self.assertEqual((select.min_values, select.max_values), (1, 3))
         self.assertEqual(select.options[0].label, 'All categories')
@@ -81,7 +85,7 @@ class ViewTests(unittest.IsolatedAsyncioTestCase):
         game = quiz.QuizGame(42, questions(1))
         i = SimpleNamespace(response=SimpleNamespace(edit_message=AsyncMock(), send_message=AsyncMock()))
         self.assertIsInstance(game, discord.ui.LayoutView)
-        self.assertEqual(len(game.to_components()), 1)
+        self.assertEqual(len(game.to_components()), 2)
         button = next(c for c in game.answer_buttons if c.index == 1)
         await button.callback(i)
         self.assertTrue(game.answered)

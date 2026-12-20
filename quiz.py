@@ -8,7 +8,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 import discord
-from ui_helpers import add_note, icon, button_icon, FEEDBACK_NOTE
+from ui_helpers import add_note, icon, button_icon, FEEDBACK_NOTE, divider
 
 log = logging.getLogger('TazkirahBot')
 BASE = 'https://noor-quran-reader-2026.surge.sh/api/v1/quiz'
@@ -197,12 +197,12 @@ class QuizSetup(discord.ui.LayoutView):
         self.container = discord.ui.Container(
             self.header_display,
             self.summary_display,
-            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            divider(),
             *rows,
-            discord.ui.ActionRow(self.start),
             self.footer_display,
             accent_colour=0xDAA520)
         self.add_item(self.container)
+        self.add_item(discord.ui.ActionRow(self.start))
 
     async def start_quiz(self, interaction):
         if self.loading:
@@ -327,13 +327,13 @@ class QuizGame(discord.ui.LayoutView):
             self.header_display,
             discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
             self.body_display,
+            divider(),
+            self.footer_display,
         ]
-        if action_row is not None:
-            children.append(discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large))
-            children.append(action_row)
-        children.append(self.footer_display)
         self.container = discord.ui.Container(*children, accent_colour=0xDAA520)
         self.add_item(self.container)
+        if action_row is not None:
+            self.add_item(action_row)
 
     async def advance(self, interaction):
         if not self.answered or self.finished:

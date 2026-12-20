@@ -2,7 +2,7 @@
 import os, gc, io, re, json, random, asyncio, logging, subprocess
 from datetime import datetime, timezone
 import discord
-from ui_helpers import FeedbackEmbed, FEEDBACK_NOTE
+from ui_helpers import FeedbackEmbed, FEEDBACK_NOTE, divider
 from discord.ext import commands, tasks
 
 import main as m
@@ -203,12 +203,12 @@ class ReminderView(discord.ui.LayoutView):
         children.extend([
             self.title_display,
             self.source_display,
-            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
-            self.action_row,
+            divider(),
             self.footer_display,
         ])
         self.container = discord.ui.Container(*children, accent_colour=m.GOLD)
         self.add_item(self.container)
+        self.add_item(self.action_row)
 
     def _render(self):
         title = discord.utils.escape_markdown(str(self.v.get('title') or 'Islamic Reminder'))[:1000]

@@ -113,7 +113,7 @@ class FatwaViewTests(unittest.IsolatedAsyncioTestCase):
         view = FatwaView([result], owner_id=42)
         self.assertIsInstance(view, discord.ui.LayoutView)
         payload = view.to_components()
-        self.assertEqual(len(payload), 1)
+        self.assertEqual(len(payload), 2)
         self.assertEqual(payload[0]['type'], 17)
         children = payload[0]['components']
         select_row = next(item for item in children if item.get('type') == 1
@@ -121,6 +121,9 @@ class FatwaViewTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(select_row['components'][0]['placeholder'], 'Choose a related fatwa')
         self.assertGreater(children.index(select_row), next(i for i, item in enumerate(children)
                                                             if item.get('type') == 14))
+        self.assertTrue(any(item.get('type') == 14 and item.get('divider') for item in children))
+        self.assertTrue(any(component.get('type') == 2
+                            for component in payload[1].get('components', [])))
         self.assertIn('The Conditions of Islam', view.heading_display.content)
         self.assertIn(result['url'], view.source_display.content)
         self.assertIn('Scholar', view.source_display.content)
