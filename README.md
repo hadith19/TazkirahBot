@@ -163,3 +163,7 @@ Depending on the feature, the bot uses Discord, YouTube/yt-dlp, alquran.cloud, t
 ---
 
 **JazakAllah khair.** Use `!feedback` for suggestions or `!contact` for support.
+
+### UI and custom emoji
+
+Quran and individual hadith cards use Discord Components V2 with interactive controls; other commands retain their existing layouts. The colourful custom emoji assets in `assets/emojis` adapt [Lucide](https://lucide.dev/) icons under the included ISC licence. The included `emojis.json` contains TazkirahBot application-specific emoji IDs: self-hosters must upload their own application emojis and update these IDs or remove the file to use Unicode fallbacks. Discord permissions and external-app context can affect emoji availability. Components V2 requires discord.py 2.6 or newer.

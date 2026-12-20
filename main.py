@@ -93,7 +93,7 @@ def e(n):
 def pe(n):
     s = _E.get(n, "")
     if s:
-        m = re.match(r'<a?:(\w+):(\d+)>', s)
+        m = re.fullmatch(r'<a?:(\w+):(\d+)>', s)
         if m: return discord.PartialEmoji(name=m.group(1), id=int(m.group(2)), animated=s.startswith('<a:'))
     return None
 
@@ -259,7 +259,7 @@ class FeedbackContext(commands.Context):
     async def send(self, content=None, **kwargs):
         # Embeds carry the prompt in their footer. For plain text, append it to
         # the message; preserve bare video URLs for Discord's automatic preview.
-        if not kwargs.get('embed') and not kwargs.get('embeds'):
+        if not kwargs.get('embed') and not kwargs.get('embeds') and not isinstance(kwargs.get('view'), discord.ui.LayoutView):
             content = add_note(content)
         return await super().send(content, **kwargs)
 
