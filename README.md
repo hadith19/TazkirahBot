@@ -4,6 +4,8 @@ A self-hostable Discord bot for Islamic reminders, Quran, hadith, tafsir and rea
 
 > **Repository:** [github.com/hadith19/TazkirahBot](https://github.com/hadith19/TazkirahBot) · **Prefix:** `!` by default · **Hosting:** Docker, Coolify or Python
 >
+> **Explore:** [Commands](#-commands) · [Quiz](#islamic-quiz) · [Quran video maker](#quran-video-maker) · [Hosting](SELF_HOSTING.md)
+>
 > Religious search results are retrieved from external sources. Check the linked source and the relevance of a result; a search result is not a personalised ruling or a substitute for a qualified scholar.
 
 ## ✨ Features
@@ -20,6 +22,7 @@ A self-hostable Discord bot for Islamic reminders, Quran, hadith, tafsir and rea
 - **Feedback and support:** rate the bot, write a private note to its developer, or open a support ticket.
 - **Stats and bookmarks:** save and rename videos; see reminder count and average feedback rating.
 - **Personal-app support:** eligible slash commands can be used in DMs, group DMs and servers after personal installation.
+- **Refreshed interface:** browse a categorized interactive help menu, Quran and hadith cards, and coordinated buttons and custom icons.
 - **Welcome and setup:** on joining a server, the bot can send a welcome embed with quick-start and admin-setup buttons. Custom emoji mappings and the welcome banner are configurable assets.
 
 ## 🚀 Quick start
@@ -60,14 +63,14 @@ For a personal installation, run `!add` or `/add` and choose **Install as App**.
 | `!tafsir 2 255` | `/tafsir` | Arabic or English tafsir, with pagination for long text. |
 | `!dhikr` (`!dz`, `!azkar`, `!dhikir`) | `/dhikr` | Random dhikr with Arabic, transliteration, meaning and source. |
 | `!fatwa conditions of Islam` | `/fatwa` | Search related English fatwas; choose a result and read its source. |
-| `!search quran mercy` / `!search hadith Arsh` | `/search` | Search the Quran or hadith by text. |
+| `!search quran mercy` / `!search hadith Arsh` (`!find`, `!se`) | `/search` | Search the Quran or hadith by text. |
 | `!book` | `/book` | Choose a book and edition/explanation, then view a scanned page. |
 | `!bookmarks` (`!bm`, `!saved`) | `/bookmarks` | Browse saved reminders. Prefix commands also support `!bookmarks title My title` and `!bookmarks remove`. |
 | `!feedback` | — | Rate the bot from 1–5 and send a note to the developer. |
 | `!contact` (`!support`, `!report`) | — | Open the bot-owner support panel in DM. |
 | `!channels` | `/channels` | List the tracked YouTube channels. |
 | `!stats` | `/stats` | Show reminder count, feedback rating, server count, ping and daily-channel status. |
-| `!help` (`!commands`) | `/help` | Show help. |
+| `!help` (`!commands`) | `/help` | Browse the interactive, categorized command guide. |
 | `!ping` | `/ping` | Check latency. |
 | `!add` (`!invite`) | `/add` | Get server-invite and personal-app installation links. |
 
@@ -111,7 +114,7 @@ The tafsir selector includes seven Arabic options (Al-Muyassar, Al-Jalalayn, Al-
 
 Use `!quiz` or `/quiz`, select a language, one or more categories, a difficulty (any, easy, medium or hard), and a round length (10, 25, 50 or 100). Press **Start quiz**, then use A–D buttons to answer. The bot shows the correct answer and source after each question, and a final score at the end. Each quiz belongs to the person who started it; other users can start their own.
 
-Questions come from the [Noor Quiz API](https://noor-quran-reader-2026.surge.sh/api/). Available categories depend on the language. The bot randomly selects questions from the chosen filters; if there are too few, choose a shorter round or more categories. The API includes translated and sourced material, but answers and translations can contain errors or reflect a particular scholarly view, so check the cited source. Sessions are temporary and reset on restart.
+Questions come from the [Noor Quiz API](https://noor-quran-reader-2026.surge.sh/api/). The English bank has Aqeedah, Arabic Language, Fiqh, Hadith, Islamic History, Quran Chapters, Quran Verses and Tafsir; the Arabic bank has the same categories except Quran Chapters and Quran Verses. Changing language resets the selected categories. The bot randomly selects questions from the chosen filters; if there are too few, choose a shorter round or more categories. The API includes translated and sourced material, but answers and translations can contain errors or reflect a particular scholarly view, so check the cited source. Sessions are temporary and reset on restart.
 
 ### Quran video maker
 
@@ -158,12 +161,12 @@ See [SELF_HOSTING.md](SELF_HOSTING.md) for installation, migrating an old databa
 
 ## 🌐 External services
 
-Depending on the feature, the bot uses Discord, YouTube/yt-dlp, alquran.cloud, the Fawaz Ahmed Quran and hadith datasets, Quran.com, quranapi.pages.dev, EveryAyah, al-fatawa.com, Sunnah.com search through the Jina reader, [Know Your Creed](https://know-your-creed.surge.sh/) and the [Noor Quran Page API](https://noor-quran-reader-2026.surge.sh/api/). These are third-party services and may change or be unavailable.
+Depending on the feature, the bot uses Discord, YouTube/yt-dlp, alquran.cloud, the Fawaz Ahmed Quran and hadith datasets, Quran.com, quranapi.pages.dev, EveryAyah, al-fatawa.com, Sunnah.com search through the Jina reader, [Know Your Creed](https://know-your-creed.surge.sh/) and [Noor Quran APIs](https://noor-quran-reader-2026.surge.sh/api/) (Mushaf pages, quiz questions and video rendering). These are third-party services and may change or be unavailable.
+
+### UI and custom emoji
+
+The categorized help menu, Quran and individual hadith cards use Discord Components V2. The Quran card paginates longer passages and provides translation, Arabic, copy and reciter controls. Readers, quizzes, reminders and other features use coordinated embeds and interactive controls where those better support attachments or existing behaviour. The colourful custom emoji assets in `assets/emojis` adapt [Lucide](https://lucide.dev/) icons under the included ISC licence. The included `emojis.json` contains TazkirahBot application-specific emoji IDs: self-hosters must upload their own application emojis and update these IDs or remove the file to use Unicode fallbacks. Discord permissions and external-app context can affect emoji availability. Components V2 requires discord.py 2.6 or newer.
 
 ---
 
 **JazakAllah khair.** Use `!feedback` for suggestions or `!contact` for support.
-
-### UI and custom emoji
-
-The command guide, Quran and individual hadith cards use Discord Components V2. Readers, quizzes, reminders and other features use coordinated embeds and interactive controls where those better support attachments or existing behaviour. The colourful custom emoji assets in `assets/emojis` adapt [Lucide](https://lucide.dev/) icons under the included ISC licence. The included `emojis.json` contains TazkirahBot application-specific emoji IDs: self-hosters must upload their own application emojis and update these IDs or remove the file to use Unicode fallbacks. Discord permissions and external-app context can affect emoji availability. Components V2 requires discord.py 2.6 or newer.

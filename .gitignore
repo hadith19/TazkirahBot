@@ -8,3 +8,7 @@ reminders.db-wal
 /tmp/
 .DS_Store
 *.log
+
+# Local runtime data and secrets
+data/
+cookies.txt

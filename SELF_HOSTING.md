@@ -75,8 +75,8 @@ The paths in `.env.example` are **container-oriented**. On a manual install, cha
 
 - `config.json` contains bot and feature defaults, including prefix, reminder channels and the default daily UTC hours. Admin-set daily channel and time overrides live in SQLite per server.
 - `.env.example` documents environment variables. `TOKEN`, `OWNER_ID`, `DB_PATH`, `YTDLP_PATH` and `DENO_PATH` are the important starting settings. Optional `COOKIES_PATH`, `COBALT_API_URL` and `COBALT_JWT` control download fallbacks.
-- `emojis.json` maps custom emoji IDs. If missing, the bot uses Unicode fallbacks where available. `dhikr.json` supplies dhikr data; image assets such as `welcome_banner.gif` support the welcome message.
-- The code modules include `main.py`, `commands.py`, `reminder.py`, `daily_schedule.py`, `feedback.py`, `ui_helpers.py`, `book_reader.py`, `mushaf_reader.py`, `quran_video.py`, `video_maker.py`, `quiz.py` and `fatwa.py`. Keep these together with `config.json`, `requirements.txt` and the data/assets used by your deployment.
+- `emojis.json` maps custom emoji IDs for the original TazkirahBot application. For your own application, upload the PNGs in `assets/emojis/` as application emojis and replace the IDs, or remove `emojis.json` to use Unicode fallbacks where available. `assets/emojis/LUCIDE-LICENSE.txt` contains the icon licence. `dhikr.json` supplies dhikr data; image assets such as `welcome_banner.gif` support the welcome message.
+- The code modules include `main.py`, `commands.py`, `reminder.py`, `daily_schedule.py`, `feedback.py`, `ui_helpers.py`, `book_reader.py`, `mushaf_reader.py`, `quran_video.py`, `video_maker.py`, `quiz.py`, `help_panel.py` and `fatwa.py`. Keep these together with `config.json`, `requirements.txt` and the data/assets used by your deployment.
 
 ### Daily schedules
 
@@ -87,6 +87,8 @@ Server administrators can use `!dailychannel #reminders 08:30`, `!quranchannel #
 | Problem | What to check |
 |---|---|
 | Daily settings, ratings or counts disappear after redeploy | Confirm `DB_PATH` points inside a **persistent mounted volume**, and that you restored the old database before removing its container. A lost database cannot be recovered automatically. |
+| Help or Quran controls disappear after restarting | Interactive views are temporary. Run the command again after a deployment or restart; Components V2 needs discord.py 2.6 or newer. |
+| Quiz cannot start | Confirm access to the Noor Quiz API, then try fewer questions, a broader difficulty or more categories. |
 | Prefix commands don't respond | Check the Message Content intent in the Developer Portal and bot permissions. Slash-command availability depends on application installation and command sync. |
 | Personal-app slash commands don't appear in another DM | Enable user installation in the Developer Portal, install the app to your account with `/add` or `!add`, and allow time for command sync. Server-only admin commands are not available in DMs. |
 | YouTube asks you to sign in or blocks a VPS | A Netscape-format cookies file or a configured Cobalt instance **may** help; neither guarantees access. The bot falls back to a separate koutube.com link when downloads fail. Discord previews are not guaranteed. |
@@ -102,3 +104,14 @@ For cookies, set `COOKIES_PATH` to the path of an exported **Netscape-format fil
 To use a Cobalt instance, set `COBALT_API_URL` to its reachable API base URL and, if required by that instance, set `COBALT_JWT`. The example Compose file must be extended to pass these variables. Functionality depends on the Cobalt instance, its configuration and the source service.
 
 The `!video` and `/video` commands use the in-process [Noor renderer](https://noor-quran-reader-2026.surge.sh/api/); no Chromium or separate HTTP service is required. They require internet access to download the font, verse text and audio. Only one render can run at a time. Very long ayahs can take several minutes to render or exceed Discord upload limits.
+
+## Development and tests
+
+Install the runtime dependencies and pytest, then run the test suite without connecting a bot:
+
+```bash
+python -m pip install -r requirements.txt pytest
+python -m pytest -q
+```
+
+Tests mock Discord interactions and external services where appropriate; a passing suite is not a substitute for checking the interface in a live Discord client.
