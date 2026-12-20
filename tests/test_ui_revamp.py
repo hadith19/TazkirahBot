@@ -200,6 +200,24 @@ class NewUITests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(send.await_args.kwargs.get('embed'))
             self.assertIn(FEEDBACK_NOTE, view.footer_display.content)
 
+    async def test_bookmark_jump_dropdown_is_inside_spaced_card(self):
+        bookmark = {'id': 1, 'custom_title': 'Saved item', 'title': 'Reminder',
+                    'channel': 'example', 'url': 'https://koutube.com/shorts/example'}
+        with patch.object(commands.m, 'db_bm_all', return_value=[bookmark]):
+            bookmarks = commands.BookmarksView(42, 42)
+            interaction = SimpleNamespace(response=SimpleNamespace(send_message=AsyncMock()))
+            await bookmarks.on_search(interaction)
+        view = interaction.response.send_message.await_args.kwargs['view']
+        self.assertIsInstance(view, discord.ui.LayoutView)
+        payload = view.to_components()
+        self.assertEqual(len(payload), 1)
+        children = payload[0]['components']
+        self.assertEqual(sum(item.get('type') == 14 for item in children), 1)
+        self.assertTrue(any(row.get('type') == 1 and row['components'][0].get('type') == 3
+                            and row['components'][0].get('placeholder', '').startswith('Jump to bookmark')
+                            for row in children))
+        self.assertTrue(interaction.response.send_message.await_args.kwargs['ephemeral'])
+
     async def test_application_custom_emoji_parses(self):
         emoji = main.pe('quran')
         self.assertIsInstance(emoji, discord.PartialEmoji)

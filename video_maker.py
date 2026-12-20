@@ -5,7 +5,7 @@ import logging
 import re
 
 import discord
-from ui_helpers import FeedbackEmbed, add_note, icon, button_icon
+from ui_helpers import add_note, icon, button_icon, FEEDBACK_NOTE
 import quran_video as noor
 
 log = logging.getLogger('TazkirahBot')
@@ -27,37 +27,37 @@ def parse_range(text, surah):
 
 class SurahSelect(discord.ui.Select):
     def __init__(self, view):
+        self.maker = view
         start = view.page * 25
         choices = [discord.SelectOption(label=f'{i + 1}. {name}', value=str(i + 1),
                    default=(i + 1 == view.surah))
                    for i, name in list(enumerate(noor.SURAH_NAMES))[start:start + 25]]
-        super().__init__(placeholder=f'Select surah ({start + 1}–{min(start + 25, 114)})', options=choices, row=0)
+        super().__init__(placeholder=f'Select surah ({start + 1}–{min(start + 25, 114)})', options=choices)
 
     async def callback(self, interaction):
-        # refresh() replaces this select, detaching it from the view; retain
-        # the parent before rebuilding components. Acknowledge Discord first.
-        view = self.view
+        view = self.maker
         selected = int(self.values[0])
         await interaction.response.defer()
         view.surah = selected
         view.verse_range = None
         view.refresh()
-        await interaction.edit_original_response(embed=view.embed(), view=view)
+        await interaction.edit_original_response(view=view)
 
 
 class ReciterSelect(discord.ui.Select):
     def __init__(self, view):
+        self.maker = view
         choices = [discord.SelectOption(label=name, value=rid, default=rid == view.reciter)
                    for rid, name, _ in noor.RECITERS]
-        super().__init__(placeholder='Select a reciter', options=choices, row=1)
+        super().__init__(placeholder='Select a reciter', options=choices)
 
     async def callback(self, interaction):
-        view = self.view
+        view = self.maker
         selected = self.values[0]
         await interaction.response.defer()
         view.reciter = selected
         view.refresh()
-        await interaction.edit_original_response(embed=view.embed(), view=view)
+        await interaction.edit_original_response(view=view)
 
 
 class RangeModal(discord.ui.Modal, title='Choose ayah range'):
@@ -79,10 +79,11 @@ class RangeModal(discord.ui.Modal, title='Choose ayah range'):
         except ValueError as exc:
             return await interaction.response.send_message(add_note(str(exc)), ephemeral=True)
         view.refresh()
-        await interaction.response.edit_message(embed=view.embed(), view=view)
+        await interaction.response.edit_message(view=view)
 
 
-class VideoMaker(discord.ui.View):
+class VideoMaker(discord.ui.LayoutView):
+    """Quran video builder with surah and reciter menus inside its gold V2 card."""
     def __init__(self, owner_id):
         super().__init__(timeout=600)
         self.owner_id = owner_id
@@ -91,6 +92,9 @@ class VideoMaker(discord.ui.View):
         self.reciter = 'alafasy'
         self.verse_range = None
         self.busy = False
+        self.header_display = discord.ui.TextDisplay('')
+        self.summary_display = discord.ui.TextDisplay('')
+        self.footer_display = discord.ui.TextDisplay('')
         self.refresh()
 
     async def interaction_check(self, interaction):
@@ -99,54 +103,77 @@ class VideoMaker(discord.ui.View):
             return False
         return True
 
-    def refresh(self):
-        # Retain the decorated buttons but replace selects to update defaults and page.
-        for item in list(self.children):
-            if isinstance(item, discord.ui.Select):
-                self.remove_item(item)
-        self.add_item(SurahSelect(self))
-        self.add_item(ReciterSelect(self))
-        self.prev.disabled = self.page == 0 or self.busy
-        self.next.disabled = self.page >= 4 or self.busy
-        self.make.disabled = self.verse_range is None or self.busy
-        self.choose_range.disabled = self.busy
-        for item in self.children:
-            if isinstance(item, discord.ui.Select):
-                item.disabled = self.busy
-
-    def embed(self):
+    def _render(self):
         verse = 'Choose an ayah range below' if self.verse_range is None else f'{self.verse_range[0]}–{self.verse_range[1]}'
         reciter = next(name for rid, name, _ in noor.RECITERS if rid == self.reciter)
-        emb = FeedbackEmbed(title='Create a Quran video', color=0x1ABC9C,
-            description='Choose a surah, reciter and up to five ayahs. The finished portrait video will be sent here.')
-        emb.add_field(name='Surah', value=f'{self.surah}. {noor.SURAH_NAMES[self.surah - 1]}', inline=True)
-        emb.add_field(name='Reciter', value=reciter, inline=True)
-        emb.add_field(name='Ayah range', value=verse, inline=False)
-        emb.set_footer(text='Use the arrows to browse all 114 surahs • Rendering may take several minutes')
-        return emb
+        status = ('Rendering a video…' if self.busy else
+                  'Choose a surah, reciter and up to five ayahs. The portrait video will be sent here.')
+        self.header_display.content = '# Create a Quran video'
+        self.summary_display.content = (
+            f'**Surah:** {self.surah}. {noor.SURAH_NAMES[self.surah - 1]}  •  **Reciter:** {reciter}\n'
+            f'**Ayah range:** {verse}\n\n{status}')
+        self.footer_display.content = (
+            f'-# Use arrows to browse all 114 surahs • Rendering may take several minutes • {FEEDBACK_NOTE}')
 
-    @discord.ui.button(label='Previous surahs', emoji=button_icon('previous'), style=discord.ButtonStyle.secondary, row=2)
-    async def prev(self, interaction, button):
+    def refresh(self):
+        self.clear_items()
+        self.surah_select = SurahSelect(self)
+        self.reciter_select = ReciterSelect(self)
+        self.surah_select.disabled = self.busy
+        self.reciter_select.disabled = self.busy
+        self.surah_row = discord.ui.ActionRow(self.surah_select)
+        self.reciter_row = discord.ui.ActionRow(self.reciter_select)
+
+        self.prev_button = discord.ui.Button(label='Previous surahs', emoji=button_icon('previous'),
+                                              style=discord.ButtonStyle.secondary,
+                                              disabled=self.page == 0 or self.busy)
+        self.next_button = discord.ui.Button(label='Next surahs', emoji=button_icon('next'),
+                                              style=discord.ButtonStyle.secondary,
+                                              disabled=self.page >= 4 or self.busy)
+        self.choose_range_button = discord.ui.Button(label='Choose ayahs', emoji=button_icon('pen'),
+                                                      style=discord.ButtonStyle.primary, disabled=self.busy)
+        self.make = discord.ui.Button(label='Make video', emoji=button_icon('video'),
+                                      style=discord.ButtonStyle.success,
+                                      disabled=self.verse_range is None or self.busy)
+        self.prev_button.callback = self.on_prev
+        self.next_button.callback = self.on_next
+        self.choose_range_button.callback = self.on_choose_range
+        self.make.callback = self.on_make
+        self.navigation_row = discord.ui.ActionRow(
+            self.prev_button, self.next_button, self.choose_range_button)
+        self.make_row = discord.ui.ActionRow(self.make)
+        self._render()
+        self.container = discord.ui.Container(
+            self.header_display,
+            self.summary_display,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.surah_row,
+            self.reciter_row,
+            self.navigation_row,
+            self.make_row,
+            self.footer_display,
+            accent_colour=0xDAA520)
+        self.add_item(self.container)
+
+    async def on_prev(self, interaction):
         self.page = max(0, self.page - 1)
         self.refresh()
-        await interaction.response.edit_message(embed=self.embed(), view=self)
+        await interaction.response.edit_message(view=self)
 
-    @discord.ui.button(label='Next surahs', emoji=button_icon('next'), style=discord.ButtonStyle.secondary, row=2)
-    async def next(self, interaction, button):
+    async def on_next(self, interaction):
         self.page = min(4, self.page + 1)
         self.refresh()
-        await interaction.response.edit_message(embed=self.embed(), view=self)
+        await interaction.response.edit_message(view=self)
 
-    @discord.ui.button(label='Choose ayahs', emoji=button_icon('pen'), style=discord.ButtonStyle.primary, row=2)
-    async def choose_range(self, interaction, button):
+    async def on_choose_range(self, interaction):
         await interaction.response.send_modal(RangeModal(self))
 
-    @discord.ui.button(label='Make video', emoji=button_icon('video'), style=discord.ButtonStyle.success, row=3)
-    async def make(self, interaction, button):
+    async def on_make(self, interaction):
         if self.verse_range is None or self.busy:
             return await interaction.response.send_message(add_note('Choose an ayah range first.'), ephemeral=True)
         if _render_lock.locked():
-            return await interaction.response.send_message(add_note('A video is already rendering. Please try again when it finishes.'), ephemeral=True)
+            return await interaction.response.send_message(
+                add_note('A video is already rendering. Please try again when it finishes.'), ephemeral=True)
         # Acquire before acknowledging, avoiding simultaneous jobs on a small host.
         await _render_lock.acquire()
         self.busy = True
@@ -155,7 +182,7 @@ class VideoMaker(discord.ui.View):
         surah, reciter = self.surah, self.reciter
         limit = min(9_500_000, getattr(interaction.guild, 'filesize_limit', 10_000_000) - 100_000)
         try:
-            await interaction.response.edit_message(embed=self.embed(), view=self)
+            await interaction.response.edit_message(view=self)
             await interaction.followup.send(add_note(f'{icon("video")} Rendering your video; this may take several minutes.'))
             data = await asyncio.to_thread(noor.render, reciter=reciter,
                 verses=','.join(f'{surah}:{n}' for n in range(start, end + 1)),
@@ -175,6 +202,6 @@ class VideoMaker(discord.ui.View):
             self.refresh()
             _render_lock.release()
             try:
-                await interaction.message.edit(embed=self.embed(), view=self)
+                await interaction.message.edit(view=self)
             except discord.HTTPException:
                 pass

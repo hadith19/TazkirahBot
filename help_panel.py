@@ -1,6 +1,7 @@
-"""Compact command guide with standard embeds and controls below the card."""
+"""Compact Components V2 command guide with its section selector inside the card."""
 import discord
 import main as m
+from ui_helpers import FEEDBACK_NOTE
 
 SECTIONS = {
     'start': ('Getting started', 'mosque', [
@@ -55,46 +56,63 @@ _COMMAND_ICONS = {
 
 class HelpSelect(discord.ui.Select):
     def __init__(self, panel):
-        super().__init__(placeholder='Choose a command section', row=0, options=[
+        self.panel = panel
+        super().__init__(placeholder='Choose a command section', options=[
             discord.SelectOption(label=title, value=key, emoji=m.pe(icon), default=key == panel.section)
             for key, (title, icon, _) in SECTIONS.items()
             if key != 'owner' or panel.is_owner
         ])
 
     async def callback(self, interaction):
-        panel = self.view
+        panel = self.panel
         panel.section = self.values[0]
         panel.update_options()
-        await interaction.response.edit_message(embed=panel.embed(), view=panel)
+        panel._render()
+        await interaction.response.edit_message(view=panel)
 
 
-class HelpPanel(discord.ui.View):
-    """One category per tidy embed; the category dropdown sits below the embed."""
+class HelpPanel(discord.ui.LayoutView):
+    """One tidy command guide card with its category menu inside the card."""
     def __init__(self, user_id, is_owner=False):
         super().__init__(timeout=600)
         self.user_id, self.is_owner = user_id, is_owner
         self.section = 'start'
         self.selector = HelpSelect(self)
-        self.add_item(self.selector)
+        self.selector_row = discord.ui.ActionRow(self.selector)
+        self.heading_display = discord.ui.TextDisplay('')
+        self.body_display = discord.ui.TextDisplay('')
+        self.footer_display = discord.ui.TextDisplay('')
+        self._render()
+        self.container = discord.ui.Container(
+            self.heading_display,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.body_display,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.selector_row,
+            self.footer_display,
+            accent_colour=m.GOLD)
+        self.add_item(self.container)
         self.update_options()
 
     def update_options(self):
         for option in self.selector.options:
             option.default = option.value == self.section
 
-    def embed(self):
+    def _render(self):
         title, section_icon, lines = SECTIONS[self.section]
         section_number = list(SECTIONS).index(self.section) + 1
-        emb = m.FeedbackEmbed(title=f"{m.e(section_icon)} {title}", colour=m.GOLD)
-        emb.description = 'Pick a command below. Replace example arguments with the values you need.'
+        fields = []
         for command, description in lines:
             key = command.split(maxsplit=1)[0]
             marker = m.e(_COMMAND_ICONS.get(key, section_icon))
-            emb.add_field(name=f'{marker}  `{m.PREFIX}{command}`', value=description, inline=False)
-        emb.set_footer(text=(
-            f'Section {section_number} of {len(SECTIONS)} • Most commands also have a slash version • Daily times are UTC'
-        ))
-        return emb
+            fields.append(f'{marker} **`{m.PREFIX}{command}`**\n{description}')
+        self.heading_display.content = f'# {m.e(section_icon)} {title}'
+        self.body_display.content = (
+            'Pick a command below. Replace example arguments with the values you need.\n\n'
+            + '\n\n'.join(fields))
+        self.footer_display.content = (
+            f'-# Section {section_number} of {len(SECTIONS)} • Most commands have slash versions • '
+            f'Daily times are UTC • {FEEDBACK_NOTE}')
 
     async def interaction_check(self, interaction):
         if interaction.user.id != self.user_id:

@@ -26,7 +26,8 @@ class MushafTests(unittest.TestCase):
             with patch('mushaf_reader.fetch_page', return_value=b'RIFF1234WEBP'):
                 await reader.change_page(i, page=35)
             self.assertEqual(reader.page, 35)
-            self.assertEqual(str(i.edit_original_response.await_args.kwargs['embed'].image.url), 'attachment://mushaf.webp')
+            self.assertIs(i.edit_original_response.await_args.kwargs['view'], reader)
+            self.assertEqual(reader.media_gallery.items[0].media.url, 'attachment://mushaf.webp')
             j = MagicMock(); j.response.defer = AsyncMock(); j.edit_original_response = AsyncMock(); j.followup.send = AsyncMock()
             with patch('mushaf_reader.fetch_page', side_effect=OSError('offline')), self.assertLogs('TazkirahBot', level='ERROR'):
                 await reader.change_page(j, page=36)
@@ -42,7 +43,14 @@ class MushafTests(unittest.TestCase):
                 await reader.change_page(i, edition_id='indopak')
             self.assertEqual((reader.edition['id'],reader.page),('indopak',1))
             fetch.assert_called_once_with(self.editions[1], 1)
-            self.assertTrue(reader.prev_page.disabled)
+            self.assertTrue(reader.prev_page_button.disabled)
+            payload = reader.to_components()
+            self.assertEqual(len(payload), 1)
+            self.assertEqual(payload[0]['type'], 17)
+            self.assertTrue(any(row.get('type') == 1 and row['components'][0].get('type') == 3
+                                and row['components'][0].get('placeholder') == 'Choose a Mushaf edition'
+                                for row in payload[0]['components']))
+            self.assertEqual(sum(item.get('type') == 14 for item in payload[0]['components']), 2)
         asyncio.run(run())
 
 if __name__ == '__main__': unittest.main()

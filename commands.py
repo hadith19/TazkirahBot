@@ -1085,8 +1085,16 @@ class BookmarksView(discord.ui.View):
                 emb.set_footer(text=f"!bookmarks title Name | !bookmarks remove")
                 await i.message.edit(embed=emb, view=self)
                 await self._update_url_msg(b)
-        v = discord.ui.View(timeout=120); v.add_item(JumpSelect())
-        await i.response.send_message(f"{m.e('search')} **Jump to bookmark**", view=v, ephemeral=True)
+        v = discord.ui.LayoutView(timeout=120)
+        jump_select = JumpSelect()
+        container = discord.ui.Container(
+            discord.ui.TextDisplay(f"# {m.e('search')} Jump to bookmark"),
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            discord.ui.ActionRow(jump_select),
+            discord.ui.TextDisplay(f'-# Choose a saved reminder • {FEEDBACK_NOTE}'),
+            accent_colour=m.GOLD)
+        v.add_item(container)
+        await i.response.send_message(view=v, ephemeral=True)
 
     async def on_remove(self, i: discord.Interaction):
         if i.user.id != self.author_id: return await i.response.send_message("Not yours.", ephemeral=True)
@@ -1305,7 +1313,7 @@ def setup_commands(bot):
             log.exception('Could not load quiz settings')
             return await send(add_note('The quiz service is unavailable right now. Please try again later.'))
         view = QuizSetup(user_id, banks)
-        await send(embed=view.embed(), view=view, allowed_mentions=discord.AllowedMentions.none())
+        await send(view=view, allowed_mentions=discord.AllowedMentions.none())
 
     @bot.command(name="quiz")
     async def p_quiz(ctx):
@@ -1325,14 +1333,14 @@ def setup_commands(bot):
     @bot.command(name="video")
     async def p_video(ctx):
         view = VideoMaker(ctx.author.id)
-        await ctx.send(embed=view.embed(), view=view)
+        await ctx.send(view=view)
 
     @bot.tree.command(name="video", description="Create a Quran recitation video")
     @m.USER_APP
     @m.DM_CTX
     async def s_video(i: discord.Interaction):
         view = VideoMaker(i.user.id)
-        await i.response.send_message(embed=view.embed(), view=view)
+        await i.response.send_message(view=view)
 
     # ─── MUSHAF PAGE SCANS ───
     from mushaf_reader import MushafReader, load_editions, fetch_page as fetch_mushaf_page, page_file as mushaf_page_file
@@ -1345,7 +1353,7 @@ def setup_commands(bot):
         except Exception:
             log.exception('Unable to open Mushaf reader')
             return await send(add_note('The Mushaf library is unavailable right now. Please try again later.'))
-        await send(embed=view.embed(), file=mushaf_page_file(data), view=view,
+        await send(view=view, file=mushaf_page_file(data),
                    allowed_mentions=discord.AllowedMentions.none())
 
     @bot.command(name="mushaf")
@@ -1371,7 +1379,7 @@ def setup_commands(bot):
             book = await asyncio.to_thread(load_book, books[0]['n'])
             view = BookReader(user_id, books, book)
             data = await asyncio.to_thread(fetch_scan, view.current_file, 1)
-            await send(embed=view.embed(attached=True), file=scan_file(data), view=view,
+            await send(view=view, file=scan_file(data),
                        allowed_mentions=discord.AllowedMentions.none())
         except Exception:
             log.exception('Unable to open Know Your Creed reader')
@@ -1404,8 +1412,7 @@ def setup_commands(bot):
         if not results:
             return await send(add_note("No related English fatwas found. Try different keywords."))
         view = FatwaView(results, user_id)
-        await send(content="Related fatwas (not a personalised ruling). Results may address a specific situation; choose a result or add more details to your question.",
-                   embed=view.embed(), view=view, allowed_mentions=discord.AllowedMentions.none())
+        await send(view=view, allowed_mentions=discord.AllowedMentions.none())
 
     @bot.command(name="fatwa")
     async def p_fatwa(ctx, *, question=""):
@@ -2029,16 +2036,14 @@ def setup_commands(bot):
     @bot.command(name="help", aliases=["commands"])
     async def p_hlp(ctx):
         panel = HelpPanel(ctx.author.id, ctx.author.id == m.OWNER_ID)
-        await ctx.send(embed=panel.embed(), view=panel,
-                       allowed_mentions=discord.AllowedMentions.none())
+        await ctx.send(view=panel, allowed_mentions=discord.AllowedMentions.none())
 
     @bot.tree.command(name="help", description="Browse TazkirahBot commands by category")
     @m.USER_APP
     @m.DM_CTX
     async def s_hlp(i: discord.Interaction):
         panel = HelpPanel(i.user.id, i.user.id == m.OWNER_ID)
-        await i.response.send_message(embed=panel.embed(), view=panel,
-                                      allowed_mentions=discord.AllowedMentions.none())
+        await i.response.send_message(view=panel, allowed_mentions=discord.AllowedMentions.none())
 
     # ─── PING ───
     @bot.command(name="ping")

@@ -7,7 +7,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 import discord
-from ui_helpers import FeedbackEmbed, icon, button_icon
+from ui_helpers import icon, button_icon, FEEDBACK_NOTE
 
 log = logging.getLogger('TazkirahBot')
 API = 'https://know-your-creed.surge.sh/api/v1'
@@ -77,7 +77,8 @@ class PageModal(discord.ui.Modal, title='Go to page'):
             return await interaction.response.send_message(f"Enter a page number from 1 to {self.reader.current_file['pages']}.", ephemeral=True)
         await self.reader.change_page(interaction, page=page)
 
-class BookReader(discord.ui.View):
+class BookReader(discord.ui.LayoutView):
+    """Scanned book reader with both selectors inside a gold Components V2 card."""
     def __init__(self, owner_id, books, selected_book):
         super().__init__(timeout=600)
         self.owner_id = owner_id
@@ -86,17 +87,44 @@ class BookReader(discord.ui.View):
         self.file_index = 0
         self.page = 1
         self.lock = asyncio.Lock()
-        self.book_select = discord.ui.Select(placeholder='Choose a book', row=0, options=[
+        self.book_select = discord.ui.Select(placeholder='Choose a book', options=[
             discord.SelectOption(label=b['title'][:100], value=str(b['n']),
                                  description=(b.get('author') or 'Know Your Creed')[:100],
                                  default=b['n'] == self.book['n']) for b in books])
         self.book_select.callback = self.choose_book
-        self.add_item(self.book_select)
-        self.file_select = discord.ui.Select(placeholder='Choose an edition or explanation', row=1,
+        self.file_select = discord.ui.Select(placeholder='Choose an edition or explanation',
                                              options=self.file_options())
         self.file_select.callback = self.choose_file
-        self.add_item(self.file_select)
+        self.book_row = discord.ui.ActionRow(self.book_select)
+        self.file_row = discord.ui.ActionRow(self.file_select)
+        self.prev_page_button = discord.ui.Button(label='Previous', emoji=button_icon('previous'),
+                                                   style=discord.ButtonStyle.secondary)
+        self.go_page_button = discord.ui.Button(label='Go to page', emoji=button_icon('pen'),
+                                                 style=discord.ButtonStyle.primary)
+        self.next_page_button = discord.ui.Button(label='Next', emoji=button_icon('next'),
+                                                   style=discord.ButtonStyle.secondary)
+        self.prev_page_button.callback = self.on_prev_page
+        self.go_page_button.callback = self.on_go_page
+        self.next_page_button.callback = self.on_next_page
+        self.navigation_row = discord.ui.ActionRow(
+            self.prev_page_button, self.go_page_button, self.next_page_button)
+        self.heading_display = discord.ui.TextDisplay('')
+        self.footer_display = discord.ui.TextDisplay('')
+        self.media_gallery = discord.ui.MediaGallery(
+            discord.MediaGalleryItem('attachment://page.jpg', description='Book scan page 1'))
+        self.container = discord.ui.Container(
+            self.heading_display,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.media_gallery,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.book_row,
+            self.file_row,
+            self.navigation_row,
+            self.footer_display,
+            accent_colour=0xDAA520)
+        self.add_item(self.container)
         self.update_buttons()
+        self._render()
 
     @property
     def current_file(self):
@@ -108,16 +136,19 @@ class BookReader(discord.ui.View):
                 for i, f in enumerate(self.book['files'])]
 
     def update_buttons(self):
-        self.prev_page.disabled = self.page <= 1
-        self.next_page.disabled = self.page >= self.current_file['pages']
+        self.prev_page_button.disabled = self.page <= 1
+        self.next_page_button.disabled = self.page >= self.current_file['pages']
 
-    def embed(self, attached=False):
-        f = self.current_file
-        e = FeedbackEmbed(title=f"{icon('book')}  {self.book['title']}"[:256],
-            description=f"**{f['name'][:500]}**\n-# Scan {self.page} of {f['pages']}", colour=0x1ABC9C)
-        e.set_image(url='attachment://page.jpg' if attached else scan_url(f, self.page))
-        e.set_footer(text='Know Your Creed • Image scan; scan numbering may differ from printed page numbers')
-        return e
+    def _render(self):
+        title = discord.utils.escape_markdown(str(self.book.get('title') or 'Book'))[:220]
+        file_name = discord.utils.escape_markdown(str(self.current_file.get('name') or 'Scan'))[:300]
+        self.heading_display.content = (
+            f"# {icon('book')} {title}\n**{file_name}** · Scan {self.page} of {self.current_file['pages']}")
+        self.media_gallery.items = [discord.MediaGalleryItem(
+            'attachment://page.jpg',
+            description=f"{title}, {file_name}, scan {self.page} of {self.current_file['pages']}"[:256])]
+        self.footer_display.content = (
+            f'-# Know Your Creed • Image scan; numbering may differ from printed pages • {FEEDBACK_NOTE}')
 
     async def interaction_check(self, interaction):
         if interaction.user.id != self.owner_id:
@@ -141,16 +172,18 @@ class BookReader(discord.ui.View):
                     option.default = option.value == str(book['n'])
                 self.file_select.options = self.file_options()
                 self.update_buttons()
-                await interaction.edit_original_response(embed=self.embed(attached=True), view=self,
-                                                         attachments=[scan_file(data)])
+                self._render()
+                await interaction.edit_original_response(view=self, attachments=[scan_file(data)])
             except Exception:
                 self.book, self.file_index, self.page = previous_state
                 self.file_select.options = self.file_options()
                 for option in self.book_select.options:
                     option.default = option.value == str(self.book['n'])
                 self.update_buttons()
+                self._render()
                 log.exception('Unable to load book page')
-                await interaction.followup.send('Could not load that page. The current page has not changed; please try again.', ephemeral=True)
+                await interaction.followup.send(
+                    'Could not load that page. The current page has not changed; please try again.', ephemeral=True)
 
     async def choose_book(self, interaction):
         await self.change_page(interaction, book_id=int(self.book_select.values[0]))
@@ -158,14 +191,11 @@ class BookReader(discord.ui.View):
     async def choose_file(self, interaction):
         await self.change_page(interaction, file_index=int(self.file_select.values[0]))
 
-    @discord.ui.button(label='Previous', emoji=button_icon('previous'), style=discord.ButtonStyle.secondary, row=2)
-    async def prev_page(self, interaction, button):
+    async def on_prev_page(self, interaction):
         await self.change_page(interaction, delta=-1)
 
-    @discord.ui.button(label='Go to page', emoji=button_icon('pen'), style=discord.ButtonStyle.primary, row=2)
-    async def go_page(self, interaction, button):
+    async def on_go_page(self, interaction):
         await interaction.response.send_modal(PageModal(self))
 
-    @discord.ui.button(label='Next', emoji=button_icon('next'), style=discord.ButtonStyle.secondary, row=2)
-    async def next_page(self, interaction, button):
+    async def on_next_page(self, interaction):
         await self.change_page(interaction, delta=1)

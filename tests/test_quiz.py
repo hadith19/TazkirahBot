@@ -45,7 +45,16 @@ class DataTests(unittest.TestCase):
 class ViewTests(unittest.IsolatedAsyncioTestCase):
     async def test_setup_categories_multiselect_and_language_reset(self):
         setup = quiz.QuizSetup(42, BANKS)
-        select = next(c for c in setup.children if isinstance(c, quiz.ConfigSelect) and c.kind == 'categories')
+        self.assertIsInstance(setup, discord.ui.LayoutView)
+        payload = setup.to_components()
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0]['type'], 17)
+        selects = [child for row in payload[0]['components'] if row.get('type') == 1
+                   for child in row.get('components', []) if child.get('type') == 3]
+        self.assertEqual([item['placeholder'] for item in selects],
+                         ['Language', 'Categories', 'Difficulty', 'Number of questions'])
+        self.assertEqual(sum(item.get('type') == 14 for item in payload[0]['components']), 1)
+        select = setup.selects['categories']
         self.assertEqual((select.min_values, select.max_values), (1, 3))
         self.assertEqual(select.options[0].label, 'All categories')
         self.assertEqual(select.options[0].value, '__all__')
@@ -58,12 +67,12 @@ class ViewTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(select.view)
         i.response.defer.assert_awaited_once()
 
-        all_select = next(c for c in setup.children if isinstance(c, quiz.ConfigSelect) and c.kind == 'categories')
+        all_select = setup.selects['categories']
         all_select._values = ['__all__']
         await all_select.callback(i)
         self.assertEqual(setup.categories, ['fiqh', 'history'])
-        self.assertEqual(setup.embed().fields[3].value, 'All categories')
-        language = next(c for c in setup.children if isinstance(c, quiz.ConfigSelect) and c.kind == 'language')
+        self.assertIn('**Topics:** All categories', setup.summary_display.content)
+        language = setup.selects['language']
         language._values = ['ar']
         await language.callback(i)
         self.assertEqual(setup.categories, ['fiqh'])
@@ -71,16 +80,18 @@ class ViewTests(unittest.IsolatedAsyncioTestCase):
     async def test_wrong_answer_source_and_completion(self):
         game = quiz.QuizGame(42, questions(1))
         i = SimpleNamespace(response=SimpleNamespace(edit_message=AsyncMock(), send_message=AsyncMock()))
-        button = next(c for c in game.children if isinstance(c, quiz.AnswerButton) and c.index == 1)
+        self.assertIsInstance(game, discord.ui.LayoutView)
+        self.assertEqual(len(game.to_components()), 1)
+        button = next(c for c in game.answer_buttons if c.index == 1)
         await button.callback(i)
         self.assertTrue(game.answered)
         self.assertEqual(game.score, 0)
-        self.assertIn('Quran 1:1', game.embed().description)
-        self.assertIn('answer is **A**', game.embed().description)
+        self.assertIn('Quran 1:1', game.body_display.content)
+        self.assertIn('answer is **A**', game.body_display.content)
         self.assertFalse(game.next_question.disabled)
         await game.next_question.callback(i)
         self.assertTrue(game.finished)
-        self.assertIn('0 / 1', game.embed().description)
+        self.assertIn('0 / 1', game.body_display.content)
 
     async def test_owner_check_and_full_score(self):
         game = quiz.QuizGame(42, questions(1))
@@ -88,10 +99,10 @@ class ViewTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await game.interaction_check(i))
         i.response.send_message.assert_awaited_once()
         i.response.edit_message = AsyncMock()
-        button = next(c for c in game.children if isinstance(c, quiz.AnswerButton) and c.index == 0)
+        button = next(c for c in game.answer_buttons if c.index == 0)
         await button.callback(i)
         self.assertEqual(game.score, 1)
-        self.assertIn('Correct!', game.embed().description)
+        self.assertIn('Correct!', game.body_display.content)
 
     async def test_start_loads_and_replaces_setup(self):
         setup = quiz.QuizSetup(42, BANKS)

@@ -8,7 +8,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 import discord
-from ui_helpers import FeedbackEmbed, add_note, icon, button_icon
+from ui_helpers import add_note, icon, button_icon, FEEDBACK_NOTE
 
 log = logging.getLogger('TazkirahBot')
 BASE = 'https://noor-quran-reader-2026.surge.sh/api/v1/quiz'
@@ -105,9 +105,11 @@ def fetch_questions(bank, categories, level, available_categories, amount):
 class ConfigSelect(discord.ui.Select):
     def __init__(self, config, kind):
         self.kind = kind
+        self.config = config
         if kind == 'language':
-            opts = [discord.SelectOption(label=b['name'], value=k, default=k == config.bank) for k, b in config.banks.items()]
-            kwargs = dict(placeholder='Language', row=0)
+            opts = [discord.SelectOption(label=b['name'], value=k, default=k == config.bank)
+                    for k, b in config.banks.items()]
+            kwargs = dict(placeholder='Language')
         elif kind == 'categories':
             categories = config.banks[config.bank]['categories']
             all_selected = {key for key, _ in categories} == set(config.categories)
@@ -115,17 +117,19 @@ class ConfigSelect(discord.ui.Select):
             opts.extend(discord.SelectOption(label=name, value=key,
                                              default=not all_selected and key in config.categories)
                         for key, name in categories)
-            kwargs = dict(placeholder='Categories', min_values=1, max_values=len(opts), row=1)
+            kwargs = dict(placeholder='Categories', min_values=1, max_values=len(opts))
         elif kind == 'difficulty':
-            opts = [discord.SelectOption(label=name, value=key, default=key == config.level) for key, name in LEVELS.items()]
-            kwargs = dict(placeholder='Difficulty', row=2)
+            opts = [discord.SelectOption(label=name, value=key, default=key == config.level)
+                    for key, name in LEVELS.items()]
+            kwargs = dict(placeholder='Difficulty')
         else:
-            opts = [discord.SelectOption(label=f'{n} questions', value=str(n), default=n == config.amount) for n in AMOUNTS]
-            kwargs = dict(placeholder='Number of questions', row=3)
+            opts = [discord.SelectOption(label=f'{n} questions', value=str(n), default=n == config.amount)
+                    for n in AMOUNTS]
+            kwargs = dict(placeholder='Number of questions')
         super().__init__(options=opts, **kwargs)
 
     async def callback(self, interaction):
-        config = self.view  # refresh removes the old select
+        config = self.config
         if config.loading:
             return await interaction.response.send_message(add_note('Your quiz is loading.'), ephemeral=True)
         values = list(self.values)
@@ -141,10 +145,10 @@ class ConfigSelect(discord.ui.Select):
         else:
             config.amount = int(values[0])
         config.refresh()
-        await interaction.edit_original_response(embed=config.embed(), view=config)
+        await interaction.edit_original_response(view=config)
 
 
-class QuizSetup(discord.ui.View):
+class QuizSetup(discord.ui.LayoutView):
     def __init__(self, owner_id, banks):
         super().__init__(timeout=600)
         self.owner_id, self.banks = owner_id, banks
@@ -152,6 +156,10 @@ class QuizSetup(discord.ui.View):
         self.categories = [key for key, _ in banks[self.bank]['categories']]
         self.level, self.amount = 'all', 10
         self.loading = False
+        self.selects = {}
+        self.header_display = discord.ui.TextDisplay('')
+        self.summary_display = discord.ui.TextDisplay('')
+        self.footer_display = discord.ui.TextDisplay('')
         self.refresh()
 
     async def interaction_check(self, interaction):
@@ -160,66 +168,76 @@ class QuizSetup(discord.ui.View):
             return False
         return True
 
-    def refresh(self):
-        for item in list(self.children):
-            if isinstance(item, discord.ui.Select):
-                self.remove_item(item)
-        for kind in ('language', 'categories', 'difficulty', 'amount'):
-            select = ConfigSelect(self, kind)
-            select.disabled = self.loading
-            self.add_item(select)
-        self.start.disabled = self.loading
-
-    def embed(self):
+    def _render(self):
         names = dict(self.banks[self.bank]['categories'])
         all_categories = set(names) == set(self.categories)
         selected = 'All categories' if all_categories else ', '.join(names[x] for x in self.categories)
         selected = selected or 'Choose one or more topics below'
         status = f"{icon('clock')} Loading questions…" if self.loading else 'Select your options, then start when you’re ready.'
-        emb = FeedbackEmbed(title='Build your quiz', color=0x1ABC9C,
-            description='A quick knowledge check across Quran, hadith and Islamic studies.')
-        emb.add_field(name='Language', value=self.banks[self.bank]['name'], inline=True)
-        emb.add_field(name='Difficulty', value=LEVELS[self.level], inline=True)
-        emb.add_field(name='Length', value=f'{self.amount} questions', inline=True)
-        emb.add_field(name='Topics', value=selected[:1024], inline=False)
-        emb.add_field(name='Next step', value=status, inline=False)
-        return emb
+        self.header_display.content = (
+            '# Build your quiz\nA quick knowledge check across Quran, hadith and Islamic studies.')
+        self.summary_display.content = (
+            f"**Language:** {self.banks[self.bank]['name']}  •  **Difficulty:** {LEVELS[self.level]}  •  "
+            f"**Length:** {self.amount} questions\n**Topics:** {selected[:900]}\n**Next:** {status}")
+        self.footer_display.content = f'-# {FEEDBACK_NOTE}'
 
-    @discord.ui.button(label='Start quiz', emoji=button_icon('play'), style=discord.ButtonStyle.success, row=4)
-    async def start(self, interaction, button):
+    def refresh(self):
+        self.clear_items()
+        self.selects = {}
+        rows = []
+        for kind in ('language', 'categories', 'difficulty', 'amount'):
+            select = ConfigSelect(self, kind)
+            select.disabled = self.loading
+            self.selects[kind] = select
+            rows.append(discord.ui.ActionRow(select))
+        self.start = discord.ui.Button(label='Start quiz', emoji=button_icon('play'),
+                                       style=discord.ButtonStyle.success, disabled=self.loading)
+        self.start.callback = self.start_quiz
+        self._render()
+        self.container = discord.ui.Container(
+            self.header_display,
+            self.summary_display,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            *rows,
+            discord.ui.ActionRow(self.start),
+            self.footer_display,
+            accent_colour=0xDAA520)
+        self.add_item(self.container)
+
+    async def start_quiz(self, interaction):
         if self.loading:
             return await interaction.response.send_message(add_note('Your quiz is loading.'), ephemeral=True)
         self.loading = True
         self.refresh()
         await interaction.response.defer()
         try:
-            await interaction.edit_original_response(embed=self.embed(), view=self)
+            await interaction.edit_original_response(view=self)
             questions = await asyncio.to_thread(fetch_questions, self.bank, tuple(self.categories), self.level,
                                                 tuple(k for k, _ in self.banks[self.bank]['categories']), self.amount)
             game = QuizGame(self.owner_id, questions)
-            # Stop the old view before registering its replacement. Otherwise
-            # its stop callback can remove the new view's message tracking.
+            # Stop the old view before registering its replacement; the message
+            # remains Components V2 and the game is also a LayoutView.
             self.stop()
-            await interaction.edit_original_response(embed=game.embed(), view=game)
+            await interaction.edit_original_response(view=game)
         except Exception as exc:
             log.exception('Could not start quiz')
             self.loading = False
             self.refresh()
             message = str(exc) if isinstance(exc, ValueError) and str(exc).startswith('Only ') else 'The quiz service is unavailable right now. Please try again.'
             try:
-                await interaction.edit_original_response(embed=self.embed(), view=self)
+                await interaction.edit_original_response(view=self)
                 await interaction.followup.send(add_note(message), ephemeral=True)
             except discord.HTTPException:
                 log.exception('Could not report quiz loading error')
 
 
 class AnswerButton(discord.ui.Button):
-    def __init__(self, index):
-        super().__init__(label=chr(65 + index), style=discord.ButtonStyle.secondary, row=0)
-        self.index = index
+    def __init__(self, game, index):
+        super().__init__(label=chr(65 + index), style=discord.ButtonStyle.secondary)
+        self.game, self.index = game, index
 
     async def callback(self, interaction):
-        game = self.view
+        game = self.game
         if game.answered:
             return await interaction.response.send_message(add_note('This question was already answered.'), ephemeral=True)
         game.answered = True
@@ -227,15 +245,20 @@ class AnswerButton(discord.ui.Button):
         if self.index == game.current['answer']:
             game.score += 1
         game.refresh()
-        await interaction.response.edit_message(embed=game.embed(), view=game)
+        await interaction.response.edit_message(view=game)
 
 
-class QuizGame(discord.ui.View):
+class QuizGame(discord.ui.LayoutView):
     def __init__(self, owner_id, questions):
         super().__init__(timeout=600)
         self.owner_id, self.questions = owner_id, questions
         self.index, self.score = 0, 0
         self.answered, self.selected, self.finished = False, None, False
+        self.header_display = discord.ui.TextDisplay('')
+        self.body_display = discord.ui.TextDisplay('')
+        self.footer_display = discord.ui.TextDisplay('')
+        self.answer_buttons = []
+        self.next_question = None
         self.refresh()
 
     @property
@@ -248,46 +271,71 @@ class QuizGame(discord.ui.View):
             return False
         return True
 
+    def _render(self):
+        total = len(self.questions)
+        if self.finished:
+            self.header_display.content = '# Quiz complete'
+            self.body_display.content = (
+                f'## {self.score} / {total}\n\n'
+                'That’s your final score. Run `!quiz` to build another round.')
+            self.footer_display.content = f'-# {FEEDBACK_NOTE}'
+            return
+
+        question = self.current
+        options = '\n'.join(f'**{chr(65 + i)}.** {choice}'
+                              for i, choice in enumerate(question['choices']))
+        body = f"{question['q']}\n\n{options}"
+        if self.answered:
+            correct = question['answer']
+            result = (f"{icon('check')} Correct!" if self.selected == correct else
+                      f"{icon('cross')} Not quite — the answer is **{chr(65 + correct)}**.")
+            source = question.get('source')
+            if not isinstance(source, str):
+                source = ''
+            source = re.sub(r'[\r\n]+', ' ', source).strip()[:300]
+            body += f'\n\n{result}' + (f'\n**Source:** {source}' if source else '')
+        self.header_display.content = f'# Question {self.index + 1} of {total}'
+        self.body_display.content = body[:3900]
+        status = 'Answer submitted' if self.answered else 'Choose an answer below'
+        self.footer_display.content = f'-# Score: {self.score} correct • {status} • {FEEDBACK_NOTE}'
+
     def refresh(self):
-        for child in list(self.children):
-            if isinstance(child, AnswerButton):
-                self.remove_item(child)
+        self.clear_items()
+        self.answer_buttons = []
+        self.next_question = None
         if not self.finished:
             for index in range(len(self.current['choices'])):
-                button = AnswerButton(index)
+                button = AnswerButton(self, index)
                 if self.answered:
                     button.disabled = True
                     if index == self.current['answer']:
                         button.style = discord.ButtonStyle.success
                     elif index == self.selected:
                         button.style = discord.ButtonStyle.danger
-                self.add_item(button)
-        self.next_question.disabled = not self.answered or self.finished
-        self.next_question.label = 'Finish' if self.index == len(self.questions) - 1 else 'Next question'
+                self.answer_buttons.append(button)
+            self.next_question = discord.ui.Button(
+                label='Finish' if self.index == len(self.questions) - 1 else 'Next question',
+                emoji=button_icon('next'), style=discord.ButtonStyle.primary,
+                disabled=not self.answered)
+            self.next_question.callback = self.advance
+            controls = self.answer_buttons + [self.next_question]
+            action_row = discord.ui.ActionRow(*controls)
+        else:
+            action_row = None
+        self._render()
+        children = [
+            self.header_display,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.body_display,
+        ]
+        if action_row is not None:
+            children.append(discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large))
+            children.append(action_row)
+        children.append(self.footer_display)
+        self.container = discord.ui.Container(*children, accent_colour=0xDAA520)
+        self.add_item(self.container)
 
-    def embed(self):
-        total = len(self.questions)
-        if self.finished:
-            return FeedbackEmbed(title='Quiz complete',
-                description=f'## {self.score} / {total}\n\nThat’s your final score. Run `!quiz` to build another round.',
-                color=0x1ABC9C)
-        q = self.current
-        options = '\n'.join(f'**{chr(65 + i)}.** {choice}' for i, choice in enumerate(q['choices']))
-        text = f"{q['q']}\n\n{options}"
-        if self.answered:
-            correct = q['answer']
-            result = f"{icon('check')} Correct!" if self.selected == correct else f"{icon('cross')} Not quite — the answer is **{chr(65 + correct)}**."
-            source = q.get('source')
-            if not isinstance(source, str):
-                source = ''
-            source = re.sub(r'[\r\n]+', ' ', source).strip()[:300]
-            text += f'\n\n{result}' + (f'\n**Source:** {source}' if source else '')
-        emb = FeedbackEmbed(title=f'Question {self.index + 1} of {total}', description=text, color=0x1ABC9C)
-        emb.set_footer(text=f'Score: {self.score} correct • {"Answer submitted" if self.answered else "Choose an answer below"}')
-        return emb
-
-    @discord.ui.button(label='Next question', emoji=button_icon('next'), style=discord.ButtonStyle.primary, row=1)
-    async def next_question(self, interaction, button):
+    async def advance(self, interaction):
         if not self.answered or self.finished:
             return await interaction.response.send_message(add_note('Answer the current question first.'), ephemeral=True)
         if self.index + 1 == len(self.questions):
@@ -296,6 +344,6 @@ class QuizGame(discord.ui.View):
             self.index += 1
             self.answered, self.selected = False, None
         self.refresh()
-        await interaction.response.edit_message(embed=self.embed(), view=self)
+        await interaction.response.edit_message(view=self)
         if self.finished:
             self.stop()

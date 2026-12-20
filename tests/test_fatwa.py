@@ -1,6 +1,8 @@
 import json
 import unittest
 from types import SimpleNamespace
+
+import discord
 from unittest.mock import AsyncMock, patch
 
 from fatwa import FatwaView, query_variants, score_result, search_fatawa
@@ -109,24 +111,33 @@ class FatwaViewTests(unittest.IsolatedAsyncioTestCase):
             'url': 'https://al-fatawa.com/en/fatwa/1/conditions-islam',
         }
         view = FatwaView([result], owner_id=42)
-        first = view.embed()
-        self.assertIn('The Conditions of Islam', first.title)
-        self.assertEqual(first.url, result['url'])
-        self.assertIn('Scholar', first.fields[0].value)
-        self.assertIn(FEEDBACK_NOTE, first.footer.text)
+        self.assertIsInstance(view, discord.ui.LayoutView)
+        payload = view.to_components()
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0]['type'], 17)
+        children = payload[0]['components']
+        select_row = next(item for item in children if item.get('type') == 1
+                          and item['components'][0].get('type') == 3)
+        self.assertEqual(select_row['components'][0]['placeholder'], 'Choose a related fatwa')
+        self.assertGreater(children.index(select_row), next(i for i, item in enumerate(children)
+                                                            if item.get('type') == 14))
+        self.assertIn('The Conditions of Islam', view.heading_display.content)
+        self.assertIn(result['url'], view.source_display.content)
+        self.assertIn('Scholar', view.source_display.content)
+        self.assertIn(FEEDBACK_NOTE, view.footer_display.content)
         self.assertFalse(view.next_page.disabled)
 
         interaction = SimpleNamespace(response=SimpleNamespace(edit_message=AsyncMock()))
         await view.next_page.callback(interaction)
         kwargs = interaction.response.edit_message.await_args.kwargs
         self.assertFalse(view.next_page.disabled)
-        self.assertIn('Part 2/3', kwargs['embed'].footer.text)
+        self.assertIn('Part 2/3', view.footer_display.content)
         self.assertIs(kwargs['view'], view)
 
         await view.next_page.callback(interaction)
         kwargs = interaction.response.edit_message.await_args.kwargs
         self.assertTrue(view.next_page.disabled)
-        self.assertIn('Part 3/3', kwargs['embed'].footer.text)
+        self.assertIn('Part 3/3', view.footer_display.content)
 
 
 if __name__ == '__main__':

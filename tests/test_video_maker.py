@@ -3,6 +3,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+import discord
 import video_maker as vm
 
 
@@ -35,7 +36,7 @@ class VideoViewTests(unittest.IsolatedAsyncioTestCase):
         for page, expected in [(0, 25), (1, 25), (2, 25), (3, 25), (4, 14)]:
             view.page = page
             view.refresh()
-            select = next(c for c in view.children if isinstance(c, vm.SurahSelect))
+            select = view.surah_select
             self.assertEqual(len(select.options), expected)
         view.verse_range = (1, 5)
         view.refresh()
@@ -45,7 +46,11 @@ class VideoViewTests(unittest.IsolatedAsyncioTestCase):
         view = vm.VideoMaker(123)
         view.verse_range = (1, 2)
         interaction = SimpleNamespace(response=SimpleNamespace(defer=AsyncMock()), edit_original_response=AsyncMock())
-        surah = next(c for c in view.children if isinstance(c, vm.SurahSelect))
+        self.assertIsInstance(view, discord.ui.LayoutView)
+        self.assertEqual(len(view.to_components()), 1)
+        self.assertEqual(sum(item.get('type') == 14 for item in view.to_components()[0]['components']), 1)
+        self.assertEqual(view.surah_select.placeholder, 'Select surah (1–25)')
+        surah = view.surah_select
         surah._values = ['2']
         await surah.callback(interaction)
         self.assertIsNone(surah.view)  # refresh detached the old component
@@ -53,7 +58,7 @@ class VideoViewTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(view.verse_range)
         interaction.response.defer.assert_awaited_once()
         self.assertIs(interaction.edit_original_response.await_args.kwargs['view'], view)
-        reciter = next(c for c in view.children if isinstance(c, vm.ReciterSelect))
+        reciter = view.reciter_select
         reciter._values = ['husary']
         interaction.response.defer.reset_mock()
         await reciter.callback(interaction)
@@ -72,6 +77,7 @@ class VideoViewTests(unittest.IsolatedAsyncioTestCase):
         view = vm.VideoMaker(123)
         view.surah = 2
         view.verse_range = (6, 10)
+        view.refresh()
         interaction = SimpleNamespace(guild=SimpleNamespace(filesize_limit=10_000_000),
             response=SimpleNamespace(edit_message=AsyncMock()),
             followup=SimpleNamespace(send=AsyncMock()), message=SimpleNamespace(edit=AsyncMock()))
@@ -87,6 +93,7 @@ class VideoViewTests(unittest.IsolatedAsyncioTestCase):
     async def test_failed_render_releases_lock(self):
         view = vm.VideoMaker(123)
         view.verse_range = (1, 1)
+        view.refresh()
         interaction = SimpleNamespace(guild=None, response=SimpleNamespace(edit_message=AsyncMock()),
             followup=SimpleNamespace(send=AsyncMock()), message=SimpleNamespace(edit=AsyncMock()))
         with patch.object(vm.noor, 'render', side_effect=RuntimeError('offline')):

@@ -12,27 +12,32 @@ class HelpPanelTests(unittest.IsolatedAsyncioTestCase):
     async def test_sections_and_owner_visibility(self):
         public = HelpPanel(42, False)
         owner = HelpPanel(42, True)
-        self.assertIsInstance(public, discord.ui.View)
+        self.assertIsInstance(public, discord.ui.LayoutView)
         self.assertNotIn('owner', [option.value for option in public.selector.options])
         self.assertIn('owner', [option.value for option in owner.selector.options])
-        self.assertIn(FEEDBACK_NOTE, public.embed().footer.text)
-        self.assertIsNone(public.embed().author.name if public.embed().author else None)
-        self.assertNotIn('QUICK GUIDE', public.embed().title)
-        self.assertNotIn('TazkirahBot', public.embed().title)
+        self.assertIn(FEEDBACK_NOTE, public.footer_display.content)
+        self.assertNotIn('QUICK GUIDE', public.heading_display.content)
+        self.assertNotIn('TazkirahBot', public.heading_display.content)
         self.assertEqual(len(public.children), 1)
+        payload = public.to_components()
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0]['type'], 17)
+        self.assertEqual(sum(item.get('type') == 14 for item in payload[0]['components']), 2)
+        self.assertTrue(any(item.get('type') == 1 and item['components'][0].get('type') == 3
+                            for item in payload[0]['components']))
         names = [cmd.split()[0] for _, _, entries in SECTIONS.values() for cmd, _ in entries]
         for key in ['quiz', 'video', 'mushaf', 'quran', 'fatwa', 'book', 'reminder', 'feedback', 'contact', 'stats']:
             self.assertIn(key, names)
 
-    async def test_navigation_edits_the_embed_and_keeps_dropdown_below(self):
+    async def test_navigation_updates_card_with_selector_inside(self):
         view = HelpPanel(42)
         view.selector._values = ['quran']
         interaction = SimpleNamespace(response=SimpleNamespace(edit_message=AsyncMock()))
         await view.selector.callback(interaction)
         kwargs = interaction.response.edit_message.await_args.kwargs
         self.assertEqual(view.section, 'quran')
-        self.assertIn('Quran & reading', kwargs['embed'].title)
-        self.assertIn('mushaf', kwargs['embed'].fields[2].name.lower())
+        self.assertIn('Quran & reading', view.heading_display.content)
+        self.assertIn('mushaf', view.body_display.content.lower())
         self.assertIs(kwargs['view'], view)
         self.assertTrue(view.selector.options[1].default)
 

@@ -10,7 +10,7 @@ import urllib.request
 from html.parser import HTMLParser
 
 import discord
-from ui_helpers import FeedbackEmbed, icon, button_icon
+from ui_helpers import add_note, FEEDBACK_NOTE, icon, button_icon
 
 log = logging.getLogger('TazkirahBot')
 BASE = 'https://al-fatawa.com'
@@ -341,7 +341,8 @@ def split_text(text, size=3500):
         chunks.append(text)
     return chunks or ['Text unavailable.']
 
-class FatwaView(discord.ui.View):
+class FatwaView(discord.ui.LayoutView):
+    """Related-fatwa reader with its result selector inside the gold V2 card."""
     def __init__(self, results, owner_id):
         super().__init__(timeout=600)
         self.results = results
@@ -351,48 +352,80 @@ class FatwaView(discord.ui.View):
         self.selector = discord.ui.Select(placeholder='Choose a related fatwa', options=[
             discord.SelectOption(label=row['title'][:100], value=str(i),
                                  description=row['scholar'][:100])
-            for i, row in enumerate(results)], row=0)
+            for i, row in enumerate(results)])
         self.selector.callback = self.select_result
-        self.add_item(self.selector)
+        self.selector_row = discord.ui.ActionRow(self.selector)
+        self.previous = discord.ui.Button(label='Previous', emoji=button_icon('previous'),
+                                           style=discord.ButtonStyle.secondary)
+        self.next_page = discord.ui.Button(label='Next', emoji=button_icon('next'),
+                                            style=discord.ButtonStyle.secondary)
+        self.previous.callback = self.on_previous
+        self.next_page.callback = self.on_next_page
+        self.navigation_row = discord.ui.ActionRow(self.previous, self.next_page)
+        self.heading_display = discord.ui.TextDisplay('')
+        self.source_display = discord.ui.TextDisplay('')
+        self.body_display = discord.ui.TextDisplay('')
+        self.footer_display = discord.ui.TextDisplay('')
+        self.container = discord.ui.Container(
+            self.heading_display,
+            self.source_display,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.body_display,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.selector_row,
+            self.navigation_row,
+            self.footer_display,
+            accent_colour=0xDAA520)
+        self.add_item(self.container)
         self.update_buttons()
+        self._render()
 
     def update_buttons(self):
         pages = split_text(self.results[self.index]['text'])
         self.previous.disabled = self.page == 0
         self.next_page.disabled = self.page >= len(pages) - 1
 
-    def embed(self):
+    def _render(self):
         row = self.results[self.index]
         pages = split_text(row['text'])
-        embed = FeedbackEmbed(title=f"{icon('book')}  {row['title']}"[:256], url=row['url'],
-                              description=pages[self.page], colour=0xDAA520)
-        embed.add_field(name='Scholar', value=row['scholar'][:1024], inline=False)
-        embed.add_field(name='Source', value=f"[Read on al-fatawa.com]({row['url']})", inline=False)
-        embed.set_footer(text=f"Search excerpt • Result {self.index + 1}/{len(self.results)} • Part {self.page + 1}/{len(pages)} • Check full source and relevance")
-        return embed
+        title = str(row.get('title') or 'Related fatwa')[:250]
+        scholar = str(row.get('scholar') or 'Not listed')[:200]
+        url = str(row.get('url') or BASE)
+        self.heading_display.content = f"# {icon('book')} {title}"
+        self.source_display.content = (
+            f"**Scholar:** {scholar}  •  **Source:** [Read on al-fatawa.com]({url})\n"
+            '*Related excerpt only—not a personalised ruling.*')
+        self.body_display.content = pages[self.page]
+        self.footer_display.content = (
+            f'-# Result {self.index + 1}/{len(self.results)} • Part {self.page + 1}/{len(pages)} • '
+            f'Check the full source and relevance • {FEEDBACK_NOTE}')
 
     async def interaction_check(self, interaction):
         if interaction.user.id != self.owner_id:
-            await interaction.response.send_message('Run your own !fatwa or /fatwa search to browse.', ephemeral=True)
+            await interaction.response.send_message(
+                add_note('Run your own !fatwa or /fatwa search to browse.'), ephemeral=True)
             return False
         return True
 
     async def select_result(self, interaction):
-        self.index = int(self.selector.values[0]); self.page = 0
+        self.index = int(self.selector.values[0])
+        self.page = 0
         self.update_buttons()
-        await interaction.response.edit_message(embed=self.embed(), view=self)
+        self._render()
+        await interaction.response.edit_message(view=self)
 
-    @discord.ui.button(label='Previous', emoji=button_icon('previous'), style=discord.ButtonStyle.secondary, row=1)
-    async def previous(self, interaction, button):
-        self.page -= 1
+    async def on_previous(self, interaction):
+        self.page = max(0, self.page - 1)
         self.update_buttons()
-        await interaction.response.edit_message(embed=self.embed(), view=self)
+        self._render()
+        await interaction.response.edit_message(view=self)
 
-    @discord.ui.button(label='Next', emoji=button_icon('next'), style=discord.ButtonStyle.secondary, row=1)
-    async def next_page(self, interaction, button):
-        self.page += 1
+    async def on_next_page(self, interaction):
+        pages = split_text(self.results[self.index]['text'])
+        self.page = min(len(pages) - 1, self.page + 1)
         self.update_buttons()
-        await interaction.response.edit_message(embed=self.embed(), view=self)
+        self._render()
+        await interaction.response.edit_message(view=self)
 
 async def lookup(query):
     return await asyncio.to_thread(search_fatawa, query)

@@ -1,6 +1,7 @@
 import asyncio
 import unittest
 from unittest.mock import patch, AsyncMock, MagicMock
+import discord
 from book_reader import BookReader, load_book, scan_url
 
 class BookTests(unittest.TestCase):
@@ -30,7 +31,8 @@ class BookTests(unittest.TestCase):
             self.assertEqual(view.page, 4)
             interaction.response.defer.assert_awaited_once()
             kwargs = interaction.edit_original_response.await_args.kwargs
-            self.assertEqual(str(kwargs['embed'].image.url), 'attachment://page.jpg')
+            self.assertIs(kwargs['view'], view)
+            self.assertEqual(view.media_gallery.items[0].media.url, 'attachment://page.jpg')
             self.assertEqual(len(kwargs['attachments']), 1)
         asyncio.run(run())
 
@@ -51,9 +53,18 @@ class BookTests(unittest.TestCase):
     def test_view_initializes(self):
         async def run():
             view = BookReader(1, [{'n': 1, 'title': 'Test'}], self.book)
-            self.assertTrue(view.prev_page.disabled)
-            self.assertFalse(view.next_page.disabled)
-            self.assertEqual(str(view.embed().image.url), scan_url(self.file, 1))
+            self.assertIsInstance(view, discord.ui.LayoutView)
+            self.assertTrue(view.prev_page_button.disabled)
+            self.assertFalse(view.next_page_button.disabled)
+            self.assertEqual(view.media_gallery.items[0].media.url, 'attachment://page.jpg')
+            payload = view.to_components()
+            self.assertEqual(len(payload), 1)
+            self.assertEqual(payload[0]['type'], 17)
+            nested_selects = [child for row in payload[0]['components'] if row.get('type') == 1
+                              for child in row.get('components', []) if child.get('type') == 3]
+            self.assertEqual([item['placeholder'] for item in nested_selects],
+                             ['Choose a book', 'Choose an edition or explanation'])
+            self.assertEqual(sum(item.get('type') == 14 for item in payload[0]['components']), 2)
         asyncio.run(run())
 
 if __name__ == '__main__': unittest.main()

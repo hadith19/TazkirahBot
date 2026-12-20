@@ -8,7 +8,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 import discord
-from ui_helpers import FeedbackEmbed, icon, button_icon
+from ui_helpers import icon, button_icon, FEEDBACK_NOTE
 
 log = logging.getLogger('TazkirahBot')
 API = 'https://noor-quran-reader-2026.surge.sh/api/v1'
@@ -87,7 +87,8 @@ class MushafPageModal(discord.ui.Modal, title='Go to Mushaf page'):
             return await interaction.response.send_message(f"Enter a page from 1 to {self.reader.edition['pages']}.", ephemeral=True)
         await self.reader.change_page(interaction, page=page)
 
-class MushafReader(discord.ui.View):
+class MushafReader(discord.ui.LayoutView):
+    """Mushaf scan reader with edition selection embedded in its gold V2 card."""
     def __init__(self, owner_id, editions):
         super().__init__(timeout=600)
         self.owner_id = owner_id
@@ -95,23 +96,52 @@ class MushafReader(discord.ui.View):
         self.edition = editions[0]
         self.page = 1
         self.lock = asyncio.Lock()
-        self.edition_select = discord.ui.Select(placeholder='Choose a Mushaf edition', row=0, options=[
+        self.edition_select = discord.ui.Select(placeholder='Choose a Mushaf edition', options=[
             discord.SelectOption(label=e['name'][:100], value=e['id'],
                                  description=f"{e['pages']} pages", default=e['id'] == self.edition['id'])
             for e in editions])
         self.edition_select.callback = self.choose_edition
-        self.add_item(self.edition_select)
+        self.edition_row = discord.ui.ActionRow(self.edition_select)
+        self.prev_page_button = discord.ui.Button(label='Previous', emoji=button_icon('previous'),
+                                                   style=discord.ButtonStyle.secondary)
+        self.go_page_button = discord.ui.Button(label='Go to page', emoji=button_icon('pen'),
+                                                 style=discord.ButtonStyle.primary)
+        self.next_page_button = discord.ui.Button(label='Next', emoji=button_icon('next'),
+                                                   style=discord.ButtonStyle.secondary)
+        self.prev_page_button.callback = self.on_prev_page
+        self.go_page_button.callback = self.on_go_page
+        self.next_page_button.callback = self.on_next_page
+        self.navigation_row = discord.ui.ActionRow(
+            self.prev_page_button, self.go_page_button, self.next_page_button)
+        self.heading_display = discord.ui.TextDisplay('')
+        self.footer_display = discord.ui.TextDisplay('')
+        self.media_gallery = discord.ui.MediaGallery(
+            discord.MediaGalleryItem('attachment://mushaf.webp', description='Mushaf page 1'))
+        self.container = discord.ui.Container(
+            self.heading_display,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.media_gallery,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.edition_row,
+            self.navigation_row,
+            self.footer_display,
+            accent_colour=0xDAA520)
+        self.add_item(self.container)
         self.update_buttons()
+        self._render()
 
     def update_buttons(self):
-        self.prev_page.disabled = self.page <= 1
-        self.next_page.disabled = self.page >= self.edition['pages']
+        self.prev_page_button.disabled = self.page <= 1
+        self.next_page_button.disabled = self.page >= self.edition['pages']
 
-    def embed(self):
-        e = FeedbackEmbed(title=f"{icon('quran')}  Mushaf reader", description=f"**{self.edition['name'][:500]}**\n-# Page {self.page} of {self.edition['pages']}", colour=0x1ABC9C)
-        e.set_image(url='attachment://mushaf.webp')
-        e.set_footer(text='Noor Quran • Printed page numbering')
-        return e
+    def _render(self):
+        edition_name = discord.utils.escape_markdown(str(self.edition.get('name') or 'Mushaf'))[:350]
+        self.heading_display.content = (
+            f"# {icon('quran')} Mushaf reader\n**{edition_name}** · Page {self.page} of {self.edition['pages']}")
+        self.media_gallery.items = [discord.MediaGalleryItem(
+            'attachment://mushaf.webp',
+            description=f'{edition_name}, page {self.page} of {self.edition["pages"]}'[:256])]
+        self.footer_display.content = f'-# Noor Quran • Printed page numbering • {FEEDBACK_NOTE}'
 
     async def interaction_check(self, interaction):
         if interaction.user.id != self.owner_id:
@@ -131,26 +161,26 @@ class MushafReader(discord.ui.View):
                 for option in self.edition_select.options:
                     option.default = option.value == edition['id']
                 self.update_buttons()
-                await interaction.edit_original_response(embed=self.embed(), view=self, attachments=[page_file(data)])
+                self._render()
+                await interaction.edit_original_response(view=self, attachments=[page_file(data)])
             except Exception:
                 self.edition, self.page = old_edition, old_page
                 for option in self.edition_select.options:
                     option.default = option.value == old_edition['id']
                 self.update_buttons()
+                self._render()
                 log.exception('Unable to load Mushaf page')
-                await interaction.followup.send('Could not load that page. The current page has not changed; please try again.', ephemeral=True)
+                await interaction.followup.send(
+                    'Could not load that page. The current page has not changed; please try again.', ephemeral=True)
 
     async def choose_edition(self, interaction):
         await self.change_page(interaction, edition_id=self.edition_select.values[0])
 
-    @discord.ui.button(label='Previous', emoji=button_icon('previous'), style=discord.ButtonStyle.secondary, row=1)
-    async def prev_page(self, interaction, button):
+    async def on_prev_page(self, interaction):
         await self.change_page(interaction, delta=-1)
 
-    @discord.ui.button(label='Go to page', emoji=button_icon('pen'), style=discord.ButtonStyle.primary, row=1)
-    async def go_page(self, interaction, button):
+    async def on_go_page(self, interaction):
         await interaction.response.send_modal(MushafPageModal(self))
 
-    @discord.ui.button(label='Next', emoji=button_icon('next'), style=discord.ButtonStyle.secondary, row=1)
-    async def next_page(self, interaction, button):
+    async def on_next_page(self, interaction):
         await self.change_page(interaction, delta=1)
