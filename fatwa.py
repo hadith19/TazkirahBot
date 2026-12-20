@@ -1,7 +1,9 @@
 """English al-fatawa.com search, with source attribution and result navigation."""
 import asyncio
+import concurrent.futures
 import json
 import logging
+import math
 import re
 import urllib.parse
 import urllib.request
@@ -12,15 +14,38 @@ from ui_helpers import FeedbackEmbed, icon, button_icon
 
 log = logging.getLogger('TazkirahBot')
 BASE = 'https://al-fatawa.com'
-STOP = frozenset('what are is the a an of in for to on and how does can do i my if did doing it me we you when that this with'.split())
+STOP = frozenset('''
+    a about after all am an and any are as at be because before been being between both but by can could did do does doing down during each for from had has have he her here hers him his how i if in into is it its itself just me might more most my of on once only or other our out over own same she should so some such than that the their them then there these they this those through to too under until up us very was we were what when where which while who whom why will with would you your yours
+'''.split())
 
-# The source often uses different spellings and terminology than a user's question.
-TERM_ALIASES = {'wudhu': 'wudu', 'wudoo': 'wudu', 'wudooʾ': 'wudu', 'ablution': 'wudu',
-                'salah': 'prayer', 'salat': 'prayer', 'salaah': 'prayer',
-                'sawm': 'fasting', 'fast': 'fasting', 'fasts': 'fasting',
-                'travelling': 'traveling', 'travel': 'traveling',
-                'mistakes': 'mistake', 'mistaken': 'mistake', 'incorrect': 'wrong',
-                'incorrectly': 'wrong', 'improper': 'wrong', 'mistake': 'wrong'}
+# Common spelling, morphology and Islamic terminology variants. Normalizing
+# these makes query and document matches comparable without a heavyweight NLP
+# dependency.
+TERM_ALIASES = {
+    'wudhu': 'wudu', 'wudoo': 'wudu', 'wudooʾ': 'wudu', 'ablution': 'wudu',
+    'salah': 'prayer', 'salat': 'prayer', 'salaah': 'prayer', 'pray': 'prayer',
+    'prayed': 'prayer', 'praying': 'prayer', 'prayers': 'prayer',
+    'sawm': 'fasting', 'fast': 'fasting', 'fasts': 'fasting', 'fasted': 'fasting',
+    'travelling': 'traveling', 'travel': 'traveling', 'travels': 'traveling',
+    'mistakes': 'mistake', 'mistaken': 'mistake', 'errors': 'error',
+    'left': 'leave', 'leaving': 'leave', 'leaves': 'leave',
+    'omitting': 'omit', 'omitted': 'omit', 'omits': 'omit', 'forgot': 'forget',
+    'incorrect': 'wrong', 'incorrectly': 'wrong', 'improper': 'wrong',
+    'improperly': 'wrong', 'wrongly': 'wrong', 'wronged': 'wronged', 'invalidity': 'invalid',
+    'validity': 'valid', 'invalidates': 'invalidate', 'invalidated': 'invalidate',
+    'permissible': 'allowed', 'permissibility': 'allowed', 'permitted': 'allowed',
+    'meaning': 'meaning', 'meanings': 'meaning',
+    'halal': 'allowed', 'haram': 'forbidden', 'prohibited': 'forbidden',
+    'prohibition': 'forbidden', 'rulings': 'ruling', 'fatwas': 'fatwa',
+    'rakaat': 'rakaa', 'rakats': 'rakaa', 'rakat': 'rakaa', 'rakah': 'rakaa',
+    'rakʿah': 'rakaa', 'rak‘ah': 'rakaa', 'menstruating': 'menstruation',
+    'menses': 'menstruation', 'periods': 'menstruation',
+}
+INTENT_TERMS = frozenset({
+    'wrong', 'valid', 'invalid', 'mistake', 'error', 'allowed', 'forbidden',
+    'ruling', 'proper', 'correct', 'right', 'way', 'method', 'meaning',
+    'definition', 'break', 'breaking', 'invalidate', 'permissible',
+})
 
 class TextExtractor(HTMLParser):
     def __init__(self):
@@ -39,124 +64,268 @@ class TextExtractor(HTMLParser):
 
 def clean_html(value):
     parser = TextExtractor()
-    parser.feed(value or '')
+    parser.feed(value if isinstance(value, str) else str(value or ''))
     return parser.text()
 
+def _normalize_token(word):
+    word = TERM_ALIASES.get(word, word)
+    if word in TERM_ALIASES.values():
+        return word
+    if len(word) > 5 and word.endswith('ies'):
+        word = word[:-3] + 'y'
+    elif len(word) > 5 and word.endswith('ing'):
+        word = word[:-3]
+        if len(word) > 3 and word[-1] == word[-2]:
+            word = word[:-1]
+    elif len(word) > 4 and word.endswith('ed'):
+        word = word[:-2]
+    elif len(word) > 4 and word.endswith('s') and not word.endswith(('ss', 'us', 'is')):
+        word = word[:-1]
+    return TERM_ALIASES.get(word, word)
+
+
 def tokens(text):
-    words = re.findall(r"[^\W_]+", text.casefold())
-    return [TERM_ALIASES.get(w, w) for w in words if w not in STOP]
+    words = re.findall(r"[^\W_]+", str(text or '').casefold())
+    result = []
+    for word in words:
+        if word in STOP:
+            continue
+        normalized = _normalize_token(word)
+        if normalized and normalized not in STOP:
+            result.append(normalized)
+    return result
 
 def query_variants(question):
-    """Try the actual question, natural rewrites, then bounded topic searches."""
-    question = re.sub(r'\s+', ' ', question).strip(' ?!.,')
-    variants = [question]
-    match = re.match(r'^(?:what\s+(?:is|are)|define|explain)\s+(.+)$', question, re.I)
-    terms = list(dict.fromkeys(tokens(question)))
-    if match:
-        topic = match.group(1).strip(' ?!.,')
-        if topic:
-            variants.append('meaning of ' + topic)
-            if len(topic.split()) > 1:
-                variants.append(topic)
-    else:
-        words = question.split()
-        while len(words) > 1 and words[0].casefold().strip('.,?!') in STOP:
-            words.pop(0)
-        keywords = ' '.join(words)
-        if keywords and keywords.casefold() != question.casefold():
-            variants.append(keywords)
-        subjects = [t for t in terms if t not in {'wrong', 'invalid', 'valid', 'validity'}]
-        if 'wrong' in terms and subjects:
-            topic = ' '.join(subjects[:3])
-            variants.extend([topic + ' validity', topic + ' invalid'])
-            if 'wudu' in subjects:
-                variants.append('wudu limbs')
-        elif len(terms) > 1:
-            variants.append(' '.join(terms[:3]))
-    return list(dict.fromkeys(v for v in variants if v))[:5]
+    """Generate focused source queries from a full question and its intent."""
+    question = re.sub(r'\s+', ' ', str(question or '')).strip(' ?!.,')
+    if not question:
+        return []
 
-def score_result(row, query):
-    """Lexical ranking, not a guarantee that a result answers the question."""
-    terms = set(tokens(query))
-    title_tokens = tokens(row['title'])
-    title_set = set(title_tokens)
-    if not terms:
-        return 0
-    subject_terms = terms - {'wrong', 'valid', 'validity', 'invalid'}
-    if subject_terms and not (subject_terms & title_set):
-        return 0
-    overlap = len(terms & title_set)
-    if not overlap:
-        return 0
-    score = 8 * overlap / len(terms)
-    # Prefer titles focused on the subject, not incidental mentions in long titles.
-    score += 5 * overlap / max(1, len(title_tokens))
-    title = row['title'].casefold()
-    # Common phrasing for mistakes in worship, without treating a search hit as a ruling.
-    if 'wrong' in terms and subject_terms & title_set:
-        if re.search(r'\b(?:mistake|error|omits?|omitted|omitting|leaves? out|left|forgot|forgets?|insufficient|incomplete|unwashed|incorrect)\b', title):
-            score += 7
-        elif re.search(r'\b(?:valid|validity|invalid|invalidate[sd]?)\b', title):
-            score += 3
-    definition = re.match(r'^(?:what\s+(?:is|are)|define|explain)\s+(.+)$', query.strip(' ?!.,'), re.I)
+    terms = list(dict.fromkeys(tokens(question)))
+    variants = [question]
+    definition = re.match(r'^(?:what\s+(?:is|are)\s+|define\s+|explain\s+|meaning\s+of\s+)(.+)$',
+                          question, re.I)
     if definition:
-        topic = definition.group(1).casefold().strip(' ?!.,')
-        escaped = re.escape(topic)
-        if re.search(r'\b(?:the\s+)?(?:meaning|definition|concept)\s+of\s+' + escaped + r'\b', title):
-            score += 12
-        if re.search(r'^what\s+(?:is|are)\s+(?:the\s+)?' + escaped + r'\s*[?.!]*$', title):
-            score += 12
-        elif re.search(r'\bwhat\s+(?:is|are)\s+' + escaped + r'\s*[?.!]', title):
-            score += 6
-    question_part = re.split(r'(?i)(?:the\s+)?answer\s*:', row['text'], maxsplit=1)[0]
-    qwords = set(tokens(question_part[:700]))
-    score += 2 * len(terms & qwords) / len(terms)
+        topic = definition.group(1).strip(' ?!.,')
+        topic = re.sub(r'^(?:the\s+)?(?:meaning|definition)\s+of\s+', '', topic, flags=re.I)
+        topic_terms = list(dict.fromkeys(tokens(topic)))
+        clean_topic = ' '.join(topic_terms) or topic
+        variants.extend((f'meaning of {clean_topic}', clean_topic, f'definition of {clean_topic}'))
+    else:
+        keyword_query = ' '.join(terms[:7])
+        if keyword_query and keyword_query.casefold() != question.casefold():
+            variants.append(keyword_query)
+
+        subjects = [term for term in terms if term not in INTENT_TERMS]
+        if not subjects:
+            subjects = terms
+        topic = ' '.join(subjects[:4])
+        intent = set(terms) & INTENT_TERMS
+        if topic and intent & {'wrong', 'mistake', 'error', 'invalid', 'valid', 'correct', 'proper'}:
+            variants.extend((f'mistake in {topic}', f'{topic} invalid'))
+            if 'wudu' in subjects:
+                variants.extend(('wudu limbs', 'missed washing wudu limb'))
+            else:
+                variants.append(f'{topic} validity')
+                if 'prayer' in subjects:
+                    variants.append('errors in prayer')
+        elif topic and intent & {'allowed', 'forbidden', 'ruling'}:
+            variants.extend((f'ruling on {topic}', f'is {topic} allowed', f'is {topic} forbidden'))
+        elif topic and intent & {'break', 'invalidate'}:
+            variants.extend((f'does {topic} invalidate', f'{topic} validity'))
+        elif topic and len(subjects) > 1:
+            variants.append(topic)
+
+    return list(dict.fromkeys(v for v in variants if v))[:6]
+
+
+def _query_terms(query):
+    return list(dict.fromkeys(tokens(query)))
+
+
+def _idf_weights(rows):
+    documents = []
+    for row in rows:
+        question_text = re.split(r'(?i)(?:the\s+)?answer\s*:', row.get('text', ''), maxsplit=1)[0]
+        documents.append(set(tokens(row.get('title', '') + ' ' + question_text[:1200])))
+    count = max(1, len(documents))
+    document_frequency = {}
+    for terms in documents:
+        for term in terms:
+            document_frequency[term] = document_frequency.get(term, 0) + 1
+    return {term: 1.0 + math.log(1.0 + (count - frequency + 0.5) / (frequency + 0.5))
+            for term, frequency in document_frequency.items()}
+
+
+def score_result(row, query, idf=None):
+    """Hybrid field-weighted BM25-style relevance score; titles/questions lead."""
+    query_terms = _query_terms(query)
+    if not query_terms:
+        return 0.0
+    title_terms = tokens(row.get('title', ''))
+    title = set(title_terms)
+    text = row.get('text', '')
+    parts = re.split(r'(?i)(?:the\s+)?answer\s*:', text, maxsplit=1)
+    question_terms = set(tokens(parts[0][:1400]))
+    answer_terms = set(tokens(parts[1][:7000])) if len(parts) > 1 else set(tokens(text[:7000]))
+    all_terms = title | question_terms | answer_terms
+    core = [term for term in query_terms if term not in INTENT_TERMS]
+    if not core:
+        core = query_terms
+    if not (set(core) & all_terms):
+        return 0.0
+
+    idf = idf or {}
+    total_weight = sum(idf.get(term, 1.0) for term in core) or 1.0
+    matched_weight = sum(idf.get(term, 1.0) for term in core if term in all_terms)
+    title_weight = sum(idf.get(term, 1.0) for term in core if term in title)
+    question_weight = sum(idf.get(term, 1.0) for term in core if term in question_terms)
+    answer_weight = sum(idf.get(term, 1.0) for term in core if term in answer_terms)
+
+    # Strongly favor a subject stated in the title, then the original question;
+    # answer-body mentions count, but cannot outweigh a better focused result.
+    score = (5.0 * title_weight + 2.8 * question_weight + 0.9 * answer_weight)
+    score += 6.0 * matched_weight / total_weight
+    score += 4.0 * title_weight / total_weight
+
+    normalized_title = ' '.join(title_terms)
+    core_phrase = ' '.join(core)
+    if len(core) > 1 and core_phrase in normalized_title:
+        score += 3.5
+
+    intent = set(query_terms) & INTENT_TERMS
+    title_or_question = title | question_terms
+    if intent & {'wrong', 'mistake', 'error', 'invalid'}:
+        if title_or_question & {'mistake', 'error', 'wrong', 'omit', 'forget', 'leave', 'incomplete', 'missed', 'miss'}:
+            score += 3.0
+        if title_or_question & {'valid', 'invalid', 'invalidate'}:
+            score += 2.2
+    if 'valid' in intent and title_or_question & {'valid', 'invalid', 'invalidate'}:
+        score += 2.2
+    if set(query_terms) & {'limb', 'limbs', 'wash', 'washing'}:
+        if title_or_question & {'leave', 'leaving', 'miss', 'missed', 'wash', 'washing', 'limb', 'limbs'}:
+            score += 4.5
+    if intent & {'allowed', 'forbidden', 'ruling'}:
+        if title_or_question & {'ruling', 'permissible', 'allowed', 'forbidden', 'prohibition'}:
+            score += 1.8
+
+    definition = re.match(r'^(?:what\s+(?:is|are)\s+|define\s+|explain\s+)(.+)$',
+                          query.strip(' ?!.,'), re.I)
+    meaning = re.match(r'^(?:the\s+)?(?:meaning|definition|concept)\s+of\s+(.+)$',
+                       query.strip(' ?!.,'), re.I)
+    topic_text = definition.group(1) if definition else (meaning.group(1) if meaning else None)
+    if topic_text:
+        topic = _query_terms(topic_text)
+        if topic:
+            for marker in ('meaning', 'definition', 'concept'):
+                if any(title_terms[index + 1:index + 1 + len(topic)] == topic
+                       for index, token in enumerate(title_terms) if token == marker):
+                    score += 16.0
+                    break
+            if topic == title_terms:
+                score += 4.0
+
+    # Preserve a small consensus signal from the source search ordering while
+    # ensuring our own relevance score remains dominant.
+    score += min(float(row.get('_retrieval_score', 0.0)), 3.0) * 0.35
     return score
 
-def search_fatawa(query):
-    all_rows = []
-    errors = 0
-    variants = query_variants(query)
-    for variant in variants:
-        params = urllib.parse.urlencode({'query': variant, 'mode': 'advanced',
-            'scholars': json.dumps(['baz', 'uthaymeen', 'albani', 'fawzan', 'lajna']),
-            'page': 1, 'lang': 'en'})
-        req = urllib.request.Request(BASE + '/api/search?' + params,
+
+def _search_api(query, mode):
+    params = urllib.parse.urlencode({'query': query, 'mode': mode, 'page': 1, 'lang': 'en'})
+    request = urllib.request.Request(BASE + '/api/search?' + params,
                                      headers={'Accept': 'application/json', 'User-Agent': 'TazkirahBot/1.0'})
-        try:
-            with urllib.request.urlopen(req, timeout=10) as response:
-                data = json.load(response)
-            if not isinstance(data, dict) or not isinstance(data.get('results'), list):
-                raise ValueError('Unexpected al-fatawa response')
-        except (OSError, ValueError):
-            errors += 1
-            log.warning('al-fatawa search request failed', exc_info=True)
-            continue
-        for row in data['results']:
-            if not isinstance(row, dict):
+    with urllib.request.urlopen(request, timeout=8) as response:
+        data = json.load(response)
+    if not isinstance(data, dict) or not isinstance(data.get('results'), list):
+        raise ValueError('Unexpected al-fatawa response')
+    return data
+
+
+def search_fatawa(query):
+    """Retrieve broad + advanced source hits, then rerank and deduplicate them."""
+    variants = query_variants(query)
+    if not variants:
+        return []
+    jobs = [(index, variant, mode) for index, variant in enumerate(variants)
+            for mode in ('advanced', 'basic')]
+    candidates = {}
+    errors = 0
+
+    # The site returns an empty set for some natural-language advanced searches;
+    # basic search is deliberately used as a recall fallback for every variant.
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+        futures = {pool.submit(_search_api, variant, mode): (index, variant, mode)
+                   for index, variant, mode in jobs}
+        for future in concurrent.futures.as_completed(futures):
+            variant_index, variant, mode = futures[future]
+            try:
+                data = future.result()
+            except (OSError, ValueError, json.JSONDecodeError):
+                errors += 1
+                log.warning('al-fatawa %s search failed for a query variant', mode, exc_info=True)
                 continue
-            path = row.get('path') or ''
-            if not isinstance(path, str) or not re.match(r'^/en/fatwa/\d+/', path):
-                continue
-            title = clean_html(row.get('title') or '')
-            text = clean_html(row.get('fatwa') or '')
-            if title and text:
-                all_rows.append({'title': title, 'text': text,
-                    'scholar': clean_html(row.get('scholar') or '') or 'Not specified',
-                    'url': BASE + path, 'id': re.match(r'^/en/fatwa/(\d+)/', path).group(1)})
-    if errors == len(variants):
+            for rank, source_row in enumerate(data['results']):
+                if not isinstance(source_row, dict):
+                    continue
+                path = source_row.get('path') or ''
+                path_match = re.match(r'^/en/fatwa/(\d+)/', path) if isinstance(path, str) else None
+                if not path_match:
+                    continue
+                title = clean_html(source_row.get('title') or '')
+                text = clean_html(source_row.get('fatwa') or '')
+                if not title or not text:
+                    continue
+                fatwa_id = path_match.group(1)
+                retrieval = (1.0 if mode == 'advanced' else 0.65)
+                retrieval *= 1.0 / (1.0 + 0.12 * variant_index)
+                retrieval *= 1.0 / math.log2(rank + 2)
+                candidate = candidates.get(fatwa_id)
+                if candidate is None:
+                    candidate = {
+                        'title': title, 'text': text,
+                        'scholar': clean_html(source_row.get('scholar') or '') or 'Not specified',
+                        'url': urllib.parse.urljoin(BASE, path), 'id': fatwa_id,
+                        '_retrieval_score': 0.0,
+                    }
+                    candidates[fatwa_id] = candidate
+                candidate['_retrieval_score'] += retrieval
+
+    if errors == len(jobs):
         raise RuntimeError('All al-fatawa search requests failed')
-    # Deduplicate same fatwa ID and exact text across search variants.
-    seen_ids, seen_text = set(), set()
-    unique = []
-    for row in all_rows:
-        normalized = re.sub(r'\s+', ' ', row['text'].casefold()).strip()
-        if row['id'] in seen_ids or normalized in seen_text:
-            continue
-        seen_ids.add(row['id']); seen_text.add(normalized)
-        unique.append(row)
-    ranked = sorted(unique, key=lambda row: score_result(row, query), reverse=True)
-    return [row for row in ranked if score_result(row, query) > 0][:10]
+
+    # Collapse duplicate texts as well as duplicate IDs, retaining the stronger
+    # source-order signal if a record appeared in several search variants.
+    unique_by_text = {}
+    for candidate in candidates.values():
+        normalized = re.sub(r'\s+', ' ', candidate['text'].casefold()).strip()
+        existing = unique_by_text.get(normalized)
+        if existing is None or candidate['_retrieval_score'] > existing['_retrieval_score']:
+            unique_by_text[normalized] = candidate
+    unique = list(unique_by_text.values())
+    idf = _idf_weights(unique)
+
+    def combined_score(item):
+        scores = [score_result(item, variant, idf) for variant in variants]
+        # Keep intent-bearing rewrites strong; topic-only expansions (e.g. just
+        # "wudu limbs") widen recall but must not outrank an actual answer.
+        focused = []
+        for score, variant in zip(scores, variants):
+            if variant == query:
+                weight = 1.0
+            else:
+                variant_terms = set(_query_terms(variant))
+                if variant_terms & (INTENT_TERMS | {'meaning', 'definition', 'concept'}):
+                    weight = 1.0
+                elif len(variant_terms) >= 2:
+                    weight = 0.62
+                else:
+                    weight = 0.45
+            focused.append(score * weight)
+        return max(focused)
+
+    ranked = sorted(unique, key=combined_score, reverse=True)
+    return [item for item in ranked if combined_score(item) > 0][:10]
 
 def split_text(text, size=3500):
     chunks = []

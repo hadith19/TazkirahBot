@@ -46,13 +46,20 @@ class HelpPanelTests(unittest.IsolatedAsyncioTestCase):
         long = 'word ' * 900
         view = commands.QuranLayout(1, 1, 1, 'Saheeh International', [(1, long)])
         first = view.embed().description
+        self.assertTrue(first.startswith('# Al-Fatihah (1:1)'))
+        self.assertIn('> 1. ', first)
         self.assertFalse(view.next_btn.disabled)
+        pages = view.pages()
         interaction = SimpleNamespace(response=SimpleNamespace(edit_message=AsyncMock()))
         await view.next_page(interaction)
         second = interaction.response.edit_message.await_args.kwargs['embed'].description
         self.assertTrue(view.next_btn.disabled)
-        self.assertEqual(' '.join((first + ' ' + second).split()), ' '.join(('**1**  ' + long).split()))
-        self.assertIn('Page 2 of 2', interaction.response.edit_message.await_args.kwargs['embed'].footer.text)
+        self.assertIn('> 1. ', second)
+        rendered_pages = [first.split('\n\n', 1)[1], second.split('\n\n', 1)[1]]
+        self.assertEqual(rendered_pages, pages)
+        parts = [line.removeprefix('> 1. ') for page in rendered_pages for line in page.splitlines()]
+        self.assertEqual(' '.join(' '.join(parts).split()), ' '.join(long.split()))
+        self.assertIn('Page 2/2', interaction.response.edit_message.await_args.kwargs['embed'].footer.text)
 
     async def test_custom_icon_and_button(self):
         self.assertTrue(icon('book').startswith('<:'))

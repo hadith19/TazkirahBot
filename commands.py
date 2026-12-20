@@ -47,6 +47,20 @@ TAFSIR_AR_CLOUD = {"Al-Muyassar": "ar.muyassar", "Al-Jalalayn": "ar.jalalayn", "
     "Ibn Abbas (Tanwir)": "ar.miqbas", "Al-Waseet": "ar.waseet", "Al-Baghawi": "ar.baghawi"}
 TAFSIR_AR_IBNKATHIR_ID = 14
 TAFSIR_EN_NAMES = ["Ibn Kathir", "Maarif Ul Quran", "Tazkirul Quran"]
+TAFSIR_EN_VALUES = {
+    "en.ibnkathir": "Ibn Kathir",
+    "en.maarif": "Maarif Ul Quran",
+    "en.tazkirul": "Tazkirul Quran",
+}
+TAFSIR_OPTIONS = [
+    ("Al-Muyassar (Arabic)", "ar.muyassar"), ("Al-Jalalayn (Arabic)", "ar.jalalayn"),
+    ("Al-Qurtubi (Arabic)", "ar.qurtubi"), ("Ibn Abbas / Tanwir (Arabic)", "ar.miqbas"),
+    ("Al-Waseet (Arabic)", "ar.waseet"), ("Al-Baghawi (Arabic)", "ar.baghawi"),
+    ("Ibn Kathir (Arabic)", "ar.ibnkathir"),
+    ("Ibn Kathir (English)", "en.ibnkathir"),
+    ("Maarif Ul Quran (English)", "en.maarif"),
+    ("Tazkirul Quran (English)", "en.tazkirul"),
+]
 
 def fetch_hadith(coll, num, edition=None):
     key = HMAP.get(coll.lower())
@@ -65,6 +79,87 @@ def parse_qref(q):
     en = int(en) if en else st
     if s < 1 or s > 114: return 0, 0, 0
     return s, st, min(en, st + 9)
+
+
+def _blockquote(text):
+    lines = str(text or '').splitlines() or ['Text unavailable.']
+    return '\n'.join(f'> {line}' if line else '>' for line in lines)
+
+
+def _quote_verses(verses):
+    lines = []
+    for number, text in verses:
+        parts = str(text or '').splitlines() or ['Text unavailable.']
+        lines.append(f'> {number}. {parts[0]}')
+        lines.extend(f'> {part}' for part in parts[1:])
+    return '\n'.join(lines)
+
+
+def _quran_reference(surah, start, end):
+    verses = str(start) if start == end else f'{start}–{end}'
+    return f'{surah}:{verses}'
+
+
+def _copy_payload(heading, body, limit=1820):
+    payload = f'# {heading}\n\n{body}'
+    if len(payload) > limit:
+        prefix = payload[:limit - 8].rsplit(' ', 1)[0].rstrip()
+        payload = prefix + '\n> …'
+    return add_note(payload)
+
+
+def _quran_pages(verses, limit=3400):
+    """Format verses as blockquotes and paginate without dropping verse text."""
+    lines = []
+    for number, text in verses:
+        remaining = re.sub(r'\s+', ' ', str(text or '')).strip()
+        prefix = f'> {number}. '
+        if not remaining:
+            lines.append(prefix + 'Text unavailable.')
+            continue
+        while remaining:
+            room = max(1, limit - len(prefix))
+            if len(remaining) <= room:
+                chunk, remaining = remaining, ''
+            else:
+                cut = remaining.rfind(' ', 0, room + 1)
+                if cut < room // 2:
+                    cut = room
+                chunk, remaining = remaining[:cut].rstrip(), remaining[cut:].lstrip()
+            lines.append(prefix + chunk)
+
+    if not lines:
+        lines = ['> Translation unavailable.']
+    pages, current = [], ''
+    for line in lines:
+        if current and len(current) + len(line) + 1 > limit:
+            pages.append(current)
+            current = line
+        else:
+            current = f'{current}\n{line}' if current else line
+    if current:
+        pages.append(current)
+    return pages
+
+
+def _split_tafsir_text(text, size=1750):
+    text = str(text or '').replace('\r\n', '\n').replace('\r', '\n')
+    text = re.sub(r'[ \t]+\n', '\n', text)
+    text = re.sub(r'\n{3,}', '\n\n', text).strip()
+    chunks = []
+    while len(text) > size:
+        cut = text.rfind('\n\n', 0, size + 1)
+        if cut < size // 2:
+            cut = text.rfind('\n', 0, size + 1)
+        if cut < size // 2:
+            cut = text.rfind(' ', 0, size + 1)
+        if cut < size // 2:
+            cut = size
+        chunks.append(text[:cut].strip())
+        text = text[cut:].strip()
+    if text:
+        chunks.append(text)
+    return chunks or ['Tafsir unavailable.']
 
 # ═══════ TAFSIR ═══════
 def fetch_tafsir_ar_cloud(surah, ayah, edition_key):
@@ -87,111 +182,110 @@ def fetch_tafsir_en(surah, ayah):
         for t in d.get("tafsirs", []):
             author = t.get("author", "Unknown"); content = t.get("content", "")
             if content:
-                content = re.sub(r'^#{1,6}\s+', '**', content)
-                content = re.sub(r'\n#{1,6}\s+', '\n**', content)
+                content = re.sub(r'(?m)^#{1,6}\s+(.+?)\s*$', r'**\1**', content)
                 result[author] = content
         return result
     return {}
 
+
+def fetch_tafsir_edition(surah, ayah, edition_value):
+    """Load a selected tafsir edition and return (display name, language, text)."""
+    if edition_value in TAFSIR_EN_VALUES:
+        name = TAFSIR_EN_VALUES[edition_value]
+        data = fetch_tafsir_en(surah, ayah) or {}
+        text = data.get(name)
+        return (name, 'en', text) if text else None
+    if edition_value == 'ar.ibnkathir':
+        text = fetch_tafsir_ar_ibnkathir(surah, ayah)
+        return ('Ibn Kathir', 'ar', text) if text else None
+    name = next((name for name, key in TAFSIR_AR_CLOUD.items() if key == edition_value), None)
+    if not name:
+        return None
+    text = fetch_tafsir_ar_cloud(surah, ayah, edition_value)
+    return (name, 'ar', text) if text else None
+
+
 class TafsirView(discord.ui.View):
-    def __init__(self, surah, ayah, edition_name, lang, pages):
+    """Tafsir embed with an edition dropdown and pagination controls underneath."""
+    def __init__(self, surah, ayah, edition_name, lang, pages, edition_value):
         super().__init__(timeout=600)
-        self.surah = surah; self.ayah = ayah; self.edition_name = edition_name; self.lang = lang
-        self.pages = pages; self.page = 0; self.total = len(pages)
-        self.prev_btn = discord.ui.Button(label="◀", style=discord.ButtonStyle.secondary, row=0, disabled=True)
-        self.page_btn = discord.ui.Button(label=f"1/{self.total}", style=discord.ButtonStyle.primary, row=0, disabled=self.total <= 1)
-        self.next_btn = discord.ui.Button(label="▶", style=discord.ButtonStyle.secondary, row=0, disabled=self.total <= 1)
-        self.prev_btn.callback = self.on_prev; self.next_btn.callback = self.on_next
-        self.add_item(self.prev_btn); self.add_item(self.page_btn); self.add_item(self.next_btn)
+        self.surah, self.ayah = surah, ayah
+        self.edition_name, self.lang = edition_name, lang
+        self.edition_value = edition_value
+        self.pages, self.page = pages, 0
+        self.edition_select = discord.ui.Select(
+            placeholder='Choose a tafsir edition', row=0,
+            options=[discord.SelectOption(label=label, value=value, default=value == edition_value)
+                     for label, value in TAFSIR_OPTIONS])
+        self.edition_select.callback = self.on_edition
+        self.prev_btn = discord.ui.Button(label='Previous', emoji=m.pe('previous') or '‹',
+                                           style=discord.ButtonStyle.secondary, row=1)
+        self.page_btn = discord.ui.Button(label='1/1', style=discord.ButtonStyle.primary,
+                                            row=1, disabled=True)
+        self.next_btn = discord.ui.Button(label='Next', emoji=m.pe('next') or '›',
+                                           style=discord.ButtonStyle.secondary, row=1)
+        self.prev_btn.callback, self.next_btn.callback = self.on_prev, self.on_next
+        self.add_item(self.edition_select)
+        self.add_item(self.prev_btn)
+        self.add_item(self.page_btn)
+        self.add_item(self.next_btn)
+        self._update_buttons()
 
-    async def update_message(self, i):
-        sn = m.SNAMES.get(self.surah, str(self.surah))
-        lang_label = "Arabic" if self.lang == "ar" else "English"
-        emb = FeedbackEmbed(title=f"Quran tafsir • {self.edition_name} ({lang_label})", description=self.pages[self.page],
-            colour=m.BROWN if self.lang == "ar" else m.BLUE)
-        emb.set_footer(text=f"Surah {sn} ({self.surah}:{self.ayah}) • Page {self.page + 1}/{self.total}")
-        self.page_btn.label = f"{self.page + 1}/{self.total}"
-        self.prev_btn.disabled = (self.page == 0); self.next_btn.disabled = (self.page >= self.total - 1)
-        await i.response.edit_message(embed=emb, view=self)
+    def _update_buttons(self):
+        total = len(self.pages)
+        self.prev_btn.disabled = self.page == 0
+        self.next_btn.disabled = self.page >= total - 1
+        self.page_btn.label = f'{self.page + 1}/{total}'
+        self.page_btn.disabled = total <= 1
 
-    async def on_prev(self, i: discord.Interaction):
-        if self.page > 0: self.page -= 1
-        await self.update_message(i)
+    def embed(self):
+        surah_name = m.SNAMES.get(self.surah, str(self.surah))
+        language = 'Arabic' if self.lang == 'ar' else 'English'
+        description = (f'# Tafsir — {surah_name} ({self.surah}:{self.ayah})\n\n'
+                       f'**{self.edition_name} · {language}**\n\n'
+                       f'{_blockquote(self.pages[self.page])}')
+        emb = FeedbackEmbed(description=description, colour=m.GOLD)
+        emb.set_footer(text=f'{self.edition_name} • Part {self.page + 1}/{len(self.pages)}')
+        return emb
 
-    async def on_next(self, i: discord.Interaction):
-        if self.page < self.total - 1: self.page += 1
-        await self.update_message(i)
+    async def on_edition(self, interaction):
+        edition_value = self.edition_select.values[0]
+        await interaction.response.defer()
+        result = await asyncio.to_thread(fetch_tafsir_edition, self.surah, self.ayah, edition_value)
+        if not result:
+            return await interaction.followup.send(add_note('That tafsir edition is unavailable for this ayah.'),
+                                                   ephemeral=True)
+        self.edition_name, self.lang, text = result
+        self.edition_value = edition_value
+        self.pages, self.page = _split_tafsir_text(text), 0
+        for option in self.edition_select.options:
+            option.default = option.value == edition_value
+        self._update_buttons()
+        await interaction.edit_original_response(embed=self.embed(), view=self)
+
+    async def update_message(self, interaction):
+        self._update_buttons()
+        await interaction.response.edit_message(embed=self.embed(), view=self)
+
+    async def on_prev(self, interaction):
+        self.page = max(0, self.page - 1)
+        await self.update_message(interaction)
+
+    async def on_next(self, interaction):
+        self.page = min(len(self.pages) - 1, self.page + 1)
+        await self.update_message(interaction)
 
 # ═══════ QURAN ═══════
-class QuranView(discord.ui.View):
-    def __init__(self, surah, start_ayah, end_ayah, current_ed, verses_data):
-        super().__init__(timeout=600)
-        self.surah = surah; self.start = start_ayah; self.end = end_ayah
-        self.edition = current_ed; self.verses = verses_data
-        opts = [discord.SelectOption(label=name, value=name, default=(name == current_ed)) for name in TRANSLATIONS]
-        self.trans = discord.ui.Select(placeholder="Choose a translation", options=opts[:25], row=0)
-        self.trans.callback = self.on_trans; self.add_item(self.trans)
-        rec_opts = [discord.SelectOption(label=name, value=name) for name in m.RECITERS]
-        self.listen = discord.ui.Select(placeholder="Choose a reciter", options=rec_opts[:25], row=1)
-        self.listen.callback = self.on_listen; self.add_item(self.listen)
-
-    @discord.ui.button(label="Arabic", emoji=m.pe("language") or "文", style=discord.ButtonStyle.secondary, row=2)
-    async def arabic(self, i: discord.Interaction, btn):
-        await i.response.defer(ephemeral=True)
-        verses = await asyncio.get_event_loop().run_in_executor(None, fetch_quran_arabic_fast, self.surah, self.start, self.end)
-        sn = m.SNAMES.get(self.surah, str(self.surah))
-        txt = chr(10).join(f"**{v}.** {t}" for v, t in verses)[:4096] if verses else "Arabic unavailable"
-        emb = FeedbackEmbed(title=f"Arabic Quran • {sn} ({self.surah}:{self.start}-{self.end})", description=txt, colour=m.GOLD)
-        await i.followup.send(embed=emb, ephemeral=True)
-
-    @discord.ui.button(label="Copy", emoji=m.pe("copy") or "▣", style=discord.ButtonStyle.secondary, row=2)
-    async def copy(self, i: discord.Interaction, btn):
-        sn = m.SNAMES.get(self.surah, str(self.surah))
-        lines = [f"Surah {sn} ({self.surah}:{self.start}-{self.end}) — {self.edition}"]
-        for v, t in self.verses: lines.append(f"{v}. {t}")
-        await i.response.send_message(f"```{chr(10).join(lines)[:1900]}```", ephemeral=True)
-
-    async def on_trans(self, i: discord.Interaction):
-        await i.response.defer()
-        name = self.trans.values[0]; ed = TRANSLATIONS[name]; self.edition = name
-        verses = fetch_quran(self.surah, self.start, self.end, ed); self.verses = verses
-        sn = m.SNAMES.get(self.surah, str(self.surah))
-        txt = chr(10).join(f"**{v}.** {t}" for v, t in verses)[:4096]
-        emb = FeedbackEmbed(title=f"{m.e('quran')} Surah {sn} ({self.surah}:{self.start}-{self.end})", description=txt, colour=m.TEAL)
-        emb.set_footer(text=f"Translation: {name}")
-        for o in self.trans.options: o.default = (o.value == name)
-        await i.message.edit(embed=emb, view=self)
-
-    async def on_listen(self, i: discord.Interaction):
-        name = self.listen.values[0]; await i.response.defer()
-        sn = m.SNAMES.get(self.surah, str(self.surah))
-        merged = io.BytesIO(); count = 0
-        for v in range(self.start, self.end + 1):
-            url = make_audio_url(name, self.surah, v)
-            try:
-                data = await asyncio.to_thread(m.http_get, url, raw=True)
-                if data and len(data) > 100:
-                    if merged.tell() + len(data) > m._MAX_MERGE_BYTES: break
-                    merged.write(data.rstrip(b'\x00\x55\x00\x00')); count += 1
-                    del data
-            except: pass
-        if count > 0:
-            merged.seek(0)
-            fname = f"{self.surah:03d}{self.start:03d}-{self.end:03d}.mp3" if self.start != self.end else f"{self.surah:03d}{self.start:03d}.mp3"
-            fl = discord.File(merged, fname)
-            emb = FeedbackEmbed(title=f"{m.e('mic')} {name}", description=f"Surah {sn} ({self.surah}:{self.start}-{self.end})", colour=m.PURPLE)
-            emb.set_footer(text=f"EveryAyah.com • {count} ayah(s) merged")
-            await i.followup.send(embed=emb, file=fl)
-        else:
-            await i.followup.send(embed=FeedbackEmbed(title=f"{m.e('mic')} {name}", description="Audio unavailable.", colour=m.RED))
-        merged.close()
-
 class QuranLayout(discord.ui.View):
-    """Quran reader embed with translation/reciter selectors and controls below it."""
+    """Quran embed with translation/reciter dropdowns and controls below it."""
     def __init__(self, surah, start_ayah, end_ayah, current_ed, verses_data):
         super().__init__(timeout=600)
         self.surah, self.start, self.end = surah, start_ayah, end_ayah
-        self.edition, self.verses = current_ed, verses_data
+        self.edition = current_ed
+        self.translation_verses = list(verses_data)
+        self.verses = self.translation_verses
+        self.arabic_verses = None
+        self.showing_arabic = False
         self.page = 0
         self.trans = discord.ui.Select(placeholder='Translation', row=0, options=[
             discord.SelectOption(label=name, value=name, default=name == current_ed)
@@ -215,18 +309,7 @@ class QuranLayout(discord.ui.View):
         self.update_page_state()
 
     def pages(self):
-        text = '\n\n'.join(f'**{verse}**  {translation}' for verse, translation in self.verses)
-        result = []
-        while len(text) > 3400:
-            cut = text.rfind('\n\n', 0, 3400)
-            if cut < 500:
-                cut = text.rfind(' ', 0, 3400)
-            if cut < 100:
-                cut = 3400
-            result.append(text[:cut])
-            text = text[cut:].lstrip()
-        result.append(text or 'Translation unavailable.')
-        return result
+        return _quran_pages(self.verses)
 
     def update_page_state(self):
         pages = self.pages()
@@ -238,11 +321,12 @@ class QuranLayout(discord.ui.View):
     def embed(self):
         pages = self.update_page_state()
         name = m.SNAMES.get(self.surah, str(self.surah))
-        emb = FeedbackEmbed(title=f"{m.e('quran')} {name}", description=pages[self.page], colour=m.GOLD)
-        emb.add_field(name=f"{m.e('info')} Reference",
-                      value=f"Surah {self.surah} • Ayahs {self.start}–{self.end}", inline=True)
-        emb.add_field(name=f"{m.e('book')} Translation", value=self.edition[:1024], inline=True)
-        emb.set_footer(text=f"Page {self.page + 1} of {len(pages)} • Change translation or reciter below")
+        reference = _quran_reference(self.surah, self.start, self.end)
+        heading = f'# {name} ({reference})'
+        description = f'{heading}\n\n{pages[self.page]}'
+        emb = FeedbackEmbed(description=description, colour=m.GOLD)
+        language = 'Arabic' if self.showing_arabic else f'Translation: {self.edition}'
+        emb.set_footer(text=f'{language} • Page {self.page + 1}/{len(pages)}')
         return emb
 
     async def previous_page(self, interaction):
@@ -250,23 +334,34 @@ class QuranLayout(discord.ui.View):
         await interaction.response.edit_message(embed=self.embed(), view=self)
 
     async def next_page(self, interaction):
-        self.page += 1
+        self.page = min(len(self.pages()) - 1, self.page + 1)
         await interaction.response.edit_message(embed=self.embed(), view=self)
 
     async def arabic(self, interaction):
-        await interaction.response.defer(ephemeral=True)
+        if self.showing_arabic:
+            self.showing_arabic = False
+            self.verses = self.translation_verses
+            self.arabic_btn.label = 'Arabic'
+            self.page = 0
+            return await interaction.response.edit_message(embed=self.embed(), view=self)
+
+        await interaction.response.defer()
         verses = await asyncio.to_thread(fetch_quran_arabic_fast, self.surah, self.start, self.end)
-        name = m.SNAMES.get(self.surah, str(self.surah))
-        text = '\n'.join(f'**{verse}.** {arabic}' for verse, arabic in verses) if verses else 'Arabic is unavailable right now.'
-        emb = FeedbackEmbed(title=f"{m.e('language')} Arabic • {name}", description=text[:3900], colour=m.GOLD)
-        emb.set_footer(text=f"Surah {self.surah} • Ayahs {self.start}–{self.end}")
-        await interaction.followup.send(embed=emb, ephemeral=True)
+        if not verses:
+            return await interaction.followup.send(add_note('Arabic is unavailable right now.'), ephemeral=True)
+        self.arabic_verses = list(verses)
+        self.verses = self.arabic_verses
+        self.showing_arabic = True
+        self.arabic_btn.label = 'Translation'
+        self.page = 0
+        await interaction.edit_original_response(embed=self.embed(), view=self)
 
     async def copy(self, interaction):
         name = m.SNAMES.get(self.surah, str(self.surah))
-        lines = [f'Surah {name} ({self.surah}:{self.start}-{self.end}) — {self.edition}']
-        lines.extend(f'{verse}. {text}' for verse, text in self.verses)
-        await interaction.response.send_message(add_note(f"```{chr(10).join(lines)[:1800]}```"), ephemeral=True)
+        reference = _quran_reference(self.surah, self.start, self.end)
+        body = _quote_verses(self.verses)
+        payload = _copy_payload(f'{name} ({reference})', body)
+        await interaction.response.send_message(payload, ephemeral=True)
 
     async def on_trans(self, interaction):
         name = self.trans.values[0]
@@ -274,71 +369,124 @@ class QuranLayout(discord.ui.View):
         verses = await asyncio.to_thread(fetch_quran, self.surah, self.start, self.end, TRANSLATIONS[name])
         if not verses:
             return await interaction.followup.send(add_note('Translation is unavailable. Please try again.'), ephemeral=True)
-        self.edition, self.verses, self.page = name, verses, 0
+        self.edition = name
+        self.translation_verses = list(verses)
+        self.verses = self.translation_verses
+        self.showing_arabic = False
+        self.arabic_btn.label = 'Arabic'
+        self.page = 0
         for option in self.trans.options:
             option.default = option.value == name
         await interaction.edit_original_response(embed=self.embed(), view=self)
 
     async def on_listen(self, interaction):
-        # Reuse the existing audio path; controls remain in a standard View row.
-        await QuranView.on_listen(self, interaction)
+        name = self.listen.values[0]
+        await interaction.response.defer()
+        surah_name = m.SNAMES.get(self.surah, str(self.surah))
+        merged = io.BytesIO()
+        count = 0
+        for verse in range(self.start, self.end + 1):
+            url = make_audio_url(name, self.surah, verse)
+            try:
+                data = await asyncio.to_thread(m.http_get, url, raw=True)
+                if data and len(data) > 100:
+                    if merged.tell() + len(data) > m._MAX_MERGE_BYTES:
+                        break
+                    merged.write(data.rstrip(b'\x00\x55\x00\x00'))
+                    count += 1
+            except Exception:
+                log.exception('Could not download Quran audio segment')
+        if not count:
+            return await interaction.followup.send(add_note('Audio is unavailable right now.'), ephemeral=True)
+        merged.seek(0)
+        filename = (f'{self.surah:03d}{self.start:03d}-{self.end:03d}.mp3'
+                    if self.start != self.end else f'{self.surah:03d}{self.start:03d}.mp3')
+        file = discord.File(merged, filename)
+        embed = FeedbackEmbed(title=f'{m.e("mic")} {name}',
+                              description=f'Surah {surah_name} ({_quran_reference(self.surah, self.start, self.end)})',
+                              colour=m.GOLD)
+        embed.set_footer(text=f'EveryAyah.com • {count} ayah(s) merged')
+        await interaction.followup.send(embed=embed, file=file)
+        merged.close()
 
-class HadithView(discord.ui.View):
-    def __init__(self, coll, num, hd):
-        super().__init__(timeout=300)
-        self.coll = coll; self.num = num; self.hd = hd
-
-    @discord.ui.button(label="Arabic", emoji=m.pe("language") or "文", style=discord.ButtonStyle.secondary)
-    async def arabic(self, i: discord.Interaction, btn):
-        await i.response.defer(ephemeral=True)
-        key = HMAP.get(self.coll, ""); ar_ed = key.replace("eng-", "ara-")
-        d = await asyncio.get_event_loop().run_in_executor(None, fetch_hadith, self.coll, self.num, ar_ed)
-        if not d: return await i.followup.send(f"{m.e('cross')} Arabic not available.", ephemeral=True)
-        emb = FeedbackEmbed(title=f"Arabic hadith • {d['book']}", description=d["text"][:4096], colour=m.GOLD)
-        emb.set_footer(text=f"Hadith #{d['num']}")
-        await i.followup.send(embed=emb, ephemeral=True)
-
-    @discord.ui.button(label="Copy", emoji=m.pe("copy") or "▣", style=discord.ButtonStyle.secondary)
-    async def copy(self, i: discord.Interaction, btn):
-        txt = f"**{self.hd['book']}** — Hadith #{self.hd['num']}\n\n{self.hd['text']}\n\nGrading: {self.hd['grades']}"
-        await i.response.send_message(f"```{txt[:1900]}```", ephemeral=True)
 
 class HadithLayout(discord.ui.View):
-    """Hadith embed with gold controls attached underneath as a standard View."""
+    """Hadith embed with a collection dropdown and action buttons below it."""
     def __init__(self, coll, num, hd):
         super().__init__(timeout=300)
-        self.coll, self.num, self.hd = coll, num, hd
+        self.coll, self.num, self.hd = coll.lower(), num, hd
+        self.arabic_hd = None
+        self.showing_arabic = False
+        self.collection_select = discord.ui.Select(
+            placeholder='Hadith collection', row=0,
+            options=[discord.SelectOption(label=name, value=value, default=value == self.coll)
+                     for name, value in (("Bukhari", "bukhari"), ("Muslim", "muslim"),
+                                         ("Abu Dawud", "abudawud"), ("Tirmidhi", "tirmidhi"),
+                                         ("An-Nasa'i", "nasai"), ("Ibn Majah", "ibnmajah"),
+                                         ("Malik", "malik"), ("An-Nawawi", "nawawi"))])
+        self.collection_select.callback = self.on_collection
         self.arabic_btn = discord.ui.Button(label='Arabic', emoji=m.pe('language') or '文',
-                                             style=discord.ButtonStyle.secondary, row=0)
+                                             style=discord.ButtonStyle.secondary, row=1)
         self.copy_btn = discord.ui.Button(label='Copy', emoji=m.pe('copy') or '▣',
-                                           style=discord.ButtonStyle.secondary, row=0)
+                                           style=discord.ButtonStyle.secondary, row=1)
         self.arabic_btn.callback, self.copy_btn.callback = self.arabic, self.copy
+        self.add_item(self.collection_select)
         self.add_item(self.arabic_btn)
         self.add_item(self.copy_btn)
 
     def embed(self):
-        emb = FeedbackEmbed(title=f"{m.e('book')} {self.hd['book'] or 'Hadith'}",
-                            description=self.hd['text'][:3800], colour=m.GOLD)
-        emb.add_field(name=f"{m.e('info')} Reference", value=f"Hadith #{self.hd['num']}", inline=True)
-        emb.add_field(name=f"{m.e('shield')} Grading", value=self.hd['grades'][:1024] or 'Not provided', inline=True)
-        emb.set_footer(text='Fawaz Ahmed Hadith API • Arabic and copy buttons are below')
+        current = self.arabic_hd if self.showing_arabic and self.arabic_hd else self.hd
+        book = current.get('book') or 'Hadith'
+        heading = f"# {book} — Hadith #{current['num']}"
+        description = f"{heading}\n\n{_blockquote(current.get('text', '')[:3600])}"
+        emb = FeedbackEmbed(description=description, colour=m.GOLD)
+        if self.coll not in {'bukhari', 'muslim'}:
+            grading = str(self.hd.get('grades') or '').strip() or 'No grading supplied by the source.'
+            emb.add_field(name=f"{m.e('shield')} Grading", value=grading[:1024], inline=False)
+        language = 'Arabic' if self.showing_arabic else 'English'
+        emb.set_footer(text=f'{language} • Choose a collection or action below')
         return emb
 
+    async def on_collection(self, interaction):
+        selected = self.collection_select.values[0]
+        await interaction.response.defer()
+        data = await asyncio.to_thread(fetch_hadith, selected, self.num)
+        if not data or not str(data.get('text') or '').strip():
+            for option in self.collection_select.options:
+                option.default = option.value == self.coll
+            return await interaction.followup.send(
+                add_note(f"Hadith #{self.num} is unavailable in that collection."), ephemeral=True)
+        self.coll, self.hd = selected, data
+        self.num = int(data['num'])
+        self.arabic_hd = None
+        self.showing_arabic = False
+        self.arabic_btn.label = 'Arabic'
+        for option in self.collection_select.options:
+            option.default = option.value == selected
+        await interaction.edit_original_response(embed=self.embed(), view=self)
+
     async def arabic(self, interaction):
-        await interaction.response.defer(ephemeral=True)
+        if self.showing_arabic:
+            self.showing_arabic = False
+            self.arabic_btn.label = 'Arabic'
+            return await interaction.response.edit_message(embed=self.embed(), view=self)
+
+        await interaction.response.defer()
         edition = HMAP.get(self.coll, '').replace('eng-', 'ara-')
         data = await asyncio.to_thread(fetch_hadith, self.coll, self.num, edition)
-        if not data:
-            return await interaction.followup.send(add_note(f"{m.e('cross')} Arabic is unavailable."), ephemeral=True)
-        emb = FeedbackEmbed(title=f"{m.e('language')} Arabic • {data['book']}",
-                            description=data['text'][:3900], colour=m.GOLD)
-        emb.set_footer(text=f"Hadith #{data['num']}")
-        await interaction.followup.send(embed=emb, ephemeral=True)
+        if not data or not str(data.get('text') or '').strip():
+            return await interaction.followup.send(add_note('Arabic is unavailable right now.'), ephemeral=True)
+        self.arabic_hd = data
+        self.showing_arabic = True
+        self.arabic_btn.label = 'English'
+        await interaction.edit_original_response(embed=self.embed(), view=self)
 
     async def copy(self, interaction):
-        text = (f"{self.hd['book']} — Hadith #{self.hd['num']}\n\n{self.hd['text']}\n\n"
-                f"Grading: {self.hd['grades']}")
-        await interaction.response.send_message(add_note(f"```{text[:1750]}```"), ephemeral=True)
+        current = self.arabic_hd if self.showing_arabic and self.arabic_hd else self.hd
+        heading = f"{current.get('book') or 'Hadith'} — Hadith #{current['num']}"
+        payload = _copy_payload(heading, _quote_verses([(1, current.get('text', ''))]))
+        await interaction.response.send_message(payload, ephemeral=True)
+
 
 # ═══════ RANDOM HADITH ═══════
 BUKH_MAX = 7563  # Sahih al-Bukhari total hadiths (all Sahih)
@@ -1049,91 +1197,66 @@ def setup_commands(bot):
         await i.followup.send(embed=view.embed(), view=view, allowed_mentions=discord.AllowedMentions.none())
 
     # ─── TAFSIR ───
+    def prefix_tafsir_value(value):
+        normalized = re.sub(r'[_-]+', ' ', value.casefold()).strip()
+        if normalized in {'en', 'eng', 'english', 'ibn kathir', 'ibn kathir english'}:
+            return 'en.ibnkathir'
+        if 'ibn kathir' in normalized and 'arabic' in normalized:
+            return 'ar.ibnkathir'
+        for key, edition_value in TAFSIR_AR_CLOUD.items():
+            if key.casefold() in normalized or edition_value.casefold() in value.casefold():
+                return edition_value
+        for edition_value, name in TAFSIR_EN_VALUES.items():
+            if name.casefold() in normalized:
+                return edition_value
+        if 'ibn' in normalized or 'kathir' in normalized:
+            return 'en.ibnkathir'
+        return 'ar.muyassar'
+
     @bot.command(name="tafsir")
     async def p_taf(ctx, *, q=""):
-        p = q.strip().split()
-        if len(p) < 2 or not p[1].isdigit():
-            return await ctx.send(embed=FeedbackEmbed(title=f"{m.e('book')} Tafsir",
-                description="`!tafsir 2 255`\n`!tafsir 2 255 al-jalalayn`\n`!tafsir 2 255 ibn-kathir`\n`!tafsir 2 255 en`", colour=m.BROWN)
-                .add_field(name=f"{m.e('sparkle')} Arabic", value=", ".join(TAFSIR_AR_CLOUD.keys()) + ", Ibn Kathir (Arabic)", inline=False)
-                .add_field(name=f"{m.e('star')} English", value="Ibn Kathir, Maarif Ul Quran, Tazkirul Quran", inline=False))
-        s, a = int(p[0]), int(p[1]); sn = m.SNAMES.get(s, str(s))
-        edition_input = " ".join(p[2:]).lower() if len(p) > 2 else "al-muyassar"
-        if edition_input in ["en", "eng", "english", "ibn kathir", "ibn-kathir", "ibn_kathir"]:
-            ak = await ack(ctx, f"Fetching English tafsir for {sn} {s}:{a}...")
-            en_data = await asyncio.get_event_loop().run_in_executor(None, fetch_tafsir_en, s, a)
-            try: await ak.delete()
-            except: pass
-            if not en_data: return await ctx.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Not available", colour=m.RED))
-            chosen = next((n for n in TAFSIR_EN_NAMES if edition_input in n.lower().replace(" ", "")), "Ibn Kathir")
-            text = en_data.get(chosen, "")
-            if not text: return await ctx.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Not found", colour=m.RED))
-            pages = [text[i:i + 1900] for i in range(0, len(text), 1900)]
-            emb = FeedbackEmbed(title=f"{chosen} • English", description=pages[0], colour=m.BLUE)
-            emb.set_footer(text=f"Surah {sn} ({s}:{a}) • Page 1/{len(pages)}")
-            return await ctx.send(embed=emb, view=TafsirView(s, a, chosen, "en", pages) if len(pages) > 1 else None)
-        if "kathir" in edition_input or "ibn" in edition_input:
-            ak = await ack(ctx, f"Fetching Ibn Kathir (Arabic) for {sn} {s}:{a}...")
-            text = await asyncio.get_event_loop().run_in_executor(None, fetch_tafsir_ar_ibnkathir, s, a)
-            try: await ak.delete()
-            except: pass
-            if not text: return await ctx.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Not available", colour=m.RED))
-            pages = [text[i:i + 1900] for i in range(0, len(text), 1900)]
-            emb = FeedbackEmbed(title="Ibn Kathir • Arabic", description=pages[0], colour=m.BROWN)
-            emb.set_footer(text=f"Surah {sn} ({s}:{a}) • Page 1/{len(pages)}")
-            return await ctx.send(embed=emb, view=TafsirView(s, a, "Ibn Kathir (Arabic)", "ar", pages) if len(pages) > 1 else None)
-        ed_name, ed_key = next(((name, key) for name, key in TAFSIR_AR_CLOUD.items() if edition_input in name.lower() or edition_input in key.lower()), ("Al-Muyassar", "ar.muyassar"))
-        ak = await ack(ctx, f"Fetching {ed_name} for {sn} {s}:{a}...")
-        text = await asyncio.get_event_loop().run_in_executor(None, fetch_tafsir_ar_cloud, s, a, ed_key)
-        try: await ak.delete()
-        except: pass
-        if not text: return await ctx.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Not found", colour=m.RED))
-        pages = [text[i:i + 1900] for i in range(0, len(text), 1900)]
-        emb = FeedbackEmbed(title=f"{ed_name} • Arabic", description=pages[0], colour=m.BROWN)
-        emb.set_footer(text=f"Surah {sn} ({s}:{a}) • Page 1/{len(pages)}")
-        await ctx.send(embed=emb, view=TafsirView(s, a, ed_name, "ar", pages) if len(pages) > 1 else None)
+        parts = q.strip().split()
+        if len(parts) < 2 or not parts[0].isdigit() or not parts[1].isdigit():
+            options = ', '.join(label for label, _ in TAFSIR_OPTIONS)
+            return await ctx.send(embed=FeedbackEmbed(
+                description=f"# Tafsir reader\n\nUse `!tafsir 2 255` or add an edition name.\n\nAvailable editions: {options}",
+                colour=m.GOLD))
+        surah, ayah = int(parts[0]), int(parts[1])
+        if not (1 <= surah <= 114 and 1 <= ayah <= m.ayah_max(surah)):
+            return await ctx.send(add_note('Please use a valid surah and ayah number.'))
+        edition_value = prefix_tafsir_value(' '.join(parts[2:])) if len(parts) > 2 else 'ar.muyassar'
+        selected_label = next(label for label, value in TAFSIR_OPTIONS if value == edition_value)
+        status = await ack(ctx, f"Fetching {selected_label} for {m.SNAMES.get(surah, surah)} {surah}:{ayah}...")
+        result = await asyncio.to_thread(fetch_tafsir_edition, surah, ayah, edition_value)
+        try:
+            await status.delete()
+        except Exception:
+            pass
+        if not result:
+            return await ctx.send(add_note('That tafsir edition is unavailable for this ayah.'))
+        name, lang, text = result
+        view = TafsirView(surah, ayah, name, lang, _split_tafsir_text(text), edition_value)
+        await ctx.send(embed=view.embed(), view=view, allowed_mentions=discord.AllowedMentions.none())
 
-    @bot.tree.command(name="tafsir", description="Read tafsir for a Quran verse")
+    @bot.tree.command(name="tafsir", description="Read and compare tafsir for a Quran verse")
     @m.USER_APP
     @m.DM_CTX
     @app_commands.describe(surah="Surah number (1-114)", ayah="Ayah number", edition="Tafsir edition")
-    @app_commands.choices(edition=[
-        app_commands.Choice(name="Al-Muyassar (Arabic)", value="ar.muyassar"), app_commands.Choice(name="Al-Jalalayn (Arabic)", value="ar.jalalayn"),
-        app_commands.Choice(name="Al-Qurtubi (Arabic)", value="ar.qurtubi"), app_commands.Choice(name="Ibn Abbas / Tanwir (Arabic)", value="ar.miqbas"),
-        app_commands.Choice(name="Al-Waseet (Arabic)", value="ar.waseet"), app_commands.Choice(name="Al-Baghawi (Arabic)", value="ar.baghawi"),
-        app_commands.Choice(name="Ibn Kathir (Arabic)", value="ar.ibnkathir"),
-        app_commands.Choice(name="Ibn Kathir (English)", value="en.ibnkathir"),
-        app_commands.Choice(name="Maarif Ul Quran (English)", value="en.maarif"),
-        app_commands.Choice(name="Tazkirul Quran (English)", value="en.tazkirul"),
-    ])
-    async def s_taf(i: discord.Interaction, surah: int, ayah: int, edition: app_commands.Choice[str] = None):
-        await i.response.defer(); sn = m.SNAMES.get(surah, str(surah))
-        ed_val = edition.value if edition else "ar.muyassar"
-        if ed_val.startswith("en."):
-            en_data = await asyncio.get_event_loop().run_in_executor(None, fetch_tafsir_en, surah, ayah)
-            if not en_data: return await i.followup.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Unavailable", colour=m.RED))
-            chosen = {"ibnkathir": "Ibn Kathir", "maarif": "Maarif Ul Quran", "tazkirul": "Tazkirul Quran"}.get(
-                next(k for k in ["ibnkathir", "maarif", "tazkirul"] if k in ed_val), "Ibn Kathir")
-            text = en_data.get(chosen, "")
-            if not text: return await i.followup.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Not found", colour=m.RED))
-            pages = [text[i:i + 1900] for i in range(0, len(text), 1900)]
-            emb = FeedbackEmbed(title=f"{chosen} • English", description=pages[0], colour=m.BLUE)
-            emb.set_footer(text=f"Surah {sn} ({surah}:{ayah}) • Page 1/{len(pages)}")
-            return await i.followup.send(embed=emb, view=TafsirView(surah, ayah, chosen, "en", pages) if len(pages) > 1 else None)
-        if ed_val == "ar.ibnkathir":
-            text = await asyncio.get_event_loop().run_in_executor(None, fetch_tafsir_ar_ibnkathir, surah, ayah)
-            if not text: return await i.followup.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Unavailable", colour=m.RED))
-            pages = [text[i:i + 1900] for i in range(0, len(text), 1900)]
-            emb = FeedbackEmbed(title="Ibn Kathir • Arabic", description=pages[0], colour=m.BROWN)
-            emb.set_footer(text=f"Surah {sn} ({surah}:{ayah}) • Page 1/{len(pages)}")
-            return await i.followup.send(embed=emb, view=TafsirView(surah, ayah, "Ibn Kathir (Arabic)", "ar", pages) if len(pages) > 1 else None)
-        ed_name = next((name for name, key in TAFSIR_AR_CLOUD.items() if key == ed_val), "Al-Muyassar")
-        text = await asyncio.get_event_loop().run_in_executor(None, fetch_tafsir_ar_cloud, surah, ayah, ed_val)
-        if not text: return await i.followup.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Not found", colour=m.RED))
-        pages = [text[i:i + 1900] for i in range(0, len(text), 1900)]
-        emb = FeedbackEmbed(title=f"{ed_name} • Arabic", description=pages[0], colour=m.BROWN)
-        emb.set_footer(text=f"Surah {sn} ({surah}:{ayah}) • Page 1/{len(pages)}")
-        await i.followup.send(embed=emb, view=TafsirView(surah, ayah, ed_name, "ar", pages) if len(pages) > 1 else None)
+    @app_commands.choices(edition=[app_commands.Choice(name=label, value=value)
+                                  for label, value in TAFSIR_OPTIONS])
+    async def s_taf(i: discord.Interaction, surah: int, ayah: int,
+                    edition: app_commands.Choice[str] = None):
+        await i.response.defer()
+        if not (1 <= surah <= 114 and 1 <= ayah <= m.ayah_max(surah)):
+            return await i.followup.send(add_note('Please use a valid surah and ayah number.'), ephemeral=True)
+        edition_value = edition.value if edition else 'ar.muyassar'
+        result = await asyncio.to_thread(fetch_tafsir_edition, surah, ayah, edition_value)
+        if not result:
+            return await i.followup.send(add_note('That tafsir edition is unavailable for this ayah.'), ephemeral=True)
+        name, lang, text = result
+        view = TafsirView(surah, ayah, name, lang, _split_tafsir_text(text), edition_value)
+        await i.followup.send(embed=view.embed(), view=view,
+                              allowed_mentions=discord.AllowedMentions.none())
 
     # ─── DHIKR ───
     @bot.command(name="dhikr", aliases=["dz", "azkar", "dhikir"])

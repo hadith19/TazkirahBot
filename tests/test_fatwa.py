@@ -37,10 +37,12 @@ class FatwaTests(unittest.TestCase):
 
     def test_natural_question_rewrites_and_synonyms(self):
         variants = query_variants('if I do wudu wrong')
-        self.assertIn('wudu validity', variants)
         self.assertIn('wudu invalid', variants)
         self.assertIn('wudu limbs', variants)
-        self.assertIn('wudu validity', query_variants('what if I do ablution incorrectly'))
+        self.assertIn('missed washing wudu limb', variants)
+        self.assertIn('wudu invalid', query_variants('what if I do ablution incorrectly'))
+        self.assertIn('mistake in prayer', query_variants('wrong way to pray'))
+        self.assertIn('errors in prayer', query_variants('wrong way to pray'))
 
     def test_mistake_related_titles_rank_above_unrelated_wudu(self):
         query = 'if I do wudu wrong'
@@ -63,6 +65,37 @@ class FatwaTests(unittest.TestCase):
         with patch('fatwa.urllib.request.urlopen', side_effect=lambda *a, **k: Response(data)):
             result = search_fatawa('what is islam')
         self.assertEqual([r['id'] for r in result], ['1', '3'])
+
+    def test_definition_search_prefers_a_direct_meaning_over_incidental_topic_match(self):
+        direct = row(20, 'The Meaning of Islam',
+                     'Question: What is the meaning of Islam? The answer: Islam is submission to Allah.')
+        incidental = row(21, 'Islam.',
+                         'The answer: A discussion of whether a disbeliever is obligated to fast.')
+        payload = {'results': [incidental, direct]}
+        with patch('fatwa.urllib.request.urlopen', side_effect=lambda *a, **k: Response(payload)):
+            results = search_fatawa('what is islam')
+        self.assertEqual(results[0]['id'], '20')
+
+    def test_broad_fallback_retrieves_and_reranks_relevant_results(self):
+        relevant = row(10, 'A mistake during prayer invalidates it',
+                      'Question: A mistake during prayer. The answer: Details about the ruling.')
+        incidental = row(11, 'A talk about prayer and other matters',
+                         'Question: A general reminder. The answer: Prayer is important.')
+        modes = []
+
+        def fake_search(request, timeout=8):
+            params = dict(item.split('=', 1) for item in request.full_url.split('?', 1)[1].split('&'))
+            mode = params['mode']
+            modes.append(mode)
+            payload = {'results': [] if mode == 'advanced' else [incidental, relevant]}
+            return Response(payload)
+
+        with patch('fatwa.urllib.request.urlopen', side_effect=fake_search):
+            result = search_fatawa('wrong way to pray')
+        self.assertIn('advanced', modes)
+        self.assertIn('basic', modes)
+        self.assertTrue(result)
+        self.assertEqual(result[0]['id'], '10')
 
 
 class FatwaViewTests(unittest.IsolatedAsyncioTestCase):
