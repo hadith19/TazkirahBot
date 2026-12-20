@@ -1,18 +1,35 @@
 import json
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
-from fatwa import query_variants, score_result, search_fatawa
+from fatwa import FatwaView, query_variants, score_result, search_fatawa
+from ui_helpers import FEEDBACK_NOTE
+
 
 class Response:
-    def __init__(self, payload): self.payload = payload
-    def __enter__(self): return self
-    def __exit__(self, *args): pass
-    def read(self, *args): return json.dumps(self.payload).encode()
+    def __init__(self, payload):
+        self.payload = payload
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return None
+
+    def read(self, *args):
+        return json.dumps(self.payload).encode()
+
 
 def row(id, title, text):
-    return {'id': id, 'path': f'/en/fatwa/{id}/example', 'title': title,
-            'fatwa': text, 'scholar': 'Scholar'}
+    return {
+        'id': id,
+        'path': f'/en/fatwa/{id}/example',
+        'title': title,
+        'fatwa': text,
+        'scholar': 'Scholar',
+    }
+
 
 class FatwaTests(unittest.TestCase):
     def test_query_reformulation(self):
@@ -47,4 +64,37 @@ class FatwaTests(unittest.TestCase):
             result = search_fatawa('what is islam')
         self.assertEqual([r['id'] for r in result], ['1', '3'])
 
-if __name__ == '__main__': unittest.main()
+
+class FatwaViewTests(unittest.IsolatedAsyncioTestCase):
+    async def test_result_card_and_pagination(self):
+        result = {
+            'id': '1',
+            'path': '/en/fatwa/1/conditions-islam',
+            'title': 'The Conditions of Islam',
+            'text': 'Answer text. ' * 600,
+            'scholar': 'Scholar',
+            'url': 'https://al-fatawa.com/en/fatwa/1/conditions-islam',
+        }
+        view = FatwaView([result], owner_id=42)
+        first = view.embed()
+        self.assertIn('The Conditions of Islam', first.title)
+        self.assertEqual(first.url, result['url'])
+        self.assertIn('Scholar', first.fields[0].value)
+        self.assertIn(FEEDBACK_NOTE, first.footer.text)
+        self.assertFalse(view.next_page.disabled)
+
+        interaction = SimpleNamespace(response=SimpleNamespace(edit_message=AsyncMock()))
+        await view.next_page.callback(interaction)
+        kwargs = interaction.response.edit_message.await_args.kwargs
+        self.assertFalse(view.next_page.disabled)
+        self.assertIn('Part 2/3', kwargs['embed'].footer.text)
+        self.assertIs(kwargs['view'], view)
+
+        await view.next_page.callback(interaction)
+        kwargs = interaction.response.edit_message.await_args.kwargs
+        self.assertTrue(view.next_page.disabled)
+        self.assertIn('Part 3/3', kwargs['embed'].footer.text)
+
+
+if __name__ == '__main__':
+    unittest.main()

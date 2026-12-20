@@ -6,6 +6,7 @@ import discord
 from discord.ext import commands as extcommands
 import commands
 import main
+import ui_helpers
 from ui_helpers import FEEDBACK_NOTE
 
 
@@ -50,3 +51,12 @@ class NewUITests(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(emoji, discord.PartialEmoji)
         self.assertFalse(emoji.animated)
         self.assertTrue(emoji.name.startswith('tazgold_'))
+
+    async def test_stale_emoji_ids_fall_back_instead_of_breaking_components(self):
+        with patch.dict(ui_helpers._ICONS, {'previous': '<:tz2_previous:123>'}, clear=True):
+            self.assertEqual(ui_helpers.icon('previous'), '‹')
+            self.assertEqual(ui_helpers.button_icon('previous'), '‹')
+            self.assertIsNone(ui_helpers.emoji_asset_url('previous'))
+        with patch.dict(main._E, {'previous': '<:tz2_previous:123>'}, clear=True):
+            self.assertEqual(main.e('previous'), '‹')
+            self.assertIsNone(main.pe('previous'))

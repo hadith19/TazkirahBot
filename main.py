@@ -92,12 +92,17 @@ _UNICODE_FALLBACK = {
     "bmrename": "✎", "shuffle": "↝", "prayer": "♡",
 }
 def e(n):
-    return _E.get(n, _UNICODE_FALLBACK.get(n, ""))
+    # Only use the current application-emoji names. Stale IDs can make Discord
+    # reject a whole message containing a button, so old maps fall back safely.
+    value = _E.get(n, "")
+    expected = rf'<:tazgold_{re.escape(str(n))}:\d+>'
+    return value if isinstance(value, str) and re.fullmatch(expected, value) else _UNICODE_FALLBACK.get(n, "")
 def pe(n):
-    s = _E.get(n, "")
+    s = e(n)
     if s:
-        m = re.fullmatch(r'<a?:(\w+):(\d+)>', s)
-        if m: return discord.PartialEmoji(name=m.group(1), id=int(m.group(2)), animated=s.startswith('<a:'))
+        match = re.fullmatch(r'<:(\w+):(\d+)>', s)
+        if match:
+            return discord.PartialEmoji(name=match.group(1), id=int(match.group(2)))
     return None
 
 # ─── SSL ─────────────────────────────────────────────────────
@@ -270,6 +275,8 @@ class TazkirahBot(commands.Bot):
     def __init__(self):
         intents = discord.Intents.default(); intents.message_content = True; intents.members = True
         super().__init__(command_prefix=PREFIX, intents=intents, help_command=None, case_insensitive=True)
+        # Report slash-command failures to the user as well as logging them.
+        self.tree.on_error = self.on_app_command_error
 
     async def get_context(self, origin, /, *, cls=FeedbackContext):
         return await super().get_context(origin, cls=cls)
@@ -333,8 +340,10 @@ class TazkirahBot(commands.Bot):
         else: await ch.send(content=ping_text, embed=emb, view=WelcomeSetupView())
 
     async def on_command_error(self, ctx, error):
+        if isinstance(error, commands.CommandNotFound):
+            return
         if isinstance(error, commands.MissingRequiredArgument):
-            cmd = ctx.command.name
+            cmd = ctx.command.name if ctx.command else "command"
             if cmd == "chadd": msg = f"`{PREFIX}chadd @channel_handle`"
             elif cmd == "chremove": msg = f"`{PREFIX}chremove @channel_handle`"
             elif cmd == "dailychannel": msg = f"`{PREFIX}dailychannel #channel` or `{PREFIX}dailychannel off`"
@@ -342,8 +351,49 @@ class TazkirahBot(commands.Bot):
             elif cmd == "hadithchannel": msg = f"`{PREFIX}hadithchannel #channel` or `{PREFIX}hadithchannel off`"
             else: msg = f"Missing argument. Try `{PREFIX}help {cmd}`"
             await ctx.send(embed=FeedbackEmbed(title=f"{e('cross')} Usage", description=msg, colour=RED))
+            return
+
+        name = ctx.command.qualified_name if ctx.command else "unknown"
+        original = getattr(error, "original", error)
+        if isinstance(error, commands.CommandOnCooldown):
+            message = f"Please wait {error.retry_after:.1f} seconds before trying that command again."
+        elif isinstance(error, (commands.MissingPermissions, commands.BotMissingPermissions)):
+            message = "You or the bot do not have the permissions required for that command."
+        elif isinstance(error, commands.CheckFailure):
+            message = "You do not have access to that command."
+        elif isinstance(error, commands.UserInputError):
+            message = f"Please check the command format. Try `{PREFIX}help {name}`."
         else:
-            log.error("cmd error: %s", error)
+            log.error("Prefix command %s failed: %s", name, original,
+                      exc_info=(type(original), original, original.__traceback__))
+            message = "Sorry, that command failed unexpectedly. Please try again shortly."
+        try:
+            await ctx.send(add_note(message))
+        except Exception:
+            log.exception("Could not send the error notice for prefix command %s", name)
+
+    async def on_app_command_error(self, interaction, error):
+        command = getattr(interaction, "command", None)
+        name = getattr(command, "qualified_name", "unknown")
+        original = getattr(error, "original", error)
+        if isinstance(error, app_commands.CommandOnCooldown):
+            message = f"Please wait {error.retry_after:.1f} seconds before trying that command again."
+        elif isinstance(error, app_commands.CheckFailure):
+            message = "You do not have access to that command."
+        else:
+            log.error("Slash command %s failed: %s", name, original,
+                      exc_info=(type(original), original, original.__traceback__))
+            message = "Sorry, that command failed unexpectedly. Please try again shortly."
+        content = add_note(message)
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(content, ephemeral=True,
+                    allowed_mentions=discord.AllowedMentions.none())
+            else:
+                await interaction.response.send_message(content, ephemeral=True,
+                    allowed_mentions=discord.AllowedMentions.none())
+        except Exception:
+            log.exception("Could not send the error notice for slash command %s", name)
 
 if __name__ == "__main__":
     log.info("Starting %s...", BOT_NAME)

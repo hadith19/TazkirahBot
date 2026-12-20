@@ -43,15 +43,23 @@ _FALLBACKS = {
 }
 _EMOJI_TAG = re.compile(r'<a?:[A-Za-z0-9_]+:(\d+)>')
 
-def icon(name):
-    """Return the configured static application emoji, or a neutral glyph."""
+
+def _mapped_gold_emoji(name):
+    """Ignore stale/non-gold emoji IDs so a deployment degrades to glyphs, not failed views."""
     value = _ICONS.get(name, '')
-    return value if isinstance(value, str) and re.fullmatch(r'<a?:\w+:\d+>', value) else _FALLBACKS.get(name, '•')
+    match = re.fullmatch(r'<:tazgold_([A-Za-z0-9_]+):(\d+)>', value) if isinstance(value, str) else None
+    return value if match and match.group(1) == name else None
+
+
+def icon(name):
+    """Return this app's current gold emoji, or a neutral glyph for stale mappings."""
+    return _mapped_gold_emoji(name) or _FALLBACKS.get(name, '•')
+
 
 def emoji_asset_url(name='mosque'):
-    """Get the Discord CDN URL for a configured static emoji (used as the brand mark)."""
-    value = _ICONS.get(name, '')
-    match = _EMOJI_TAG.fullmatch(value) if isinstance(value, str) else None
+    """Get the Discord CDN URL for a current gold emoji (used as the brand mark)."""
+    value = _mapped_gold_emoji(name)
+    match = _EMOJI_TAG.fullmatch(value) if value else None
     return f'https://cdn.discordapp.com/emojis/{match.group(1)}.png?size=32&quality=lossless' if match else None
 
 def button_icon(name):
