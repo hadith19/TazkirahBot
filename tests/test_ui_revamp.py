@@ -16,8 +16,9 @@ class NewUITests(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(view, discord.ui.View)
         self.assertEqual(len(view.to_components()), 3)
         embed = view.embed()
-        self.assertTrue(embed.description.startswith('# Al-Fatihah (1:1)'))
-        self.assertIn('> 1. In the name', embed.description)
+        expected_ref = commands._quran_reference(1, 1, 1, emoji=True)
+        self.assertTrue(embed.description.startswith(f'# Al-Fatihah ({expected_ref})'))
+        self.assertIn(f'> {commands._number_emoji(1)}. In the name', embed.description)
         self.assertFalse(embed.fields)
         self.assertIn(FEEDBACK_NOTE, embed.footer.text)
 
@@ -68,7 +69,8 @@ class NewUITests(unittest.IsolatedAsyncioTestCase):
         view = commands.HadithLayout('bukhari', 1, sahih)
         self.assertIsInstance(view, discord.ui.View)
         self.assertEqual(len(view.to_components()), 2)
-        self.assertTrue(view.embed().description.startswith('# Sahih al-Bukhari — Hadith #1'))
+        self.assertTrue(view.embed().description.startswith(
+            f"# Sahih al-Bukhari — Hadith #{commands._number_emoji(1)}"))
         self.assertIn('> A narration', view.embed().description)
         self.assertFalse(view.embed().fields)
         self.assertTrue(view.collection_select.options[0].default)
@@ -143,7 +145,8 @@ class NewUITests(unittest.IsolatedAsyncioTestCase):
                          ['Opening.\n\nExplanation.'])
         view = commands.TafsirView(2, 255, 'Al-Muyassar', 'ar', ['Meaning text'], 'ar.muyassar')
         embed = view.embed()
-        self.assertTrue(embed.description.startswith('# Tafsir — Al-Baqarah (2:255)'))
+        tafsir_ref = commands._quran_reference(2, 255, 255, emoji=True)
+        self.assertTrue(embed.description.startswith(f'# Tafsir — Al-Baqarah ({tafsir_ref})'))
         self.assertIn('> Meaning text', embed.description)
         self.assertEqual(view.edition_select.row, 0)
         self.assertEqual(view.prev_btn.row, 1)
@@ -174,6 +177,10 @@ class NewUITests(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(emoji, discord.PartialEmoji)
         self.assertFalse(emoji.animated)
         self.assertTrue(emoji.name.startswith('tazgold_'))
+        for digit in range(10):
+            number = main.pe(f'num{digit}')
+            self.assertIsInstance(number, discord.PartialEmoji)
+            self.assertEqual(number.name, f'tazgold_num{digit}')
 
     async def test_stale_emoji_ids_fall_back_instead_of_breaking_components(self):
         with patch.dict(ui_helpers._ICONS, {'previous': '<:tz2_previous:123>'}, clear=True):

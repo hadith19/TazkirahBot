@@ -81,6 +81,11 @@ def parse_qref(q):
     return s, st, min(en, st + 9)
 
 
+def _number_emoji(number):
+    """Render digits as the bot's gold numeral emojis, with a plain-text fallback."""
+    return ''.join(m.e(f'num{digit}') or digit for digit in str(number))
+
+
 def _blockquote(text):
     lines = str(text or '').splitlines() or ['Text unavailable.']
     return '\n'.join(f'> {line}' if line else '>' for line in lines)
@@ -95,7 +100,9 @@ def _quote_verses(verses):
     return '\n'.join(lines)
 
 
-def _quran_reference(surah, start, end):
+def _quran_reference(surah, start, end, emoji=False):
+    if emoji:
+        surah, start, end = _number_emoji(surah), _number_emoji(start), _number_emoji(end)
     verses = str(start) if start == end else f'{start}–{end}'
     return f'{surah}:{verses}'
 
@@ -113,7 +120,7 @@ def _quran_pages(verses, limit=3400):
     lines = []
     for number, text in verses:
         remaining = re.sub(r'\s+', ' ', str(text or '')).strip()
-        prefix = f'> {number}. '
+        prefix = f'> {_number_emoji(number)}. '
         if not remaining:
             lines.append(prefix + 'Text unavailable.')
             continue
@@ -241,7 +248,8 @@ class TafsirView(discord.ui.View):
     def embed(self):
         surah_name = m.SNAMES.get(self.surah, str(self.surah))
         language = 'Arabic' if self.lang == 'ar' else 'English'
-        description = (f'# Tafsir — {surah_name} ({self.surah}:{self.ayah})\n\n'
+        reference = _quran_reference(self.surah, self.ayah, self.ayah, emoji=True)
+        description = (f'# Tafsir — {surah_name} ({reference})\n\n'
                        f'**{self.edition_name} · {language}**\n\n'
                        f'{_blockquote(self.pages[self.page])}')
         emb = FeedbackEmbed(description=description, colour=m.GOLD)
@@ -321,7 +329,7 @@ class QuranLayout(discord.ui.View):
     def embed(self):
         pages = self.update_page_state()
         name = m.SNAMES.get(self.surah, str(self.surah))
-        reference = _quran_reference(self.surah, self.start, self.end)
+        reference = _quran_reference(self.surah, self.start, self.end, emoji=True)
         heading = f'# {name} ({reference})'
         description = f'{heading}\n\n{pages[self.page]}'
         emb = FeedbackEmbed(description=description, colour=m.GOLD)
@@ -437,7 +445,7 @@ class HadithLayout(discord.ui.View):
     def embed(self):
         current = self.arabic_hd if self.showing_arabic and self.arabic_hd else self.hd
         book = current.get('book') or 'Hadith'
-        heading = f"# {book} — Hadith #{current['num']}"
+        heading = f"# {book} — Hadith #{_number_emoji(current['num'])}"
         description = f"{heading}\n\n{_blockquote(current.get('text', '')[:3600])}"
         emb = FeedbackEmbed(description=description, colour=m.GOLD)
         if self.coll not in {'bukhari', 'muslim'}:
@@ -496,143 +504,324 @@ RIYAD_RAW = "https://raw.githubusercontent.com/AhmedBaset/hadith-json/main/db/by
 def _fetch_bukhari_random():
     for _ in range(3):
         num = random.randint(1, BUKH_MAX)
-        d = fetch_hadith("bukhari", num)
-        if d:
-            return {"kind": "bukhari", "num": num, "source": "Sahih al-Bukhari", "book": "",
-                    "ref": f"Hadith #{d['num']}", "narrator": "", "text": d["text"],
-                    "grade": f"{m.e('check')} {d['grades']}", "arabic": None}
+        data = fetch_hadith('bukhari', num)
+        if data and str(data.get('text') or '').strip():
+            return {'kind': 'bukhari', 'num': data['num'], 'source': 'Sahih al-Bukhari',
+                    'book': '', 'ref': f"Hadith #{data['num']}", 'narrator': '',
+                    'text': data['text'], 'grade': data.get('grades', ''), 'arabic': None}
     return None
 
-def _riyad_grade(ar):
-    if "متفق عليه" in ar: return f"{m.e('check')} Sahih — Agreed upon (Al-Bukhari & Muslim)"
-    if "رواه مسلم" in ar: return f"{m.e('check')} Sahih — Muslim"
-    if "رواه البخاري" in ar: return f"{m.e('check')} Sahih — Al-Bukhari"
-    return "Riyad as-Salihin (Imam An-Nawawi)"
 
-def fetch_rhadith():
-    """Random Sahih hadith: 50% Sahih al-Bukhari, 50% Riyad as-Salihin (prefers Mutafaq Alayh)."""
-    if random.random() < 0.5:
+def _riyad_grade(arabic):
+    if 'متفق عليه' in arabic:
+        return f"{m.e('check')} Sahih — Agreed upon (Al-Bukhari & Muslim)"
+    if 'رواه مسلم' in arabic:
+        return f"{m.e('check')} Sahih — Muslim"
+    if 'رواه البخاري' in arabic:
+        return f"{m.e('check')} Sahih — Al-Bukhari"
+    return 'Riyad as-Salihin (Imam An-Nawawi)'
+
+
+def fetch_rhadith(source=None):
+    """Fetch a random hadith, optionally restricted to Bukhari or Riyad."""
+    if source not in (None, 'bukhari', 'riyad'):
+        return None
+    if source == 'bukhari' or (source is None and random.random() < 0.5):
         return _fetch_bukhari_random()
-    ch = random.randint(1, 19)
-    j = m.http_get(f"{RIYAD_REPO}/{ch}.json") or m.http_get(f"{RIYAD_RAW}/{ch}.json")
-    hs = j.get("hadiths") if j else None
-    if hs:
-        shuffled = random.sample(hs, len(hs))
-        h = shuffled[0]
-        for cand in shuffled[:10]:  # prefer hadiths recorded in both Bukhari & Muslim
-            if "متفق عليه" in cand.get("arabic", ""): h = cand; break
-        eng = h.get("english", {})
-        return {"kind": "riyad", "num": h.get("idInBook"), "source": "Riyad as-Salihin",
-                "book": (j.get("chapter") or {}).get("english", ""),
-                "ref": f"Riyad as-Salihin {h.get('idInBook')}",
-                "narrator": (eng.get("narrator") or "").strip(), "text": (eng.get("text") or "").strip(),
-                "grade": _riyad_grade(h.get("arabic", "")), "arabic": h.get("arabic")}
-    return _fetch_bukhari_random()  # graceful fallback if Riyad source is down
 
-def rhadith_embed(d):
-    desc = d["text"][:2000]
-    if d.get("narrator"): desc = f"*{d['narrator']}*\n\n{desc}"
-    emb = FeedbackEmbed(title=f"{m.e('star')} Random Hadith — {d['source']}", description=desc,
-                        colour=m.GOLD, timestamp=datetime.now(timezone.utc))
-    emb.add_field(name=f"{m.e('info')} Reference", value=f"**{d['ref']}**" + (f"\n{d['book']}" if d.get("book") else ""), inline=True)
-    emb.add_field(name=f"{m.e('shield')} Authenticity", value=d["grade"][:1024], inline=True)
-    emb.set_footer(text="TazkirahBot • Random hadith • Check source and grading")
-    return emb
+    chapter = random.randint(1, 19)
+    data = m.http_get(f'{RIYAD_REPO}/{chapter}.json') or m.http_get(f'{RIYAD_RAW}/{chapter}.json')
+    hadiths = data.get('hadiths') if data else None
+    if hadiths:
+        usable = [item for item in hadiths
+                  if isinstance(item.get('english'), dict) and str(item['english'].get('text') or '').strip()]
+        if usable:
+            shuffled = random.sample(usable, len(usable))
+            selected = shuffled[0]
+            for candidate in shuffled[:10]:
+                if 'متفق عليه' in str(candidate.get('arabic') or ''):
+                    selected = candidate
+                    break
+            english = selected.get('english') or {}
+            number = selected.get('idInBook')
+            arabic = selected.get('arabic') or ''
+            return {'kind': 'riyad', 'num': number, 'source': 'Riyad as-Salihin',
+                    'book': (data.get('chapter') or {}).get('english', ''),
+                    'ref': f'Riyad as-Salihin {number}',
+                    'narrator': str(english.get('narrator') or '').strip(),
+                    'text': str(english.get('text') or '').strip(),
+                    'grade': _riyad_grade(arabic), 'arabic': arabic}
+    return _fetch_bukhari_random() if source is None else None
+
+
+def rhadith_embed(data, text=None, showing_arabic=False):
+    text = data.get('text', '') if text is None else text
+    number = _number_emoji(data.get('num') or '?')
+    heading = f"# {data.get('source') or 'Hadith'} — Hadith #{number}"
+    quote = _blockquote(text)
+    if data.get('narrator') and not showing_arabic:
+        quote = f"> *{data['narrator']}*\n{quote}"
+    embed = FeedbackEmbed(description=f'{heading}\n\n{quote}', colour=m.GOLD,
+                          timestamp=datetime.now(timezone.utc))
+    if data.get('book'):
+        embed.add_field(name='Book / chapter', value=str(data['book'])[:1024], inline=False)
+    if data.get('kind') != 'bukhari' and data.get('grade'):
+        embed.add_field(name=f"{m.e('shield')} Grading", value=str(data['grade'])[:1024], inline=False)
+    language = 'Arabic' if showing_arabic else 'English'
+    embed.set_footer(text=f'{language} • Random hadith • Check the source')
+    return embed
+
 
 class RHadithView(discord.ui.View):
-    def __init__(self, d):
+    def __init__(self, data):
         super().__init__(timeout=300)
-        self.d = d
+        self.d = data
+        self.source_mode = 'random'
+        self.showing_arabic = False
+        self.arabic_text = None
+        self.source_select = discord.ui.Select(
+            placeholder='Hadith source', row=0,
+            options=[
+                discord.SelectOption(label='Random collection', value='random', default=True),
+                discord.SelectOption(label='Sahih al-Bukhari', value='bukhari'),
+                discord.SelectOption(label='Riyad as-Salihin', value='riyad'),
+            ])
+        self.source_select.callback = self.on_source
+        self.reroll_btn = discord.ui.Button(label='Another hadith', emoji=m.pe('shuffle') or '↝',
+                                             style=discord.ButtonStyle.primary, row=1)
+        self.arabic_btn = discord.ui.Button(label='Arabic', emoji=m.pe('language') or '文',
+                                             style=discord.ButtonStyle.secondary, row=1)
+        self.copy_btn = discord.ui.Button(label='Copy', emoji=m.pe('copy') or '▣',
+                                           style=discord.ButtonStyle.secondary, row=1)
+        self.reroll_btn.callback = self.reroll
+        self.arabic_btn.callback = self.arabic
+        self.copy_btn.callback = self.copy
+        self.add_item(self.source_select)
+        self.add_item(self.reroll_btn)
+        self.add_item(self.arabic_btn)
+        self.add_item(self.copy_btn)
 
-    @discord.ui.button(label="Another hadith", emoji=m.pe("shuffle") or "↝", style=discord.ButtonStyle.primary)
-    async def reroll(self, i: discord.Interaction, btn):
-        await i.response.defer()
-        d = await asyncio.get_event_loop().run_in_executor(None, fetch_rhadith)
-        if not d: return await i.followup.send(f"{m.e('cross')} Could not fetch a hadith. Try again.", ephemeral=True)
-        self.d = d
-        await i.edit_original_response(embed=rhadith_embed(d), view=self)
+    def embed(self):
+        text = self.arabic_text if self.showing_arabic else self.d.get('text', '')
+        return rhadith_embed(self.d, text, self.showing_arabic)
 
-    @discord.ui.button(label="Arabic", emoji=m.pe("language") or "文", style=discord.ButtonStyle.secondary)
-    async def arabic(self, i: discord.Interaction, btn):
-        await i.response.defer(ephemeral=True)
-        d = self.d; ar = d.get("arabic")
-        if not ar and d["kind"] == "bukhari":
-            dd = await asyncio.get_event_loop().run_in_executor(None, fetch_hadith, "bukhari", d["num"], "ara-bukhari")
-            ar = dd["text"] if dd else None
-        if not ar: return await i.followup.send(f"{m.e('cross')} Arabic not available.", ephemeral=True)
-        emb = FeedbackEmbed(title=f"Arabic hadith • {d['source']}", description=ar[:4096], colour=m.GOLD)
-        emb.set_footer(text=d["ref"])
-        await i.followup.send(embed=emb, ephemeral=True)
+    def _set_source_default(self, source):
+        for option in self.source_select.options:
+            option.default = option.value == source
 
-    @discord.ui.button(label="Copy", emoji=m.pe("copy") or "▣", style=discord.ButtonStyle.secondary)
-    async def copy(self, i: discord.Interaction, btn):
-        d = self.d
-        txt = f"**{d['source']}** — {d['ref']}\n\n{d['text']}\n\nAuthenticity: {d['grade']}"
-        await i.response.send_message(f"```{txt[:1900]}```", ephemeral=True)
+    async def _load(self, interaction, source):
+        await interaction.response.defer()
+        data = await asyncio.to_thread(fetch_rhadith, None if source == 'random' else source)
+        if not data:
+            self._set_source_default(self.source_mode)
+            await interaction.edit_original_response(embed=self.embed(), view=self)
+            return await interaction.followup.send(add_note('Could not fetch a hadith from that source.'),
+                                                   ephemeral=True)
+        self.source_mode = source
+        self.d = data
+        self.showing_arabic = False
+        self.arabic_text = None
+        self.arabic_btn.label = 'Arabic'
+        self._set_source_default(source)
+        await interaction.edit_original_response(embed=self.embed(), view=self)
+
+    async def on_source(self, interaction):
+        await self._load(interaction, self.source_select.values[0])
+
+    async def reroll(self, interaction):
+        await self._load(interaction, self.source_mode)
+
+    async def arabic(self, interaction):
+        if self.showing_arabic:
+            self.showing_arabic = False
+            self.arabic_text = None
+            self.arabic_btn.label = 'Arabic'
+            return await interaction.response.edit_message(embed=self.embed(), view=self)
+
+        if self.d.get('kind') == 'riyad':
+            arabic = str(self.d.get('arabic') or '').strip()
+            if not arabic:
+                return await interaction.response.send_message(add_note('Arabic is unavailable right now.'),
+                                                               ephemeral=True)
+            self.arabic_text = arabic
+            self.showing_arabic = True
+            self.arabic_btn.label = 'English'
+            return await interaction.response.edit_message(embed=self.embed(), view=self)
+
+        await interaction.response.defer()
+        data = await asyncio.to_thread(fetch_hadith, 'bukhari', self.d['num'], 'ara-bukhari')
+        arabic = str(data.get('text') or '').strip() if data else ''
+        if not arabic:
+            return await interaction.followup.send(add_note('Arabic is unavailable right now.'), ephemeral=True)
+        self.arabic_text = arabic
+        self.showing_arabic = True
+        self.arabic_btn.label = 'English'
+        await interaction.edit_original_response(embed=self.embed(), view=self)
+
+    async def copy(self, interaction):
+        text = self.arabic_text if self.showing_arabic else self.d.get('text', '')
+        heading = f"{self.d.get('source') or 'Hadith'} — Hadith #{self.d.get('num') or '?'}"
+        body = _quote_verses([(1, text)])
+        if self.d.get('narrator') and not self.showing_arabic:
+            body = f"> *{self.d['narrator']}*\n{body}"
+        await interaction.response.send_message(_copy_payload(heading, body), ephemeral=True)
+
 
 # ═══════ RANDOM QURAN ═══════
-def _rq_fetch(s, a):
-    """Sync fetch a single verse (Saheeh Intl). Returns (surah_name, text)."""
-    verses = fetch_quran(s, a, a, TRANSLATIONS[m.DEFAULT_TRANSLATION])
+def _rq_fetch(s, a, edition=None):
+    """Fetch one translated verse; return (surah name, text)."""
+    edition = edition or m.DEFAULT_TRANSLATION
+    edition_id = TRANSLATIONS.get(edition, TRANSLATIONS[m.DEFAULT_TRANSLATION])
+    verses = fetch_quran(s, a, a, edition_id)
     return m.SNAMES.get(s, str(s)), (verses[0][1] if verses else None)
 
-def rq_embed(sn, s, a, text):
-    emb = FeedbackEmbed(title=f"Quran • {sn} ({s}:{a})",
-                        description=(text or "Verse unavailable, try another.")[:4096],
-                        colour=m.TEAL, timestamp=datetime.now(timezone.utc))
-    emb.set_footer(text=f"Ayah {a} of {m.ayah_max(s)} • Saheeh International")
-    return emb
+
+def rq_embed(sn, s, a, text, edition=None, showing_arabic=False):
+    edition = edition or m.DEFAULT_TRANSLATION
+    ref = _quran_reference(s, a, a, emoji=True)
+    verse = _quran_pages([(a, text or '')])[0]
+    embed = FeedbackEmbed(description=f'# {sn} ({ref})\n\n{verse}', colour=m.GOLD,
+                          timestamp=datetime.now(timezone.utc))
+    language = 'Arabic' if showing_arabic else f'Translation: {edition}'
+    embed.set_footer(text=f'{language} • Random verse • Ayah {_number_emoji(a)} of {m.ayah_max(s)}')
+    return embed
+
 
 class RandomQuranView(discord.ui.View):
-    def __init__(self, s, a):
+    """Random ayah with the same translation, Arabic, copy and reciter controls as Quran."""
+    def __init__(self, s, a, edition=None, text=None):
         super().__init__(timeout=600)
-        self.s = s; self.a = a
-        rec_opts = [discord.SelectOption(label=n, value=n) for n in m.RECITERS]
-        self.listen = discord.ui.Select(placeholder="Choose a reciter", options=rec_opts[:25], row=0)
-        self.listen.callback = self.on_listen; self.add_item(self.listen)
+        self.s, self.a = s, a
+        self.edition = edition or m.DEFAULT_TRANSLATION
+        if text is None:
+            _, text = _rq_fetch(s, a, self.edition)
+        self.translation_text = text or ''
+        self.arabic_text = None
+        self.showing_arabic = False
+        self.trans = discord.ui.Select(placeholder='Translation', row=0, options=[
+            discord.SelectOption(label=name, value=name, default=name == self.edition)
+            for name in list(TRANSLATIONS)[:25]])
+        self.listen = discord.ui.Select(placeholder='Listen to a reciter', row=1, options=[
+            discord.SelectOption(label=name, value=name) for name in list(m.RECITERS)[:25]])
+        self.trans.callback = self.on_trans
+        self.listen.callback = self.on_listen
+        self.prev_btn = discord.ui.Button(label='Previous', emoji=m.pe('previous') or '‹',
+                                           style=discord.ButtonStyle.secondary, row=2)
+        self.random_btn = discord.ui.Button(label='Random', emoji=m.pe('shuffle') or '↝',
+                                             style=discord.ButtonStyle.primary, row=2)
+        self.next_btn = discord.ui.Button(label='Next', emoji=m.pe('next') or '›',
+                                           style=discord.ButtonStyle.secondary, row=2)
+        self.arabic_btn = discord.ui.Button(label='Arabic', emoji=m.pe('language') or '文',
+                                             style=discord.ButtonStyle.secondary, row=2)
+        self.copy_btn = discord.ui.Button(label='Copy', emoji=m.pe('copy') or '▣',
+                                           style=discord.ButtonStyle.secondary, row=2)
+        self.prev_btn.callback = self.prev
+        self.random_btn.callback = self.reroll
+        self.next_btn.callback = self.next
+        self.arabic_btn.callback = self.arabic
+        self.copy_btn.callback = self.copy
+        for item in (self.trans, self.listen, self.prev_btn, self.random_btn,
+                     self.next_btn, self.arabic_btn, self.copy_btn):
+            self.add_item(item)
+        self._update_controls()
 
-    async def _refresh(self, i):
-        await i.response.defer()
-        sn, text = await asyncio.get_event_loop().run_in_executor(None, _rq_fetch, self.s, self.a)
-        await i.edit_original_response(embed=rq_embed(sn, self.s, self.a, text), view=self)
+    def _update_controls(self):
+        self.prev_btn.disabled = m.ref_prev(self.s, self.a) is None
+        self.next_btn.disabled = m.ref_next(self.s, self.a) is None
+        for option in self.trans.options:
+            option.default = option.value == self.edition
 
-    @discord.ui.button(label="Previous", emoji=m.pe("previous") or "‹", style=discord.ButtonStyle.secondary, row=1)
-    async def prev(self, i: discord.Interaction, btn):
-        r = m.ref_prev(self.s, self.a)
-        if not r: return await i.response.send_message("Already at the first verse (Al-Fatihah 1:1).", ephemeral=True)
-        self.s, self.a = r; await self._refresh(i)
+    def embed(self):
+        name = m.SNAMES.get(self.s, str(self.s))
+        text = self.arabic_text if self.showing_arabic else self.translation_text
+        return rq_embed(name, self.s, self.a, text, self.edition, self.showing_arabic)
 
-    @discord.ui.button(label="Random", emoji=m.pe("shuffle") or "↝", style=discord.ButtonStyle.primary, row=1)
-    async def reroll(self, i: discord.Interaction, btn):
-        self.s = random.randint(1, 114); self.a = random.randint(1, m.ayah_max(self.s))
-        await self._refresh(i)
+    async def _load_reference(self, interaction, reference):
+        await interaction.response.defer()
+        surah, ayah = reference
+        _, text = await asyncio.to_thread(_rq_fetch, surah, ayah, self.edition)
+        if not text:
+            return await interaction.followup.send(add_note('That verse is unavailable right now.'), ephemeral=True)
+        self.s, self.a = surah, ayah
+        self.translation_text = text
+        self.arabic_text = None
+        self.showing_arabic = False
+        self.arabic_btn.label = 'Arabic'
+        self._update_controls()
+        await interaction.edit_original_response(embed=self.embed(), view=self)
 
-    @discord.ui.button(label="Next", emoji=m.pe("next") or "›", style=discord.ButtonStyle.secondary, row=1)
-    async def next(self, i: discord.Interaction, btn):
-        r = m.ref_next(self.s, self.a)
-        if not r: return await i.response.send_message("Already at the last verse (An-Nas 114:6).", ephemeral=True)
-        self.s, self.a = r; await self._refresh(i)
+    async def prev(self, interaction):
+        reference = m.ref_prev(self.s, self.a)
+        if not reference:
+            return await interaction.response.send_message(add_note('Already at the first verse (Al-Fatihah 1:1).'),
+                                                           ephemeral=True)
+        await self._load_reference(interaction, reference)
 
-    @discord.ui.button(label="Arabic", emoji=m.pe("language") or "文", style=discord.ButtonStyle.secondary, row=2)
-    async def arabic(self, i: discord.Interaction, btn):
-        await i.response.defer(ephemeral=True)
-        verses = await asyncio.get_event_loop().run_in_executor(None, fetch_quran_arabic_fast, self.s, self.a, self.a)
-        txt = verses[0][1] if verses else "Arabic unavailable"
-        sn = m.SNAMES.get(self.s, str(self.s))
-        emb = FeedbackEmbed(title=f"Arabic Quran • {sn} ({self.s}:{self.a})", description=txt[:4096], colour=m.GOLD)
-        await i.followup.send(embed=emb, ephemeral=True)
+    async def reroll(self, interaction):
+        reference = (random.randint(1, 114), 1)
+        reference = (reference[0], random.randint(1, m.ayah_max(reference[0])))
+        await self._load_reference(interaction, reference)
 
-    async def on_listen(self, i: discord.Interaction):
-        name = self.listen.values[0]; await i.response.defer()
+    async def next(self, interaction):
+        reference = m.ref_next(self.s, self.a)
+        if not reference:
+            return await interaction.response.send_message(add_note('Already at the last verse (An-Nas 114:6).'),
+                                                           ephemeral=True)
+        await self._load_reference(interaction, reference)
+
+    async def arabic(self, interaction):
+        if self.showing_arabic:
+            self.showing_arabic = False
+            self.arabic_text = None
+            self.arabic_btn.label = 'Arabic'
+            return await interaction.response.edit_message(embed=self.embed(), view=self)
+        await interaction.response.defer()
+        verses = await asyncio.to_thread(fetch_quran_arabic_fast, self.s, self.a, self.a)
+        if not verses:
+            return await interaction.followup.send(add_note('Arabic is unavailable right now.'), ephemeral=True)
+        self.arabic_text = verses[0][1]
+        self.showing_arabic = True
+        self.arabic_btn.label = 'Translation'
+        await interaction.edit_original_response(embed=self.embed(), view=self)
+
+    async def copy(self, interaction):
+        name = m.SNAMES.get(self.s, str(self.s))
+        ref = _quran_reference(self.s, self.a, self.a)
+        text = self.arabic_text if self.showing_arabic else self.translation_text
+        payload = _copy_payload(f'{name} ({ref})', _quote_verses([(self.a, text)]))
+        await interaction.response.send_message(payload, ephemeral=True)
+
+    async def on_trans(self, interaction):
+        edition = self.trans.values[0]
+        await interaction.response.defer()
+        _, text = await asyncio.to_thread(_rq_fetch, self.s, self.a, edition)
+        if not text:
+            return await interaction.followup.send(add_note('Translation is unavailable. Please try again.'),
+                                                   ephemeral=True)
+        self.edition = edition
+        self.translation_text = text
+        self.arabic_text = None
+        self.showing_arabic = False
+        self.arabic_btn.label = 'Arabic'
+        self._update_controls()
+        await interaction.edit_original_response(embed=self.embed(), view=self)
+
+    async def on_listen(self, interaction):
+        name = self.listen.values[0]
+        await interaction.response.defer()
         url = make_audio_url(name, self.s, self.a)
         data = await asyncio.to_thread(m.http_get, url, raw=True)
-        sn = m.SNAMES.get(self.s, str(self.s))
+        surah_name = m.SNAMES.get(self.s, str(self.s))
         if data and len(data) > 100:
-            emb = FeedbackEmbed(title=f"{m.e('mic')} {name}", description=f"Surah {sn} ({self.s}:{self.a})", colour=m.PURPLE)
-            emb.set_footer(text="EveryAyah.com")
-            await i.followup.send(embed=emb, file=discord.File(io.BytesIO(data), f"{self.s:03d}{self.a:03d}.mp3"))
+            embed = FeedbackEmbed(title=f'{m.e("mic")} {name}',
+                                  description=f'Surah {surah_name} ({_quran_reference(self.s, self.a, self.a, emoji=True)})',
+                                  colour=m.GOLD)
+            embed.set_footer(text='EveryAyah.com')
+            await interaction.followup.send(embed=embed,
+                                            file=discord.File(io.BytesIO(data), f'{self.s:03d}{self.a:03d}.mp3'))
         else:
-            await i.followup.send(embed=FeedbackEmbed(title=f"{m.e('mic')} {name}", description="Audio unavailable.", colour=m.RED))
+            await interaction.followup.send(add_note('Audio is unavailable right now.'), ephemeral=True)
+
 
 # ═══════ SEARCH ═══════
 _AR_RE = re.compile(r"[؀-ۿ]")
@@ -1277,40 +1466,60 @@ def setup_commands(bot):
     # ─── RANDOM HADITH ───
     @bot.command(name="rhadith", aliases=["rh"])
     async def p_rhad(ctx):
-        a = await ack(ctx, "Finding a Sahih hadith...")
-        d = fetch_rhadith()
-        try: await a.delete()
-        except: pass
-        if not d: return await ctx.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Error", description="Could not fetch a hadith. Try again.", colour=m.RED))
-        await ctx.send(embed=rhadith_embed(d), view=RHadithView(d))
+        status = await ack(ctx, 'Finding a hadith...')
+        data = await asyncio.to_thread(fetch_rhadith)
+        try:
+            await status.delete()
+        except Exception:
+            pass
+        if not data:
+            return await ctx.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Error",
+                                                        description='Could not fetch a hadith. Try again.',
+                                                        colour=m.RED))
+        view = RHadithView(data)
+        await ctx.send(embed=view.embed(), view=view, allowed_mentions=discord.AllowedMentions.none())
 
     @bot.tree.command(name="rhadith", description="Random hadith from Bukhari or Riyad as-Salihin")
     @m.USER_APP
     @m.DM_CTX
     async def s_rhad(i: discord.Interaction):
         await i.response.defer()
-        d = await asyncio.get_event_loop().run_in_executor(None, fetch_rhadith)
-        if not d: return await i.followup.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Error", description="Could not fetch a hadith. Try again.", colour=m.RED))
-        await i.followup.send(embed=rhadith_embed(d), view=RHadithView(d))
+        data = await asyncio.to_thread(fetch_rhadith)
+        if not data:
+            return await i.followup.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Error",
+                                                              description='Could not fetch a hadith. Try again.',
+                                                              colour=m.RED))
+        view = RHadithView(data)
+        await i.followup.send(embed=view.embed(), view=view,
+                              allowed_mentions=discord.AllowedMentions.none())
 
     # ─── RANDOM QURAN ───
     @bot.command(name="rquran", aliases=["rq"])
     async def p_rq(ctx):
-        a = await ack(ctx, "Finding a verse...")
-        s = random.randint(1, 114); ay = random.randint(1, m.ayah_max(s))
-        sn, text = _rq_fetch(s, ay)
-        try: await a.delete()
-        except: pass
-        await ctx.send(embed=rq_embed(sn, s, ay, text), view=RandomQuranView(s, ay))
+        status = await ack(ctx, 'Finding a verse...')
+        surah = random.randint(1, 114)
+        ayah = random.randint(1, m.ayah_max(surah))
+        edition = m.DEFAULT_TRANSLATION
+        _, text = await asyncio.to_thread(_rq_fetch, surah, ayah, edition)
+        try:
+            await status.delete()
+        except Exception:
+            pass
+        view = RandomQuranView(surah, ayah, edition, text)
+        await ctx.send(embed=view.embed(), view=view, allowed_mentions=discord.AllowedMentions.none())
 
     @bot.tree.command(name="rquran", description="Explore a random Quranic verse with audio and navigation")
     @m.USER_APP
     @m.DM_CTX
     async def s_rq(i: discord.Interaction):
         await i.response.defer()
-        s = random.randint(1, 114); ay = random.randint(1, m.ayah_max(s))
-        sn, text = await asyncio.get_event_loop().run_in_executor(None, _rq_fetch, s, ay)
-        await i.followup.send(embed=rq_embed(sn, s, ay, text), view=RandomQuranView(s, ay))
+        surah = random.randint(1, 114)
+        ayah = random.randint(1, m.ayah_max(surah))
+        edition = m.DEFAULT_TRANSLATION
+        _, text = await asyncio.to_thread(_rq_fetch, surah, ayah, edition)
+        view = RandomQuranView(surah, ayah, edition, text)
+        await i.followup.send(embed=view.embed(), view=view,
+                              allowed_mentions=discord.AllowedMentions.none())
 
     # ─── SEARCH ───
     @bot.command(name="search", aliases=["find", "se"])

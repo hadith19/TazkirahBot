@@ -109,9 +109,13 @@ class ConfigSelect(discord.ui.Select):
             opts = [discord.SelectOption(label=b['name'], value=k, default=k == config.bank) for k, b in config.banks.items()]
             kwargs = dict(placeholder='Language', row=0)
         elif kind == 'categories':
-            opts = [discord.SelectOption(label=name, value=key, default=key in config.categories)
-                    for key, name in config.banks[config.bank]['categories']]
-            kwargs = dict(placeholder='Select one or more categories', min_values=1, max_values=len(opts), row=1)
+            categories = config.banks[config.bank]['categories']
+            all_selected = {key for key, _ in categories} == set(config.categories)
+            opts = [discord.SelectOption(label='All categories', value='__all__', default=all_selected)]
+            opts.extend(discord.SelectOption(label=name, value=key,
+                                             default=not all_selected and key in config.categories)
+                        for key, name in categories)
+            kwargs = dict(placeholder='Categories', min_values=1, max_values=len(opts), row=1)
         elif kind == 'difficulty':
             opts = [discord.SelectOption(label=name, value=key, default=key == config.level) for key, name in LEVELS.items()]
             kwargs = dict(placeholder='Difficulty', row=2)
@@ -130,7 +134,8 @@ class ConfigSelect(discord.ui.Select):
             config.bank = values[0]
             config.categories = [key for key, _ in config.banks[config.bank]['categories']]
         elif self.kind == 'categories':
-            config.categories = values
+            available = [key for key, _ in config.banks[config.bank]['categories']]
+            config.categories = available if '__all__' in values else values
         elif self.kind == 'difficulty':
             config.level = values[0]
         else:
@@ -167,7 +172,9 @@ class QuizSetup(discord.ui.View):
 
     def embed(self):
         names = dict(self.banks[self.bank]['categories'])
-        selected = ', '.join(names[x] for x in self.categories) or 'Choose one or more topics below'
+        all_categories = set(names) == set(self.categories)
+        selected = 'All categories' if all_categories else ', '.join(names[x] for x in self.categories)
+        selected = selected or 'Choose one or more topics below'
         status = f"{icon('clock')} Loading questions…" if self.loading else 'Select your options, then start when you’re ready.'
         emb = FeedbackEmbed(title='Build your quiz', color=0x1ABC9C,
             description='A quick knowledge check across Quran, hadith and Islamic studies.')

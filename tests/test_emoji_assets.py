@@ -32,10 +32,11 @@ class GoldEmojiAssetTests(unittest.TestCase):
         self.assertNotIn('green', pngs)
         self.assertNotIn('pink', pngs)
         self.assertNotIn('teal', pngs)
+        self.assertEqual({f'num{i}' for i in range(10)}, {name for name in pngs if name.startswith('num')})
 
     def test_every_visible_icon_pixel_is_the_same_pure_gold(self):
         icons = sorted(ASSETS.glob('*.png'))
-        self.assertEqual(len(icons), 38)
+        self.assertEqual(len(icons), 48)
         for path in icons:
             with self.subTest(icon=path.name):
                 image = Image.open(path).convert('RGBA')

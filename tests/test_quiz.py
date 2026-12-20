@@ -46,13 +46,23 @@ class ViewTests(unittest.IsolatedAsyncioTestCase):
     async def test_setup_categories_multiselect_and_language_reset(self):
         setup = quiz.QuizSetup(42, BANKS)
         select = next(c for c in setup.children if isinstance(c, quiz.ConfigSelect) and c.kind == 'categories')
-        self.assertEqual((select.min_values, select.max_values), (1, 2))
+        self.assertEqual((select.min_values, select.max_values), (1, 3))
+        self.assertEqual(select.options[0].label, 'All categories')
+        self.assertEqual(select.options[0].value, '__all__')
+        self.assertTrue(select.options[0].default)
+        self.assertTrue(all(not option.default for option in select.options[1:]))
         select._values = ['history']
         i = SimpleNamespace(response=SimpleNamespace(defer=AsyncMock()), edit_original_response=AsyncMock())
         await select.callback(i)
         self.assertEqual(setup.categories, ['history'])
         self.assertIsNone(select.view)
         i.response.defer.assert_awaited_once()
+
+        all_select = next(c for c in setup.children if isinstance(c, quiz.ConfigSelect) and c.kind == 'categories')
+        all_select._values = ['__all__']
+        await all_select.callback(i)
+        self.assertEqual(setup.categories, ['fiqh', 'history'])
+        self.assertEqual(setup.embed().fields[3].value, 'All categories')
         language = next(c for c in setup.children if isinstance(c, quiz.ConfigSelect) and c.kind == 'language')
         language._values = ['ar']
         await language.callback(i)

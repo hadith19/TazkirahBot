@@ -3,7 +3,7 @@ import concurrent.futures
 import pathlib
 import urllib.request
 import cairosvg
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 OUT = pathlib.Path(__file__).resolve().parent.parent / 'assets' / 'emojis'
 GOLD = '#D4AF37'
@@ -21,10 +21,35 @@ ICONS = {
  'bmrename': 'pencil', 'previous': 'chevron-left', 'next': 'chevron-right',
  'copy': 'copy', 'language': 'languages', 'shuffle': 'shuffle',
  'quiz': 'circle-help', 'video': 'clapperboard', 'search': 'search',
+ 'num0': '0', 'num1': '1', 'num2': '2', 'num3': '3', 'num4': '4',
+ 'num5': '5', 'num6': '6', 'num7': '7', 'num8': '8', 'num9': '9',
 }
+
+def build_number(key, digit):
+ OUT.mkdir(parents=True, exist_ok=True)
+ size = 512
+ image = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+ draw = ImageDraw.Draw(image)
+ font = ImageFont.truetype('DejaVuSans-Bold.ttf', 500)
+ bounds = draw.textbbox((0, 0), digit, font=font)
+ width, height = bounds[2] - bounds[0], bounds[3] - bounds[1]
+ position = ((size - width) / 2 - bounds[0], (size - height) / 2 - bounds[1])
+ draw.text(position, digit, font=font, fill=GOLD)
+ image = image.resize((128, 128), Image.Resampling.LANCZOS).convert('RGBA')
+ rgb = tuple(int(GOLD[index:index + 2].lstrip('#'), 16) for index in (1, 3, 5))
+ pixels = image.load()
+ for y in range(128):
+  for x in range(128):
+   alpha = pixels[x, y][3]
+   pixels[x, y] = (*rgb, alpha) if alpha else (0, 0, 0, 0)
+ path = OUT / f'{key}.png'
+ image.save(path)
+ return key
 
 def build(item):
  key, icon = item
+ if key.startswith('num') and icon.isdigit():
+  return build_number(key, icon)
  if key == 'mosque':
   url = 'https://raw.githubusercontent.com/google/material-design-icons/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/src/maps/mosque/materialiconsoutlined/24px.svg'
  else:

@@ -46,18 +46,20 @@ class HelpPanelTests(unittest.IsolatedAsyncioTestCase):
         long = 'word ' * 900
         view = commands.QuranLayout(1, 1, 1, 'Saheeh International', [(1, long)])
         first = view.embed().description
-        self.assertTrue(first.startswith('# Al-Fatihah (1:1)'))
-        self.assertIn('> 1. ', first)
+        expected_ref = commands._quran_reference(1, 1, 1, emoji=True)
+        verse_prefix = f'> {commands._number_emoji(1)}. '
+        self.assertTrue(first.startswith(f'# Al-Fatihah ({expected_ref})'))
+        self.assertIn(verse_prefix, first)
         self.assertFalse(view.next_btn.disabled)
         pages = view.pages()
         interaction = SimpleNamespace(response=SimpleNamespace(edit_message=AsyncMock()))
         await view.next_page(interaction)
         second = interaction.response.edit_message.await_args.kwargs['embed'].description
         self.assertTrue(view.next_btn.disabled)
-        self.assertIn('> 1. ', second)
+        self.assertIn(verse_prefix, second)
         rendered_pages = [first.split('\n\n', 1)[1], second.split('\n\n', 1)[1]]
         self.assertEqual(rendered_pages, pages)
-        parts = [line.removeprefix('> 1. ') for page in rendered_pages for line in page.splitlines()]
+        parts = [line.removeprefix(verse_prefix) for page in rendered_pages for line in page.splitlines()]
         self.assertEqual(' '.join(' '.join(parts).split()), ' '.join(long.split()))
         self.assertIn('Page 2/2', interaction.response.edit_message.await_args.kwargs['embed'].footer.text)
 
