@@ -76,16 +76,26 @@ def _strip_leading_icon(title):
     return re.sub(r'\s+', ' ', value).strip()
 
 def _polish_title(title):
-    value = _strip_leading_icon(title)
+    value = str(title or '').strip()
+    icon_prefix = []
+    # Keep app-owned gold emoji at the start of titles. Removing them here made
+    # the bot silently hide the very icons the embeds were meant to showcase.
+    while value:
+        match = re.match(r'^<a?:[A-Za-z0-9_]+:\d+>\s*', value)
+        if not match:
+            break
+        icon_prefix.append(match.group(0).strip())
+        value = value[match.end():].lstrip()
+    value = _strip_leading_icon(value)
     if not value:
-        return None
+        return ' '.join(icon_prefix) or None
     if re.fullmatch(r'[!/][\w-]+', value):
-        return 'Command details'
+        value = 'Command details'
     if value.lower().startswith(('command:', 'command —', 'command -')):
         value = value.split(':', 1)[-1].strip() if ':' in value else value[8:].strip()
     match = re.fullmatch(r'bookmark\s+(\d+)\s*/\s*(\d+)', value, re.I)
     if match:
-        return f'Saved reminder · {match.group(1)} of {match.group(2)}'
+        value = f'Saved reminder · {match.group(1)} of {match.group(2)}'
     rewrites = {
         'islamic quiz': 'Build your quiz',
         'quran video maker': 'Create a Quran video',
@@ -103,7 +113,8 @@ def _polish_title(title):
         'add tazkirahbot': 'Add TazkirahBot to your server',
         'new bot feedback': 'New feedback',
     }
-    return rewrites.get(value.casefold(), value)
+    value = rewrites.get(value.casefold(), value)
+    return ' '.join([*icon_prefix, value])
 
 def _section_for(title):
     text = (title or '').casefold()
@@ -132,8 +143,9 @@ def add_note(text):
     return result if len(result) <= 2000 else text
 
 class FeedbackEmbed(discord.Embed):
-    """A consistently branded embed with a clean title, gold theme and feedback footer."""
+    """A clean gold-accented embed with a feedback footer."""
     def __init__(self, *args, **kwargs):
+        brand = kwargs.pop('brand', False)
         positional = list(args)
         if positional and positional[0] is not None:
             positional[0] = _polish_title(positional[0])
@@ -153,10 +165,10 @@ class FeedbackEmbed(discord.Embed):
             kwargs['colour'] = discord.Colour(_GOLD)
         super().__init__(*positional, **kwargs)
 
-        if not self.to_dict().get('author'):
+        if brand and not self.to_dict().get('author'):
             section = _section_for(self.title)
             mark = emoji_asset_url('mosque')
-            discord.Embed.set_author(self, name=f'{_BOT_NAME}  •  {section}', icon_url=mark)
+            discord.Embed.set_author(self, name=f'{_BOT_NAME} • {section}', icon_url=mark)
         discord.Embed.set_footer(self, text=FEEDBACK_NOTE)
 
     def set_footer(self, *, text=None, icon_url=None):

@@ -20,12 +20,11 @@ class FooterTests(unittest.TestCase):
         self.assertLessEqual(len(embed.footer.text), 2048)
         self.assertTrue(embed.footer.text.endswith(FEEDBACK_NOTE))
 
-    def test_brand_header_polishes_command_like_titles_and_uses_gold(self):
-        embed = FeedbackEmbed(title=f'{icon("mosque")} Islamic quiz', color=0x1ABC9C)
-        self.assertEqual(embed.title, 'Build your quiz')
-        self.assertIn('TazkirahBot', embed.author.name)
-        self.assertIn('Quiz & Learning', embed.author.name)
-        self.assertIn('/emojis/', embed.author.icon_url)
+    def test_gold_title_icon_survives_and_brand_line_stays_out_of_the_way(self):
+        mosque = icon('mosque')
+        embed = FeedbackEmbed(title=f'{mosque} Islamic quiz', color=0x1ABC9C)
+        self.assertEqual(embed.title, f'{mosque} Build your quiz')
+        self.assertIsNone(embed.to_dict().get('author'))
         self.assertEqual(embed.colour.value, 0xDAA520)
 
     def test_error_colour_keeps_its_status_meaning(self):
@@ -54,5 +53,5 @@ class FooterTests(unittest.TestCase):
             self.assertEqual(buttons['3'], discord.ButtonStyle.secondary)
             self.assertEqual(buttons['1'], discord.ButtonStyle.danger)
             self.assertEqual(buttons['5'], discord.ButtonStyle.success)
-            self.assertTrue(all(button.emoji.name == 'tz2_star' for button in view.children if button.row == 0))
+            self.assertTrue(all(button.emoji.name == 'tazgold_star' for button in view.children if button.row == 0))
         asyncio.run(check())

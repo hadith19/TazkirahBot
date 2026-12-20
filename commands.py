@@ -186,93 +186,102 @@ class QuranView(discord.ui.View):
             await i.followup.send(embed=FeedbackEmbed(title=f"{m.e('mic')} {name}", description="Audio unavailable.", colour=m.RED))
         merged.close()
 
-class QuranLayout(discord.ui.LayoutView):
-    """Components V2 Quran card, retaining translation, Arabic, copy and audio."""
+class QuranLayout(discord.ui.View):
+    """Quran reader embed with translation/reciter selectors and controls below it."""
     def __init__(self, surah, start_ayah, end_ayah, current_ed, verses_data):
         super().__init__(timeout=600)
         self.surah, self.start, self.end = surah, start_ayah, end_ayah
         self.edition, self.verses = current_ed, verses_data
         self.page = 0
-        self.title = discord.ui.TextDisplay('')
-        self.body = discord.ui.TextDisplay('')
-        self.footer = discord.ui.TextDisplay('')
-        self.trans = discord.ui.Select(placeholder='Choose a translation', options=[
-            discord.SelectOption(label=name, value=name, default=name == current_ed) for name in TRANSLATIONS])
+        self.trans = discord.ui.Select(placeholder='Translation', row=0, options=[
+            discord.SelectOption(label=name, value=name, default=name == current_ed)
+            for name in list(TRANSLATIONS)[:25]])
         self.trans.callback = self.on_trans
-        self.listen = discord.ui.Select(placeholder='Listen to a reciter', options=[
-            discord.SelectOption(label=name, value=name) for name in m.RECITERS])
+        self.listen = discord.ui.Select(placeholder='Listen to a reciter', row=1, options=[
+            discord.SelectOption(label=name, value=name) for name in list(m.RECITERS)[:25]])
         self.listen.callback = self.on_listen
-        self.arabic_btn = discord.ui.Button(label='Arabic', emoji=m.pe('language') or '文', style=discord.ButtonStyle.secondary)
-        self.copy_btn = discord.ui.Button(label='Copy', emoji=m.pe('copy') or '▣', style=discord.ButtonStyle.secondary)
+        self.arabic_btn = discord.ui.Button(label='Arabic', emoji=m.pe('language') or '文',
+                                             style=discord.ButtonStyle.secondary, row=2)
+        self.copy_btn = discord.ui.Button(label='Copy', emoji=m.pe('copy') or '▣',
+                                           style=discord.ButtonStyle.secondary, row=2)
+        self.prev_btn = discord.ui.Button(label='Previous', emoji=m.pe('previous') or '‹',
+                                           style=discord.ButtonStyle.secondary, row=2)
+        self.next_btn = discord.ui.Button(label='Next', emoji=m.pe('next') or '›',
+                                           style=discord.ButtonStyle.secondary, row=2)
         self.arabic_btn.callback, self.copy_btn.callback = self.arabic, self.copy
-        self.prev_btn = discord.ui.Button(label='Previous', emoji=m.pe('previous') or '‹', style=discord.ButtonStyle.secondary)
-        self.next_btn = discord.ui.Button(label='Next', emoji=m.pe('next') or '›', style=discord.ButtonStyle.secondary)
         self.prev_btn.callback, self.next_btn.callback = self.previous_page, self.next_page
-        self.add_item(discord.ui.Container(
-            self.title, discord.ui.Separator(), self.body, discord.ui.Separator(), self.footer,
-            discord.ui.ActionRow(self.trans), discord.ui.ActionRow(self.listen),
-            discord.ui.ActionRow(self.prev_btn, self.next_btn, self.arabic_btn, self.copy_btn), accent_colour=m.GOLD))
-        self.update_text()
+        for item in (self.trans, self.listen, self.prev_btn, self.next_btn, self.arabic_btn, self.copy_btn):
+            self.add_item(item)
+        self.update_page_state()
 
-    def update_text(self):
-        name = m.SNAMES.get(self.surah, str(self.surah))
-        self.title.content = f"## {m.e('quran')} {name}\n-# SURAH {self.surah}  ·  AYAHS {self.start}–{self.end}"
-        text = '\n\n'.join(f'**{v}**  {t}' for v, t in self.verses)
-        # Split without losing text; leave room for headers and metadata within
-        # the Components V2 shared text limit.
-        pages = []
-        while len(text) > 2800:
-            cut = text.rfind(' ', 0, 2800)
+    def pages(self):
+        text = '\n\n'.join(f'**{verse}**  {translation}' for verse, translation in self.verses)
+        result = []
+        while len(text) > 3400:
+            cut = text.rfind('\n\n', 0, 3400)
+            if cut < 500:
+                cut = text.rfind(' ', 0, 3400)
             if cut < 100:
-                cut = 2800
-            pages.append(text[:cut])
+                cut = 3400
+            result.append(text[:cut])
             text = text[cut:].lstrip()
-        pages.append(text or 'Translation unavailable.')
-        self.page = min(self.page, len(pages) - 1)
-        self.body.content = pages[self.page]
-        self.prev_btn.disabled = self.page <= 0
+        result.append(text or 'Translation unavailable.')
+        return result
+
+    def update_page_state(self):
+        pages = self.pages()
+        self.page = max(0, min(self.page, len(pages) - 1))
+        self.prev_btn.disabled = self.page == 0
         self.next_btn.disabled = self.page >= len(pages) - 1
-        self.footer.content = f"-# {self.edition} • Page {self.page + 1}/{len(pages)}\n-# Satisfied or Unsatisfied, tell us with !feedback"
+        return pages
 
-    async def previous_page(self, i):
+    def embed(self):
+        pages = self.update_page_state()
+        name = m.SNAMES.get(self.surah, str(self.surah))
+        emb = FeedbackEmbed(title=f"{m.e('quran')} {name}", description=pages[self.page], colour=m.GOLD)
+        emb.add_field(name=f"{m.e('info')} Reference",
+                      value=f"Surah {self.surah} • Ayahs {self.start}–{self.end}", inline=True)
+        emb.add_field(name=f"{m.e('book')} Translation", value=self.edition[:1024], inline=True)
+        emb.set_footer(text=f"Page {self.page + 1} of {len(pages)} • Change translation or reciter below")
+        return emb
+
+    async def previous_page(self, interaction):
         self.page = max(0, self.page - 1)
-        self.update_text()
-        await i.response.edit_message(view=self)
+        await interaction.response.edit_message(embed=self.embed(), view=self)
 
-    async def next_page(self, i):
+    async def next_page(self, interaction):
         self.page += 1
-        self.update_text()
-        await i.response.edit_message(view=self)
+        await interaction.response.edit_message(embed=self.embed(), view=self)
 
-    async def arabic(self, i):
-        await i.response.defer(ephemeral=True)
+    async def arabic(self, interaction):
+        await interaction.response.defer(ephemeral=True)
         verses = await asyncio.to_thread(fetch_quran_arabic_fast, self.surah, self.start, self.end)
-        sn = m.SNAMES.get(self.surah, str(self.surah))
-        txt = chr(10).join(f'**{v}.** {t}' for v, t in verses)[:4096] if verses else 'Arabic unavailable'
-        await i.followup.send(embed=FeedbackEmbed(title=f'{m.e("quran")} {sn} ({self.surah}:{self.start}-{self.end})', description=txt, colour=m.GOLD), ephemeral=True)
+        name = m.SNAMES.get(self.surah, str(self.surah))
+        text = '\n'.join(f'**{verse}.** {arabic}' for verse, arabic in verses) if verses else 'Arabic is unavailable right now.'
+        emb = FeedbackEmbed(title=f"{m.e('language')} Arabic • {name}", description=text[:3900], colour=m.GOLD)
+        emb.set_footer(text=f"Surah {self.surah} • Ayahs {self.start}–{self.end}")
+        await interaction.followup.send(embed=emb, ephemeral=True)
 
-    async def copy(self, i):
+    async def copy(self, interaction):
         name = m.SNAMES.get(self.surah, str(self.surah))
         lines = [f'Surah {name} ({self.surah}:{self.start}-{self.end}) — {self.edition}']
-        lines.extend(f'{v}. {t}' for v, t in self.verses)
-        await i.response.send_message(f"```{chr(10).join(lines)[:1900]}```", ephemeral=True)
+        lines.extend(f'{verse}. {text}' for verse, text in self.verses)
+        await interaction.response.send_message(add_note(f"```{chr(10).join(lines)[:1800]}```"), ephemeral=True)
 
-    async def on_trans(self, i):
+    async def on_trans(self, interaction):
         name = self.trans.values[0]
-        await i.response.defer()
+        await interaction.response.defer()
         verses = await asyncio.to_thread(fetch_quran, self.surah, self.start, self.end, TRANSLATIONS[name])
         if not verses:
-            return await i.followup.send(add_note('Translation is unavailable. Please try again.'), ephemeral=True)
-        self.edition, self.verses = name, verses
-        self.page = 0
+            return await interaction.followup.send(add_note('Translation is unavailable. Please try again.'), ephemeral=True)
+        self.edition, self.verses, self.page = name, verses, 0
         for option in self.trans.options:
             option.default = option.value == name
-        self.update_text()
-        await i.edit_original_response(view=self)
+        await interaction.edit_original_response(embed=self.embed(), view=self)
 
-    async def on_listen(self, i):
-        # Reuse the existing tested audio flow; it sends a separate legacy embed.
-        await QuranView.on_listen(self, i)
+    async def on_listen(self, interaction):
+        # Reuse the existing audio path; controls remain in a standard View row.
+        await QuranView.on_listen(self, interaction)
 
 class HadithView(discord.ui.View):
     def __init__(self, coll, num, hd):
@@ -294,35 +303,42 @@ class HadithView(discord.ui.View):
         txt = f"**{self.hd['book']}** — Hadith #{self.hd['num']}\n\n{self.hd['text']}\n\nGrading: {self.hd['grades']}"
         await i.response.send_message(f"```{txt[:1900]}```", ephemeral=True)
 
-class HadithLayout(discord.ui.LayoutView):
-    """A clean Components V2 card with the original Arabic and copy actions."""
+class HadithLayout(discord.ui.View):
+    """Hadith embed with gold controls attached underneath as a standard View."""
     def __init__(self, coll, num, hd):
         super().__init__(timeout=300)
         self.coll, self.num, self.hd = coll, num, hd
-        arabic = discord.ui.Button(label='Arabic', emoji=m.pe('language') or '文', style=discord.ButtonStyle.secondary)
-        copy = discord.ui.Button(label='Copy', emoji=m.pe('copy') or '▣', style=discord.ButtonStyle.secondary)
-        arabic.callback, copy.callback = self.arabic, self.copy
-        heading = f"## {m.e('book')} {hd['book']}\n-# HADITH {hd['num']}  ·  SOURCE & GRADING BELOW"
-        body = hd['text'][:2500]
-        grading = hd['grades'][:600]
-        self.add_item(discord.ui.Container(
-            discord.ui.TextDisplay(heading), discord.ui.Separator(), discord.ui.TextDisplay(body),
-            discord.ui.Separator(), discord.ui.TextDisplay(f"**Grading**  {grading}\n-# Fawaz Ahmed Hadith API • Satisfied or Unsatisfied, tell us with !feedback"),
-            discord.ui.ActionRow(arabic, copy), accent_colour=m.GOLD))
+        self.arabic_btn = discord.ui.Button(label='Arabic', emoji=m.pe('language') or '文',
+                                             style=discord.ButtonStyle.secondary, row=0)
+        self.copy_btn = discord.ui.Button(label='Copy', emoji=m.pe('copy') or '▣',
+                                           style=discord.ButtonStyle.secondary, row=0)
+        self.arabic_btn.callback, self.copy_btn.callback = self.arabic, self.copy
+        self.add_item(self.arabic_btn)
+        self.add_item(self.copy_btn)
 
-    async def arabic(self, i):
-        await i.response.defer(ephemeral=True)
-        ar_ed = HMAP.get(self.coll, '').replace('eng-', 'ara-')
-        d = await asyncio.to_thread(fetch_hadith, self.coll, self.num, ar_ed)
-        if not d:
-            return await i.followup.send(add_note(f"{m.e('cross')} Arabic not available."), ephemeral=True)
-        emb = FeedbackEmbed(title=f"{m.e('book')} {d['book']}", description=d['text'][:4096], colour=m.GOLD)
-        emb.set_footer(text=f"Hadith #{d['num']}")
-        await i.followup.send(embed=emb, ephemeral=True)
+    def embed(self):
+        emb = FeedbackEmbed(title=f"{m.e('book')} {self.hd['book'] or 'Hadith'}",
+                            description=self.hd['text'][:3800], colour=m.GOLD)
+        emb.add_field(name=f"{m.e('info')} Reference", value=f"Hadith #{self.hd['num']}", inline=True)
+        emb.add_field(name=f"{m.e('shield')} Grading", value=self.hd['grades'][:1024] or 'Not provided', inline=True)
+        emb.set_footer(text='Fawaz Ahmed Hadith API • Arabic and copy buttons are below')
+        return emb
 
-    async def copy(self, i):
-        txt = f"{self.hd['book']} — Hadith #{self.hd['num']}\n\n{self.hd['text']}\n\nGrading: {self.hd['grades']}"
-        await i.response.send_message(add_note(f"```{txt[:1800]}```"), ephemeral=True)
+    async def arabic(self, interaction):
+        await interaction.response.defer(ephemeral=True)
+        edition = HMAP.get(self.coll, '').replace('eng-', 'ara-')
+        data = await asyncio.to_thread(fetch_hadith, self.coll, self.num, edition)
+        if not data:
+            return await interaction.followup.send(add_note(f"{m.e('cross')} Arabic is unavailable."), ephemeral=True)
+        emb = FeedbackEmbed(title=f"{m.e('language')} Arabic • {data['book']}",
+                            description=data['text'][:3900], colour=m.GOLD)
+        emb.set_footer(text=f"Hadith #{data['num']}")
+        await interaction.followup.send(embed=emb, ephemeral=True)
+
+    async def copy(self, interaction):
+        text = (f"{self.hd['book']} — Hadith #{self.hd['num']}\n\n{self.hd['text']}\n\n"
+                f"Grading: {self.hd['grades']}")
+        await interaction.response.send_message(add_note(f"```{text[:1750]}```"), ephemeral=True)
 
 # ═══════ RANDOM HADITH ═══════
 BUKH_MAX = 7563  # Sahih al-Bukhari total hadiths (all Sahih)
@@ -991,11 +1007,8 @@ def setup_commands(bot):
         try: await a.delete()
         except: pass
         if not d: return await ctx.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Not Found", colour=m.RED))
-        desc = f"**Hadith #{d['num']}**\n{d['text']}"
-        emb = FeedbackEmbed(title=f"{m.e('star')} {d['book']}", description=desc, colour=m.GOLD)
-        emb.add_field(name=f"{m.e('shield')} Grading", value=d["grades"], inline=False)
-        emb.set_footer(text="Fawaz Ahmed Hadith API")
-        await ctx.send(view=HadithLayout(p[0].lower(), int(p[1]), d), allowed_mentions=discord.AllowedMentions.none())
+        view = HadithLayout(p[0].lower(), int(p[1]), d)
+        await ctx.send(embed=view.embed(), view=view, allowed_mentions=discord.AllowedMentions.none())
 
     @bot.tree.command(name="hadith", description="Get a hadith by collection and number")
     @m.USER_APP
@@ -1006,11 +1019,8 @@ def setup_commands(bot):
         await i.response.defer()
         d = await asyncio.to_thread(fetch_hadith, collection.value, number)
         if not d: return await i.followup.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Not Found", colour=m.RED))
-        desc = f"**Hadith #{d['num']}**\n{d['text']}"
-        emb = FeedbackEmbed(title=f"{m.e('star')} {d['book']}", description=desc, colour=m.GOLD)
-        emb.add_field(name=f"{m.e('shield')} Grading", value=d["grades"], inline=False)
-        emb.set_footer(text="Fawaz Ahmed Hadith API")
-        await i.followup.send(view=HadithLayout(collection.value, number, d), allowed_mentions=discord.AllowedMentions.none())
+        view = HadithLayout(collection.value, number, d)
+        await i.followup.send(embed=view.embed(), view=view, allowed_mentions=discord.AllowedMentions.none())
 
     # ─── QURAN ───
     @bot.command(name="quran", aliases=["q"])
@@ -1022,11 +1032,8 @@ def setup_commands(bot):
         try: await a.delete()
         except: pass
         if not verses: return await ctx.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Not Found", colour=m.RED))
-        sn = m.SNAMES.get(s, str(s))
-        txt = chr(10).join(f"**{v}.** {t}" for v, t in verses)[:4096]
-        emb = FeedbackEmbed(title=f"{m.e('quran')} Surah {sn} ({s}:{st}-{en})", description=txt, colour=m.TEAL)
-        emb.set_footer(text=f"Translation: {ed}")
-        await ctx.send(view=QuranLayout(s, st, en, ed, verses), allowed_mentions=discord.AllowedMentions.none())
+        view = QuranLayout(s, st, en, ed, verses)
+        await ctx.send(embed=view.embed(), view=view, allowed_mentions=discord.AllowedMentions.none())
 
     @bot.tree.command(name="quran", description="Read Quran verses with translation, audio and copy")
     @m.USER_APP
@@ -1038,11 +1045,8 @@ def setup_commands(bot):
         if not s: return await i.followup.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Invalid", description="Use `17:9` or `17:9-12`", colour=m.RED))
         ed = "Saheeh International"; verses = await asyncio.to_thread(fetch_quran, s, st, en, TRANSLATIONS[ed])
         if not verses: return await i.followup.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Not Found", colour=m.RED))
-        sn = m.SNAMES.get(s, str(s))
-        txt = chr(10).join(f"**{v}.** {t}" for v, t in verses)[:4096]
-        emb = FeedbackEmbed(title=f"{m.e('quran')} Surah {sn} ({s}:{st}-{en})", description=txt, colour=m.TEAL)
-        emb.set_footer(text=f"Translation: {ed}")
-        await i.followup.send(view=QuranLayout(s, st, en, ed, verses), allowed_mentions=discord.AllowedMentions.none())
+        view = QuranLayout(s, st, en, ed, verses)
+        await i.followup.send(embed=view.embed(), view=view, allowed_mentions=discord.AllowedMentions.none())
 
     # ─── TAFSIR ───
     @bot.command(name="tafsir")
@@ -1605,14 +1609,16 @@ def setup_commands(bot):
 
     @bot.command(name="help", aliases=["commands"])
     async def p_hlp(ctx):
-        await ctx.send(view=HelpPanel(ctx.author.id, ctx.author.id == m.OWNER_ID),
+        panel = HelpPanel(ctx.author.id, ctx.author.id == m.OWNER_ID)
+        await ctx.send(embed=panel.embed(), view=panel,
                        allowed_mentions=discord.AllowedMentions.none())
 
     @bot.tree.command(name="help", description="Browse TazkirahBot commands by category")
     @m.USER_APP
     @m.DM_CTX
     async def s_hlp(i: discord.Interaction):
-        await i.response.send_message(view=HelpPanel(i.user.id, i.user.id == m.OWNER_ID),
+        panel = HelpPanel(i.user.id, i.user.id == m.OWNER_ID)
+        await i.response.send_message(embed=panel.embed(), view=panel,
                                       allowed_mentions=discord.AllowedMentions.none())
 
     # ─── PING ───

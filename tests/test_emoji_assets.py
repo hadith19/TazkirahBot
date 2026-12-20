@@ -23,6 +23,9 @@ class GoldEmojiAssetTests(unittest.TestCase):
         pngs = {path.stem for path in ASSETS.glob('*.png')}
         self.assertEqual(set(generator), set(mapping))
         self.assertEqual(set(mapping), pngs)
+        for name, tag in mapping.items():
+            with self.subTest(emoji=name):
+                self.assertRegex(tag, rf'<:tazgold_{name}:\d+>')
         self.assertNotIn('emoji_final', {path.name for path in ROOT.iterdir()})
         self.assertNotIn('bm_icons', {path.name for path in ROOT.iterdir()})
         self.assertNotIn('blue', pngs)

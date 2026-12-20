@@ -14,7 +14,7 @@ This guide covers Discord setup, Docker/Compose, Coolify, manual Python hosting 
 1. Create an application at the [Discord Developer Portal](https://discord.com/developers/applications) and add a bot.
 2. Under **Bot**, enable the **Message Content Intent** and **Server Members Intent**, which the current code requests. Copy the bot token securely.
 3. Enable the installation contexts you need in the application settings: server install, and user install if people should use the personal app in DMs or other servers.
-4. Generate a server-install link with `bot` and `applications.commands` scopes. Give the bot the permissions needed in its channels: View Channel, Send Messages, Embed Links and Attach Files. Read Message History and external emoji permissions may also be needed for some features. The owner-only `!servers` command can only create an invite in servers where the bot has **Create Invite** permission.
+4. Generate a server-install link with `bot` and `applications.commands` scopes. Give the bot the permissions needed in its channels: View Channel, Send Messages, Embed Links and Attach Files. Read Message History may also be needed for some features. App-owned gold emojis are available to this application; they do not require the server's external-emoji permission. The owner-only `!servers` command can only create an invite in servers where the bot has **Create Invite** permission.
 5. Set `OWNER_ID` to the bot owner's **numeric Discord user ID**. It controls owner-only commands and where feedback/support messages are sent; it is not the application ID.
 
 Never commit or share the token, `.env`, YouTube cookies or database. If a token is exposed, revoke/reset it through its provider and update the deployment.
@@ -87,7 +87,7 @@ Server administrators can use `!dailychannel #reminders 08:30`, `!quranchannel #
 | Problem | What to check |
 |---|---|
 | Daily settings, ratings or counts disappear after redeploy | Confirm `DB_PATH` points inside a **persistent mounted volume**, and that you restored the old database before removing its container. A lost database cannot be recovered automatically. |
-| Help or Quran controls disappear after restarting | Interactive views are temporary. Run the command again after a deployment or restart; Components V2 needs discord.py 2.6 or newer. |
+| Help, Quran or hadith controls disappear after restarting | Interactive views are temporary. Run the command again after a deployment or restart; controls are attached below each standard embed. |
 | Quiz cannot start | Confirm access to the Noor Quiz API, then try fewer questions, a broader difficulty or more categories. |
 | Prefix commands don't respond | Check the Message Content intent in the Developer Portal and bot permissions. Slash-command availability depends on application installation and command sync. |
 | Personal-app slash commands don't appear in another DM | Enable user installation in the Developer Portal, install the app to your account with `/add` or `!add`, and allow time for command sync. Server-only admin commands are not available in DMs. |
