@@ -7,6 +7,9 @@ from discord.ext import commands as extcommands
 import commands
 import main
 import ui_helpers
+import reminder as reminder_module
+from feedback import FeedbackView
+from reminder import ReminderView
 from ui_helpers import FEEDBACK_NOTE
 
 
@@ -205,7 +208,8 @@ class NewUITests(unittest.IsolatedAsyncioTestCase):
                     'channel': 'example', 'url': 'https://koutube.com/shorts/example'}
         with patch.object(commands.m, 'db_bm_all', return_value=[bookmark]):
             bookmarks = commands.BookmarksView(42, 42)
-            interaction = SimpleNamespace(response=SimpleNamespace(send_message=AsyncMock()))
+            interaction = SimpleNamespace(user=SimpleNamespace(id=42),
+                                          response=SimpleNamespace(send_message=AsyncMock()))
             await bookmarks.on_search(interaction)
         view = interaction.response.send_message.await_args.kwargs['view']
         self.assertIsInstance(view, discord.ui.LayoutView)
@@ -217,6 +221,119 @@ class NewUITests(unittest.IsolatedAsyncioTestCase):
                             and row['components'][0].get('placeholder', '').startswith('Jump to bookmark')
                             for row in children))
         self.assertTrue(interaction.response.send_message.await_args.kwargs['ephemeral'])
+
+    async def test_action_only_command_views_are_v2_cards_with_spaced_controls(self):
+        bookmark_rows = [
+            {'id': 1, 'custom_title': 'Saved item', 'title': 'Reminder',
+             'channel': 'example', 'url': 'https://koutube.com/shorts/example'},
+            {'id': 2, 'custom_title': '', 'title': 'Another reminder',
+             'channel': 'example2', 'url': 'https://koutube.com/shorts/example2'},
+        ]
+        dhikr = {'name': 'Test dhikr', 'count': 1, 'arabic': 'عربي',
+                 'transliteration': 'Arabic', 'translation': 'Test',
+                 'virtue': 'Virtue', 'source': 'Quran 2:255'}
+        with patch.object(commands.m, 'db_bm_all', return_value=bookmark_rows):
+            views = [
+                FeedbackView(42),
+                ReminderView({'vid': 'example', 'title': 'Reminder',
+                              'url': 'https://youtube.com/shorts/example', 'channel': 'channel'},
+                             has_video=True),
+                commands.DhikrView(dhikr),
+                commands.BookmarksView(42, 42, attachment_name='bookmark.mp4'),
+                commands.ContactView(42, 'A user', 'A private message', 'DM'),
+                commands.OpenTicketView(),
+                commands.WelcomeSetupView('Test Server', '<@42>', include_banner=True),
+            ]
+        for view in views:
+            with self.subTest(view=type(view).__name__):
+                self.assertIsInstance(view, discord.ui.LayoutView)
+                payload = view.to_components()
+                self.assertEqual(len(payload), 1)
+                self.assertEqual(payload[0]['type'], 17)
+                children = payload[0]['components']
+                separators = [i for i, child in enumerate(children) if child.get('type') == 14]
+                action_rows = [i for i, child in enumerate(children)
+                               if child.get('type') == 1 and any(
+                                   component.get('type') in (2, 3)
+                                   for component in child.get('components', []))]
+                self.assertTrue(action_rows)
+                self.assertTrue(all(any(separator < row for separator in separators)
+                                    for row in action_rows))
+        self.assertTrue(views[4].is_persistent())
+        self.assertTrue(views[-2].is_persistent())
+        self.assertTrue(views[-1].is_persistent())
+        reminder_types = [child.get('type') for child in views[1].to_components()[0]['components']]
+        bookmark_types = [child.get('type') for child in views[3].to_components()[0]['components']]
+        self.assertIn(13, reminder_types)
+        self.assertIn(13, bookmark_types)
+        self.assertIn(12, [child.get('type') for child in views[-1].to_components()[0]['components']])
+
+    async def test_bookmark_navigation_updates_the_v2_card(self):
+        rows = [
+            {'id': 1, 'title': 'First', 'url': 'https://youtube.com/shorts/one', 'channel': 'one'},
+            {'id': 2, 'title': 'Second', 'url': 'https://youtube.com/shorts/two', 'channel': 'two'},
+        ]
+        with patch.object(commands.m, 'db_bm_all', return_value=rows):
+            view = commands.BookmarksView(42, 42)
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=42), response=SimpleNamespace(edit_message=AsyncMock()))
+        await view.on_next(interaction)
+        self.assertEqual(view.idx, 1)
+        self.assertIn('Bookmark 2/2', view.heading_display.content)
+        kwargs = interaction.response.edit_message.await_args.kwargs
+        self.assertIs(kwargs['view'], view)
+        self.assertNotIn('embed', kwargs)
+
+    async def test_contact_ticket_close_updates_v2_card_and_disables_actions(self):
+        view = commands.ContactView(123, 'A user', 'Help, please.', 'Test server')
+        interaction = SimpleNamespace(
+            client=SimpleNamespace(get_user=lambda _: None, fetch_user=AsyncMock(return_value=None)),
+            response=SimpleNamespace(edit_message=AsyncMock()))
+        with patch.object(commands.m, 'db_ticket_close'):
+            await view.on_done(interaction)
+        kwargs = interaction.response.edit_message.await_args.kwargs
+        self.assertIs(kwargs['view'], view)
+        self.assertNotIn('content', kwargs)
+        self.assertTrue(view.closed)
+        self.assertTrue(view.reply_button.disabled)
+        self.assertTrue(view.done_button.disabled)
+
+    async def test_reminder_bookmark_toggle_keeps_the_uploaded_video_in_v2(self):
+        data = {'vid': 'example', 'title': 'Reminder',
+                'url': 'https://youtube.com/shorts/example', 'channel': 'channel'}
+        view = ReminderView(data, has_video=True)
+        interaction = SimpleNamespace(
+            user=SimpleNamespace(id=42),
+            response=SimpleNamespace(defer=AsyncMock()),
+            edit_original_response=AsyncMock(),
+            followup=SimpleNamespace(send=AsyncMock()))
+        with patch.object(reminder_module.m, 'db_bm_has', return_value=False), patch.object(reminder_module.m, 'db_bm_save'):
+            await view.bookmark_button.callback(interaction)
+        updated = interaction.edit_original_response.await_args.kwargs['view']
+        self.assertTrue(updated.saved)
+        self.assertTrue(updated.has_video)
+        self.assertTrue(updated.bookmark_button.disabled)
+        self.assertNotIn('embed', interaction.edit_original_response.await_args.kwargs)
+        self.assertEqual(updated.to_components()[0]['components'][1]['type'], 13)
+
+        interaction.edit_original_response.reset_mock()
+        with patch.object(reminder_module.m, 'db_bm_has', return_value=True), patch.object(reminder_module.m, 'db_bm_remove'):
+            await view.bookmark_button.callback(interaction)
+        self.assertFalse(interaction.edit_original_response.await_args.kwargs['view'].saved)
+
+    async def test_dhikr_shuffle_edits_the_same_v2_card(self):
+        first = {'name': 'First', 'arabic': 'Arabic', 'transliteration': 'First',
+                 'translation': 'First translation', 'source': 'Source 1'}
+        second = {'name': 'Second', 'arabic': 'Arabic 2', 'transliteration': 'Second',
+                  'translation': 'Second translation', 'source': 'Source 2'}
+        view = commands.DhikrView(first)
+        interaction = SimpleNamespace(response=SimpleNamespace(edit_message=AsyncMock()))
+        with patch.object(commands.random, 'choice', return_value=second):
+            await view.shuffle_button.callback(interaction)
+        self.assertIn('Second', view.heading_display.content)
+        kwargs = interaction.response.edit_message.await_args.kwargs
+        self.assertIs(kwargs['view'], view)
+        self.assertNotIn('embed', kwargs)
 
     async def test_application_custom_emoji_parses(self):
         emoji = main.pe('quran')

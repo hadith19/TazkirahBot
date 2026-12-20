@@ -78,10 +78,18 @@ class FeedbackUITests(unittest.IsolatedAsyncioTestCase):
         i.message.edit = AsyncMock()
         i.client.get_user.return_value.send = AsyncMock()
         return i
-    async def test_panel_has_seven_buttons(self):
+    async def test_panel_has_seven_buttons_inside_v2_card(self):
         v = FeedbackView(123)
-        self.assertEqual(len(v.children), 7)
-        self.assertEqual(len([b for b in v.children if b.row == 0]), 5)
+        self.assertIsInstance(v, discord.ui.LayoutView)
+        self.assertEqual(len(v.children), 1)
+        payload = v.to_components()
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0]['type'], 17)
+        children = payload[0]['components']
+        self.assertEqual(sum(item.get('type') == 14 for item in children), 2)
+        rows = [item for item in children if item.get('type') == 1]
+        self.assertEqual([len(row['components']) for row in rows], [5, 2])
+        self.assertEqual(len(v.rating_buttons) + 2, 7)
     async def test_submit_delivers_and_cooldown(self):
         view = FeedbackView(123); view.rating = 5; view.note = 'Very helpful'
         i = self.interaction()
@@ -93,7 +101,7 @@ class FeedbackUITests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(any('123' in f.value for f in emb.fields))
         self.assertFalse(claim_review(123)[0])
         self.assertEqual(main.db_feedback_stats(), (1, 5.0))
-        self.assertTrue(all(b.disabled for b in view.children))
+        self.assertTrue(all(b.disabled for b in view.rating_buttons + [view.write_note, view.send_review]))
     async def test_failed_owner_delivery_releases_cooldown(self):
         view = FeedbackView(123); view.rating = 2; view.note = 'Needs fixing'
         i = self.interaction()
@@ -102,6 +110,14 @@ class FeedbackUITests(unittest.IsolatedAsyncioTestCase):
             await view.send_review.callback(i)
         self.assertTrue(claim_review(123)[0])
         self.assertEqual(main.db_feedback_stats(), (0, None))
+    async def test_feedback_command_sends_v2_review_card_without_embed(self):
+        ctx = MagicMock(); ctx.author.id = 123; ctx.send = AsyncMock()
+        await self.bot.get_command('feedback').callback(ctx, text='')
+        kwargs = ctx.send.await_args.kwargs
+        self.assertIsInstance(kwargs['view'], discord.ui.LayoutView)
+        self.assertNotIn('embed', kwargs)
+        self.assertEqual(kwargs['view'].to_components()[0]['type'], 17)
+
     async def test_feedback_command_shows_review_cooldown_and_next_time(self):
         now = int(time.time())
         remaining = 2 * 86400 + 3 * 3600 + 5 * 60

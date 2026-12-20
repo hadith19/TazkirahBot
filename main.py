@@ -320,25 +320,17 @@ class TazkirahBot(commands.Bot):
         except: pass
         banner_path = os.path.join(_BASE, "welcome_banner.gif")
         banner_file = discord.File(banner_path, "welcome.gif") if os.path.exists(banner_path) else None
-        nl = chr(10)
-        emb = FeedbackEmbed(title=f"{e('mosque')}  Welcome to {BOT_NAME}!",
-            description=f"*Alhamdulillah — authentic Islamic reminders from Quran & Sunnah, now in **{guild.name}**.*",
-            colour=GOLD, timestamp=datetime.now(timezone.utc))
-        emb.add_field(name=f"{e('quran')}  Quick Start", value=nl.join([
-            f"{e('play')} `{PREFIX}reminder` — Islamic short video", f"{e('star')} `{PREFIX}hadith Bukhari 1` — Authentic Hadith",
-            f"{e('quran')} `{PREFIX}quran 17:9` — Quran with audio", f"{e('book')} `{PREFIX}tafsir 2 255 en` — Tafsir",
-            f"{e('sparkle')} `{PREFIX}dhikr` — Random dhikr", f"{e('chart')} `{PREFIX}stats` — Bot statistics",
-        ]), inline=False)
-        emb.add_field(name=f"{e('crown')}  Features", value=nl.join([
-            f"{e('mic')} 8 reciters + audio", f"{e('book')} 10 tafsir editions", f"{e('language')} 12 translations",
-            f"{e('bmsave')} Bookmarks + titles", f"{e('clock')} Auto daily reminders, Quran & Hadith",
-        ]), inline=False)
-        emb.set_image(url="attachment://welcome.gif")
-        emb.set_footer(text=f"JazakAllah Khair for inviting me! • {BOT_NAME}")
-        ping_text = f">>> Welcome {inviter.mention}!" if inviter else ""
         from commands import WelcomeSetupView
-        if banner_file: await ch.send(content=ping_text, embed=emb, file=banner_file, view=WelcomeSetupView())
-        else: await ch.send(content=ping_text, embed=emb, view=WelcomeSetupView())
+        view = WelcomeSetupView(
+            guild_name=guild.name,
+            inviter_mention=inviter.mention if inviter else None,
+            include_banner=banner_file is not None)
+        allowed_mentions = (discord.AllowedMentions(users=True, roles=False, everyone=False)
+                            if inviter else discord.AllowedMentions.none())
+        if banner_file:
+            await ch.send(view=view, file=banner_file, allowed_mentions=allowed_mentions)
+        else:
+            await ch.send(view=view, allowed_mentions=allowed_mentions)
 
     async def on_command_error(self, ctx, error):
         if isinstance(error, commands.CommandNotFound):

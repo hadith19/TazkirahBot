@@ -2,7 +2,7 @@
 import os, gc, io, re, json, random, asyncio, logging, subprocess
 from datetime import datetime, timezone
 import discord
-from ui_helpers import FeedbackEmbed
+from ui_helpers import FeedbackEmbed, FEEDBACK_NOTE
 from discord.ext import commands, tasks
 
 import main as m
@@ -177,37 +177,64 @@ async def fetch_video():
     return fallback
 
 # ─── REMINDER VIEW ───────────────────────────────────────────
-class ReminderView(discord.ui.View):
-    def __init__(self, v, saved=False):
+class ReminderView(discord.ui.LayoutView):
+    """Reminder metadata and bookmark action presented together in a V2 card."""
+    def __init__(self, v, saved=False, has_video=False):
         super().__init__(timeout=300)
         self.v = v
-        if saved:
-            self.add_item(discord.ui.Button(label="Saved", emoji=m.pe("bmfill") or "✓", style=discord.ButtonStyle.success, disabled=True))
-        else:
-            btn = discord.ui.Button(label="Save", emoji=m.pe("bmsave") or "◇", style=discord.ButtonStyle.primary)
-            btn.callback = self.on_bookmark
-            self.add_item(btn)
+        self.saved = saved
+        self.has_video = has_video
+        self.heading_display = discord.ui.TextDisplay(f"# {m.e('mosque')} Islamic Reminder")
+        self.title_display = discord.ui.TextDisplay('')
+        self.source_display = discord.ui.TextDisplay('')
+        self.footer_display = discord.ui.TextDisplay('')
+        self.bookmark_button = discord.ui.Button(
+            label='Saved' if saved else 'Save',
+            emoji=(m.pe('bmfill') or '✓') if saved else (m.pe('bmsave') or '◇'),
+            style=discord.ButtonStyle.success if saved else discord.ButtonStyle.primary,
+            disabled=saved)
+        if not saved:
+            self.bookmark_button.callback = self.on_bookmark
+        self.action_row = discord.ui.ActionRow(self.bookmark_button)
+        self._render()
+        children = [self.heading_display]
+        if has_video:
+            children.append(discord.ui.File('attachment://reminder.mp4'))
+        children.extend([
+            self.title_display,
+            self.source_display,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.action_row,
+            self.footer_display,
+        ])
+        self.container = discord.ui.Container(*children, accent_colour=m.GOLD)
+        self.add_item(self.container)
+
+    def _render(self):
+        title = discord.utils.escape_markdown(str(self.v.get('title') or 'Islamic Reminder'))[:1000]
+        channel = discord.utils.escape_markdown(str(self.v.get('channel') or 'Source'))[:100]
+        url = str(self.v.get('url') or '')
+        self.title_display.content = title
+        self.source_display.content = f"**Source:** [@{channel}]({url})" if url else f'**Source:** @{channel}'
+        self.footer_display.content = f"-# TazkirahBot • Qur'an & Sunnah • {FEEDBACK_NOTE}"
 
     async def on_bookmark(self, i: discord.Interaction):
         await i.response.defer()
         if m.db_bm_has(i.user.id, self.v["vid"]):
             m.db_bm_remove(i.user.id, self.v["vid"])
-            await i.edit_original_response(view=ReminderView(self.v, saved=False))
+            await i.edit_original_response(
+                view=ReminderView(self.v, saved=False, has_video=self.has_video))
             await i.followup.send(f"{m.e('cross')} Removed from bookmarks.", ephemeral=True)
         else:
             m.db_bm_save(i.user.id, self.v["vid"], self.v["title"], self.v["url"], self.v["channel"])
-            await i.edit_original_response(view=ReminderView(self.v, saved=True))
+            await i.edit_original_response(
+                view=ReminderView(self.v, saved=True, has_video=self.has_video))
             await i.followup.send(f"{m.e('check')} Bookmarked! View with !bookmarks.", ephemeral=True)
 
 # ─── DO REMINDER ─────────────────────────────────────────────
 async def do_reminder(target, is_ctx):
     v = await fetch_video()
     log.info("do_reminder: starting for vid=%s title=%s channel=%s", v["vid"], v["title"][:80], v["channel"])
-    emb = FeedbackEmbed(title=f"{m.e('mosque')} Islamic Reminder", description=v["title"],
-                        colour=m.GOLD, timestamp=datetime.now(timezone.utc))
-    emb.add_field(name=f"{m.e('play')} Source", value=f"[@{v['channel']}]({v['url']})")
-    emb.set_footer(text="TazkirahBot • Qur'an & Sunnah")
-
     fp = await asyncio.get_event_loop().run_in_executor(None, yt_dl, v["vid"])
     sent = False
 
@@ -217,8 +244,13 @@ async def do_reminder(target, is_ctx):
         if 500 < sz < 25_000_000:
             try:
                 fl = discord.File(fp, "reminder.mp4")
-                if is_ctx: await target.reply(embed=emb, file=fl, view=ReminderView(v))
-                else: await target.followup.send(embed=emb, file=fl, view=ReminderView(v))
+                view = ReminderView(v, has_video=True)
+                if is_ctx:
+                    await target.reply(view=view, file=fl,
+                                       allowed_mentions=discord.AllowedMentions.none())
+                else:
+                    await target.followup.send(view=view, file=fl,
+                                               allowed_mentions=discord.AllowedMentions.none())
                 sent = True
                 m.db_video_sent()
                 log.info("do_reminder: video sent %d bytes for %s", sz, v["vid"])
@@ -232,14 +264,15 @@ async def do_reminder(target, is_ctx):
     if not sent:
         kurl = m.koutube_url(v["url"])
         log.warning("do_reminder: FALLBACK koutube URL for %s -> %s", v["vid"], kurl)
+        view = ReminderView(v)
         if is_ctx:
-            await target.reply(content=kurl, view=ReminderView(v))
+            await target.reply(content=kurl, allowed_mentions=discord.AllowedMentions.none())
             m.db_video_sent()
-            await target.send(embed=emb)
+            await target.send(view=view, allowed_mentions=discord.AllowedMentions.none())
         else:
-            await target.followup.send(content=kurl, view=ReminderView(v))
+            await target.followup.send(content=kurl, allowed_mentions=discord.AllowedMentions.none())
             m.db_video_sent()
-            await target.followup.send(embed=emb)
+            await target.followup.send(view=view, allowed_mentions=discord.AllowedMentions.none())
 
     try:
         if fp and os.path.exists(fp): os.remove(fp)

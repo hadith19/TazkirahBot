@@ -7,7 +7,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 
 import discord
-from ui_helpers import FeedbackEmbed, button_icon, icon
+from ui_helpers import FeedbackEmbed, button_icon, FEEDBACK_NOTE
 import main as m
 
 log = logging.getLogger('TazkirahBot')
@@ -85,41 +85,72 @@ class NoteModal(discord.ui.Modal, title='Write a note to the developer'):
         if not note:
             return await interaction.response.send_message('Please write a note before sending.', ephemeral=True)
         self.review_view.note = note
-        await interaction.response.edit_message(embed=self.review_view.embed(), view=self.review_view)
+        self.review_view._render()
+        await interaction.response.edit_message(view=self.review_view)
 
-class FeedbackView(discord.ui.View):
+class FeedbackView(discord.ui.LayoutView):
+    """Private feedback flow with rating actions contained in a V2 card."""
     def __init__(self, user_id):
         super().__init__(timeout=600)
         self.user_id = user_id
         self.rating = None
         self.note = ''
         self.busy = False
+        self.submitted = False
+        self.heading_display = discord.ui.TextDisplay('# Share your feedback')
+        self.intro_display = discord.ui.TextDisplay(
+            'Help improve TazkirahBot. Your note is delivered privately to the developer.')
+        self.status_display = discord.ui.TextDisplay('')
+        self.footer_display = discord.ui.TextDisplay('')
+        self.rating_buttons = []
         # Discord supports red/green/blurple/grey; it has no pale-red or yellow button styles.
         for rating in range(1, 6):
-            button = discord.ui.Button(label=str(rating), emoji=button_icon('star'), row=0,
-                style=(discord.ButtonStyle.danger if rating <= 2 else discord.ButtonStyle.secondary if rating == 3 else discord.ButtonStyle.success))
+            button = discord.ui.Button(
+                label=str(rating), emoji=button_icon('star'),
+                style=(discord.ButtonStyle.danger if rating <= 2 else
+                       discord.ButtonStyle.secondary if rating == 3 else
+                       discord.ButtonStyle.success))
             async def choose(interaction, rating=rating):
                 self.rating = rating
                 self.refresh_buttons()
-                await interaction.response.edit_message(embed=self.embed(), view=self)
+                await interaction.response.edit_message(view=self)
             button.callback = choose
-            self.add_item(button)
+            self.rating_buttons.append(button)
+        self.rating_row = discord.ui.ActionRow(*self.rating_buttons)
+        self.write_note = discord.ui.Button(
+            label='Write a note', style=discord.ButtonStyle.secondary,
+            emoji=m.pe('pen') or '✎')
+        self.send_review = discord.ui.Button(
+            label='Send review', style=discord.ButtonStyle.primary,
+            emoji=m.pe('share') or '↗')
+        self.write_note.callback = self.on_write_note
+        self.send_review.callback = self.on_send_review
+        self.action_row = discord.ui.ActionRow(self.write_note, self.send_review)
+        self.container = discord.ui.Container(
+            self.heading_display,
+            self.intro_display,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.status_display,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.rating_row,
+            self.action_row,
+            self.footer_display,
+            accent_colour=m.GOLD)
+        self.add_item(self.container)
+        self._render()
+
+    def _render(self):
+        rating = f'{self.rating} / 5' if self.rating else 'Choose a rating below'
+        note = f'{m.e("check")} Added' if self.note else 'Not added yet'
+        self.status_display.content = f'**Rating:** {rating}  •  **Private note:** {note}'
+        status = ('Review sent — thank you.' if self.submitted
+                  else 'One submitted review per user every 7 days')
+        self.footer_display.content = f'-# {status} • {FEEDBACK_NOTE}'
 
     def refresh_buttons(self):
-        for button in self.children:
-            if getattr(button, 'row', None) == 0:
-                n = int(button.label[0])
-                button.label = f'{n} · selected' if n == self.rating else str(n)
-
-    def embed(self):
-        rating = f'{self.rating} / 5' if self.rating else 'Choose a rating below'
-        note = f'{icon("check")} Added' if self.note else 'Not added yet'
-        emb = FeedbackEmbed(title='Share your feedback',
-            description='Help improve TazkirahBot. Your note is delivered privately to the developer.', colour=m.GOLD)
-        emb.add_field(name='Rating', value=rating, inline=True)
-        emb.add_field(name='Private note', value=note, inline=True)
-        emb.set_footer(text='One submitted review per user every 7 days')
-        return emb
+        for rating, button in enumerate(self.rating_buttons, start=1):
+            button.label = f'{rating} · selected' if rating == self.rating else str(rating)
+        self._render()
 
     async def interaction_check(self, interaction):
         if interaction.user.id != self.user_id:
@@ -127,12 +158,10 @@ class FeedbackView(discord.ui.View):
             return False
         return True
 
-    @discord.ui.button(label='Write a note', style=discord.ButtonStyle.secondary, emoji=m.pe('pen') or '✎', row=1)
-    async def write_note(self, interaction, button):
+    async def on_write_note(self, interaction):
         await interaction.response.send_modal(NoteModal(self))
 
-    @discord.ui.button(label='Send review', style=discord.ButtonStyle.primary, emoji=m.pe('share') or '↗', row=1)
-    async def send_review(self, interaction, button):
+    async def on_send_review(self, interaction):
         if not self.rating or not self.note:
             return await interaction.response.send_message('Choose a rating and write a note before sending.', ephemeral=True)
         if self.busy:
@@ -180,11 +209,13 @@ class FeedbackView(discord.ui.View):
             stats_saved = False
             log.exception('Feedback was delivered but its rating could not be saved')
         # Only successful owner DMs consume the cooldown.
-        for child in self.children:
-            child.disabled = True
+        self.submitted = True
+        for button in self.rating_buttons + [self.write_note, self.send_review]:
+            button.disabled = True
+        self._render()
         self.stop()
         try:
-            await interaction.message.edit(embed=self.embed(), view=self)
+            await interaction.message.edit(view=self)
         except discord.HTTPException:
             log.warning('Could not disable submitted feedback panel')
         await interaction.followup.send('Thank you! Your review was sent to the developer.' if stats_saved else 'Your review was sent, but the rating could not be added to stats. Please let the developer know.', ephemeral=True)

@@ -49,9 +49,9 @@ class FooterTests(unittest.TestCase):
     def test_rating_three_is_grey(self):
         async def check():
             view = FeedbackView(1)
-            buttons = {b.label: b.style for b in view.children if b.row == 0}
+            buttons = {b.label: b.style for b in view.rating_buttons}
             self.assertEqual(buttons['3'], discord.ButtonStyle.secondary)
             self.assertEqual(buttons['1'], discord.ButtonStyle.danger)
             self.assertEqual(buttons['5'], discord.ButtonStyle.success)
-            self.assertTrue(all(button.emoji.name == 'tazgold_star' for button in view.children if button.row == 0))
+            self.assertTrue(all(button.emoji.name == 'tazgold_star' for button in view.rating_buttons))
         asyncio.run(check())

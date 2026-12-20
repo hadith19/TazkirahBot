@@ -991,100 +991,182 @@ def search_embed(kind, q, items, total, note):
 DHIKR_FILE = os.path.join(os.path.dirname(__file__), "dhikr.json")
 _DHIKR = json.load(open(DHIKR_FILE)) if os.path.exists(DHIKR_FILE) else []
 
-class DhikrView(discord.ui.View):
-    def __init__(self):
+class DhikrView(discord.ui.LayoutView):
+    """Sourced dhikr with its shuffle control contained in the V2 card."""
+    def __init__(self, dhikr):
         super().__init__(timeout=120)
+        self.dhikr = dhikr
+        self.heading_display = discord.ui.TextDisplay('')
+        self.arabic_display = discord.ui.TextDisplay('')
+        self.transliteration_display = discord.ui.TextDisplay('')
+        self.translation_display = discord.ui.TextDisplay('')
+        self.virtue_display = discord.ui.TextDisplay('')
+        self.source_display = discord.ui.TextDisplay('')
+        self.footer_display = discord.ui.TextDisplay(f'-# {FEEDBACK_NOTE}')
+        self.shuffle_button = discord.ui.Button(
+            label='Another dhikr', emoji=m.pe('shuffle') or '↝', style=discord.ButtonStyle.primary)
+        self.shuffle_button.callback = self.on_next
+        self.action_row = discord.ui.ActionRow(self.shuffle_button)
+        self._render()
+        self.container = discord.ui.Container(
+            self.heading_display,
+            self.arabic_display,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.transliteration_display,
+            self.translation_display,
+            self.virtue_display,
+            self.source_display,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.action_row,
+            self.footer_display,
+            accent_colour=m.GOLD)
+        self.add_item(self.container)
 
-    @discord.ui.button(label="Another dhikr", emoji=m.pe("shuffle") or "↝", style=discord.ButtonStyle.primary)
-    async def refresh(self, i: discord.Interaction, btn):
-        if not _DHIKR: return await i.response.send_message("No dhikr available.", ephemeral=True)
-        d = random.choice(_DHIKR)
-        await i.response.edit_message(embed=_dhikr_embed(d), view=self)
+    def _render(self):
+        count = f" (x{self.dhikr['count']})" if self.dhikr.get('count', 1) > 1 else ''
+        name = discord.utils.escape_markdown(str(self.dhikr.get('name') or 'Dhikr'))[:180]
+        self.heading_display.content = f"# {m.e('mosque')} {name}{count}"
+        self.arabic_display.content = f"**Arabic**\n{str(self.dhikr.get('arabic') or '—')[:1024]}"
+        self.transliteration_display.content = (
+            f"**Transliteration**\n{str(self.dhikr.get('transliteration') or '—')[:1024]}")
+        self.translation_display.content = f"**Translation**\n{str(self.dhikr.get('translation') or '—')[:1024]}"
+        self.virtue_display.content = (
+            f"**{m.e('sparkle')} Virtue**\n{str(self.dhikr.get('virtue') or 'No virtue listed.')[:1024]}")
+        source = str(self.dhikr.get('source') or 'Source not listed')[:400]
+        self.source_display.content = f'**Source:** {source}'
 
-def _dhikr_embed(d):
-    emb = FeedbackEmbed(title=f"{m.e('mosque')} {d['name']}{f' (x{d["count"]})' if d.get('count', 1) > 1 else ''}", colour=m.GOLD)
-    emb.add_field(name="Arabic", value=d.get("arabic", "")[:1024] or "—", inline=False)
-    emb.add_field(name="Transliteration", value=d.get("transliteration", "")[:1024] or "—", inline=False)
-    emb.add_field(name="Translation", value=d.get("translation", "")[:1024] or "—", inline=False)
-    if d.get("virtue"): emb.add_field(name=f"{m.e('sparkle')} Virtue", value=d["virtue"][:1024], inline=False)
-    emb.set_footer(text=f"Source: {d.get('source', '')} • TazkirahBot Dhikr")
-    return emb
+    async def on_next(self, interaction: discord.Interaction):
+        if not _DHIKR:
+            return await interaction.response.send_message('No dhikr available.', ephemeral=True)
+        self.dhikr = random.choice(_DHIKR)
+        self._render()
+        await interaction.response.edit_message(view=self)
 
 # ═══════ BOOKMARKS ═══════
-class BookmarksView(discord.ui.View):
-    def __init__(self, user_id, author_id, current_idx=0, url_msg=None):
+class BookmarksView(discord.ui.LayoutView):
+    """Bookmark navigator with its actions and optional video in one V2 card."""
+    def __init__(self, user_id, author_id, current_idx=0, url_msg=None, attachment_name=None):
         super().__init__(timeout=600)
-        self.user_id = user_id; self.author_id = author_id
-        self.url_msg = url_msg  # the separate plain-URL message that Discord auto-embeds as video
-        self.bms = m.db_bm_all(user_id); self.idx = current_idx; self.total = len(self.bms)
+        self.user_id = user_id
+        self.author_id = author_id
+        self.url_msg = url_msg  # separate plain-URL message used when a video file is unavailable
+        self.attachment_name = attachment_name
+        self.bms = m.db_bm_all(user_id)
+        self.idx = current_idx
+        self.total = len(self.bms)
 
-        self.prev_btn = discord.ui.Button(label="Previous", emoji=m.pe("previous") or "‹", style=discord.ButtonStyle.secondary, disabled=True)
-        self.page_btn = discord.ui.Button(label=f"{self.idx + 1}/{self.total}", style=discord.ButtonStyle.primary, disabled=self.total <= 1)
-        self.next_btn = discord.ui.Button(label="Next", emoji=m.pe("next") or "›", style=discord.ButtonStyle.secondary, disabled=self.total <= 1 or self.idx >= self.total - 1)
-        self.search_btn = discord.ui.Button(label=" Jump", emoji=m.pe("bmsearch"), style=discord.ButtonStyle.secondary)
-        self.rm_btn = discord.ui.Button(label=" Remove", emoji=m.pe("bmtrash"), style=discord.ButtonStyle.danger)
-        if self.idx > 0: self.prev_btn.disabled = False
+        self.heading_display = discord.ui.TextDisplay('')
+        self.title_display = discord.ui.TextDisplay('')
+        self.source_display = discord.ui.TextDisplay('')
+        self.footer_display = discord.ui.TextDisplay('')
+        self.prev_btn = discord.ui.Button(
+            label='Previous', emoji=m.pe('previous') or '‹', style=discord.ButtonStyle.secondary)
+        self.page_btn = discord.ui.Button(label='1/1', style=discord.ButtonStyle.primary, disabled=True)
+        self.next_btn = discord.ui.Button(
+            label='Next', emoji=m.pe('next') or '›', style=discord.ButtonStyle.secondary)
+        self.search_btn = discord.ui.Button(
+            label='Jump', emoji=m.pe('bmsearch'), style=discord.ButtonStyle.secondary)
+        self.rm_btn = discord.ui.Button(
+            label='Remove', emoji=m.pe('bmtrash'), style=discord.ButtonStyle.danger)
+        self.prev_btn.callback = self.on_prev
+        self.next_btn.callback = self.on_next
+        self.search_btn.callback = self.on_search
+        self.rm_btn.callback = self.on_remove
+        self.navigation_row = discord.ui.ActionRow(
+            self.prev_btn, self.page_btn, self.next_btn, self.search_btn, self.rm_btn)
+        self._render()
+        children = [self.heading_display]
+        if attachment_name:
+            children.append(discord.ui.File(f'attachment://{attachment_name}'))
+        children.extend([
+            self.title_display,
+            self.source_display,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.navigation_row,
+            self.footer_display,
+        ])
+        self.container = discord.ui.Container(*children, accent_colour=m.BLUE)
+        self.add_item(self.container)
 
-        self.prev_btn.callback = self.on_prev; self.next_btn.callback = self.on_next
-        self.search_btn.callback = self.on_search; self.rm_btn.callback = self.on_remove
-        self.add_item(self.prev_btn); self.add_item(self.page_btn); self.add_item(self.next_btn)
-        self.add_item(self.search_btn); self.add_item(self.rm_btn)
+    def _current(self):
+        return self.bms[self.idx] if self.bms and 0 <= self.idx < self.total else None
 
-    def _current(self): return self.bms[self.idx] if self.bms else None
-
-    def _embed(self, b):
-        return FeedbackEmbed(title=f"{m.e('book')} Bookmark {self.idx + 1}/{self.total}",
-            description=(b.get("custom_title") or b["title"])[:200], colour=m.BLUE, timestamp=datetime.now(timezone.utc))
+    def _render(self):
+        b = self._current()
+        self.page_btn.label = f'{self.idx + 1}/{self.total}' if b else '0/0'
+        self.page_btn.disabled = True
+        self.prev_btn.disabled = not b or self.idx == 0
+        self.next_btn.disabled = not b or self.idx >= self.total - 1
+        self.search_btn.disabled = not b
+        self.rm_btn.disabled = not b
+        if not b:
+            self.heading_display.content = f"# {m.e('book')} Bookmarks"
+            self.title_display.content = 'All saved reminders have been removed.'
+            self.source_display.content = 'No source available.'
+            self.footer_display.content = f'-# You can save another reminder with !reminder • {FEEDBACK_NOTE}'
+            return
+        title = discord.utils.escape_markdown(
+            str(b.get('custom_title') or b.get('title') or 'Saved reminder'))[:500]
+        channel = discord.utils.escape_markdown(str(b.get('channel') or 'Source'))[:100]
+        self.heading_display.content = f"# {m.e('book')} Bookmark {self.idx + 1}/{self.total}"
+        self.title_display.content = f'**{title}**'
+        self.source_display.content = f"{m.e('play')} **Source:** [@{channel}]({b['url']})"
+        self.footer_display.content = f'-# !bookmarks title Name | !bookmarks remove • {FEEDBACK_NOTE}'
 
     async def _update_url_msg(self, b):
         """Update the separate video-URL message so Discord re-embeds the new bookmark."""
         if self.url_msg:
             try:
-                await self.url_msg.edit(content=m.koutube_url(b["url"]))
+                await self.url_msg.edit(content=m.koutube_url(b['url']))
             except Exception as ex:
-                log.warning("bookmark url_msg edit fail: %s", str(ex)[:60])
+                log.warning('bookmark url_msg edit fail: %s', str(ex)[:60])
+
+    async def _show_current(self, interaction):
+        self._render()
+        b = self._current()
+        await interaction.response.edit_message(view=self)
+        if b:
+            await self._update_url_msg(b)
 
     async def on_prev(self, i: discord.Interaction):
-        if i.user.id != self.author_id: return await i.response.send_message("Not yours.", ephemeral=True)
-        if self.idx > 0: self.idx -= 1
-        self._update_btns()
-        b = self._current()
-        emb = self._embed(b); emb.add_field(name=f"{m.e('play')} Source", value=f"[@{b['channel']}]({b['url']})")
-        emb.set_footer(text=f"!bookmarks title Name | !bookmarks remove")
-        await i.response.edit_message(embed=emb, view=self)
-        await self._update_url_msg(b)
+        if i.user.id != self.author_id:
+            return await i.response.send_message('Not yours.', ephemeral=True)
+        if self.idx > 0:
+            self.idx -= 1
+        await self._show_current(i)
 
     async def on_next(self, i: discord.Interaction):
-        if i.user.id != self.author_id: return await i.response.send_message("Not yours.", ephemeral=True)
-        if self.idx < self.total - 1: self.idx += 1
-        self._update_btns()
-        b = self._current()
-        emb = self._embed(b); emb.add_field(name=f"{m.e('play')} Source", value=f"[@{b['channel']}]({b['url']})")
-        emb.set_footer(text=f"!bookmarks title Name | !bookmarks remove")
-        await i.response.edit_message(embed=emb, view=self)
-        await self._update_url_msg(b)
-
-    def _update_btns(self):
-        self.page_btn.label = f"{self.idx + 1}/{self.total}"
-        self.prev_btn.disabled = (self.idx == 0)
-        self.next_btn.disabled = (self.idx >= self.total - 1)
+        if i.user.id != self.author_id:
+            return await i.response.send_message('Not yours.', ephemeral=True)
+        if self.idx < self.total - 1:
+            self.idx += 1
+        await self._show_current(i)
 
     async def on_search(self, i: discord.Interaction):
-        self.bms = m.db_bm_all(self.user_id); self.total = len(self.bms)
-        if not self.bms: return await i.response.send_message("No bookmarks.", ephemeral=True)
-        opts = [discord.SelectOption(label=((b.get("custom_title") or b["title"])[:100]), value=str(idx),
+        if i.user.id != self.author_id:
+            return await i.response.send_message('Not yours.', ephemeral=True)
+        self.bms = m.db_bm_all(self.user_id)
+        self.total = len(self.bms)
+        self.idx = min(self.idx, max(0, self.total - 1))
+        self._render()
+        if not self.bms:
+            await i.response.edit_message(view=self)
+            return
+        opts = [discord.SelectOption(
+            label=(b.get('custom_title') or b['title'])[:100], value=str(idx),
             description=f"@{b['channel']}"[:50]) for idx, b in enumerate(self.bms[:25])]
 
         class JumpSelect(discord.ui.Select):
-            def __init__(s): super().__init__(placeholder=f"Jump to bookmark... ({len(opts)} total)", options=opts)
+            def __init__(s):
+                super().__init__(placeholder=f'Jump to bookmark... ({len(opts)} total)', options=opts)
             async def callback(s, si: discord.Interaction):
                 await si.response.defer()
-                self.idx = int(s.values[0]); self._update_btns()
+                self.idx = int(s.values[0])
+                self._render()
                 b = self._current()
-                emb = self._embed(b); emb.add_field(name=f"{m.e('play')} Source", value=f"[@{b['channel']}]({b['url']})")
-                emb.set_footer(text=f"!bookmarks title Name | !bookmarks remove")
-                await i.message.edit(embed=emb, view=self)
-                await self._update_url_msg(b)
+                await i.message.edit(view=self)
+                if b:
+                    await self._update_url_msg(b)
         v = discord.ui.LayoutView(timeout=120)
         jump_select = JumpSelect()
         container = discord.ui.Container(
@@ -1097,49 +1179,94 @@ class BookmarksView(discord.ui.View):
         await i.response.send_message(view=v, ephemeral=True)
 
     async def on_remove(self, i: discord.Interaction):
-        if i.user.id != self.author_id: return await i.response.send_message("Not yours.", ephemeral=True)
+        if i.user.id != self.author_id:
+            return await i.response.send_message('Not yours.', ephemeral=True)
         b = self._current()
-        if not b: return await i.response.send_message("Nothing to remove.", ephemeral=True)
-        m.db_bm_remove_by_id(self.user_id, b["id"])
-        self.bms = m.db_bm_all(self.user_id); self.total = len(self.bms)
+        if not b:
+            return await i.response.send_message('Nothing to remove.', ephemeral=True)
+        m.db_bm_remove_by_id(self.user_id, b['id'])
+        self.bms = m.db_bm_all(self.user_id)
+        self.total = len(self.bms)
         if self.total == 0:
+            self.idx = 0
+            self._render()
             if self.url_msg:
-                try: await self.url_msg.edit(content="All bookmarks removed.")
-                except: pass
-            return await i.response.edit_message(content=None, embed=FeedbackEmbed(title=f"{m.e('book')} Bookmarks",
-                description="All removed.", colour=m.BLUE), view=None)
-        if self.idx >= self.total: self.idx = self.total - 1
-        self._update_btns()
+                try:
+                    await self.url_msg.edit(content='All bookmarks removed.')
+                except Exception:
+                    pass
+            self.stop()
+            return await i.response.edit_message(view=self)
+        if self.idx >= self.total:
+            self.idx = self.total - 1
+        self._render()
         b = self._current()
-        emb = self._embed(b); emb.add_field(name=f"{m.e('play')} Source", value=f"[@{b['channel']}]({b['url']})")
-        emb.set_footer(text=f"!bookmarks title Name | !bookmarks remove")
-        await i.response.edit_message(embed=emb, view=self)
+        await i.response.edit_message(view=self)
         await self._update_url_msg(b)
 
 from reminder import yt_dl
 
-def _bm_send_embed(user_id, b, idx, total):
-    return FeedbackEmbed(title=f"{m.e('book')} Bookmark {idx + 1}/{total}",
-        description=(b.get("custom_title") or b["title"])[:200], colour=m.BLUE, timestamp=datetime.now(timezone.utc))
-
 # ═══════ CONTACT ═══════
-class ContactView(discord.ui.View):
-    def __init__(self, user_id, user_name):
+class ContactView(discord.ui.LayoutView):
+    """Owner-side contact ticket with reply and close actions in a V2 card."""
+    def __init__(self, user_id, user_name, message='', server='DM'):
         super().__init__(timeout=None)
-        self.user_id = user_id; self.user_name = user_name
+        self.user_id = user_id
+        self.user_name = user_name
+        self.message = message
+        self.server = server
+        self.closed = False
+        self.heading_display = discord.ui.TextDisplay('')
+        self.details_display = discord.ui.TextDisplay('')
+        self.message_display = discord.ui.TextDisplay('')
+        self.footer_display = discord.ui.TextDisplay('')
+        self.reply_button = discord.ui.Button(
+            label='Reply', emoji=m.pe('share') or '↗', style=discord.ButtonStyle.primary,
+            custom_id='contact_reply')
+        self.done_button = discord.ui.Button(
+            label='Done / Close', emoji=m.e('check'), style=discord.ButtonStyle.secondary,
+            custom_id='contact_done')
+        self.reply_button.callback = self.on_reply
+        self.done_button.callback = self.on_done
+        self.action_row = discord.ui.ActionRow(self.reply_button, self.done_button)
+        self._render()
+        self.container = discord.ui.Container(
+            self.heading_display,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.details_display,
+            self.message_display,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.action_row,
+            self.footer_display,
+            accent_colour=m.GOLD)
+        self.add_item(self.container)
 
-    @discord.ui.button(label="Reply", emoji=m.pe("share") or "↗", style=discord.ButtonStyle.primary, custom_id="contact_reply")
-    async def reply_btn(self, i: discord.Interaction, btn):
-        bot = i.client; uid = self.user_id
+    def _render(self):
+        name = discord.utils.escape_markdown(str(self.user_name))[:200]
+        server = discord.utils.escape_markdown(str(self.server or 'DM'))[:150]
+        body = discord.utils.escape_markdown(str(self.message or 'No message provided'))[:1900]
+        quoted = '\n'.join(f'> {line}' if line else '>' for line in body.splitlines())
+        self.heading_display.content = f"# {m.e('bell')} Contact ticket"
+        self.details_display.content = f'**From:** {name}  •  **User ID:** `{self.user_id}`\n**Server:** {server}'
+        self.message_display.content = f'**Message**\n{quoted}'
+        self.footer_display.content = (
+            f'-# Ticket open • Reply with the button or `!contact reply {self.user_id} <message>` • {FEEDBACK_NOTE}'
+            if not self.closed else f'-# Ticket closed • {FEEDBACK_NOTE}')
 
-        class ReplyModal(discord.ui.Modal, title=f"Reply to {self.user_name}"):
-            text = discord.ui.TextInput(label="Your reply", style=discord.TextStyle.paragraph, max_length=1900)
+    async def on_reply(self, i: discord.Interaction):
+        bot = i.client
+        uid = self.user_id
+
+        class ReplyModal(discord.ui.Modal, title=f'Reply to {self.user_name}'):
+            text = discord.ui.TextInput(label='Your reply', style=discord.TextStyle.paragraph, max_length=1900)
             async def on_submit(s, si: discord.Interaction):
                 try:
                     user = bot.get_user(uid) or await bot.fetch_user(uid)
                     if user:
-                        emb = FeedbackEmbed(title=f"{m.e('mosque')} Reply from TazkirahBot Owner", description=s.text.value, colour=m.GREEN)
-                        await user.send(embed=emb)
+                        emb = FeedbackEmbed(
+                            title=f"{m.e('mosque')} Reply from TazkirahBot Owner",
+                            description=s.text.value, colour=m.GREEN)
+                        await user.send(embed=emb, allowed_mentions=discord.AllowedMentions.none())
                         await si.response.send_message(f"{m.e('check')} Reply sent.", ephemeral=True)
                     else:
                         await si.response.send_message(f"{m.e('cross')} Cannot reach user.", ephemeral=True)
@@ -1147,19 +1274,26 @@ class ContactView(discord.ui.View):
                     await si.response.send_message(f"{m.e('cross')} Failed: {ex}", ephemeral=True)
         await i.response.send_modal(ReplyModal())
 
-    @discord.ui.button(label="Done / Close", emoji=m.e("check"), style=discord.ButtonStyle.secondary, custom_id="contact_done")
-    async def done_btn(self, i: discord.Interaction, btn):
-        uid = self.user_id; bot = i.client
+    async def on_done(self, i: discord.Interaction):
+        uid = self.user_id
+        bot = i.client
         try:
             user = bot.get_user(uid) or await bot.fetch_user(uid)
             if user:
-                await user.send(embed=FeedbackEmbed(title=f"{m.e('check')} TazkirahBot Support",
-                    description="Your message has been reviewed. Use !contact again if needed.\n\nJazakAllah Khair!", colour=m.GREEN))
-        except: pass
+                await user.send(embed=FeedbackEmbed(
+                    title=f"{m.e('check')} TazkirahBot Support",
+                    description='Your message has been reviewed. Use !contact again if needed.\n\nJazakAllah Khair!',
+                    colour=m.GREEN), allowed_mentions=discord.AllowedMentions.none())
+        except Exception:
+            pass
         m.db_ticket_close(uid)
-        for item in self.children: item.disabled = True
+        self.closed = True
+        self.reply_button.disabled = True
+        self.done_button.disabled = True
+        self._render()
         self.stop()
-        await i.response.edit_message(content=f"{m.e('check')} Ticket with **{self.user_name}** closed.", view=None)
+        await i.response.edit_message(view=self)
+
 
 class ContactModal(discord.ui.Modal, title="Contact TazkirahBot Owner"):
     message = discord.ui.TextInput(label="Your Message", style=discord.TextStyle.paragraph, max_length=1900)
@@ -1170,40 +1304,149 @@ class ContactModal(discord.ui.Modal, title="Contact TazkirahBot Owner"):
             return await i.response.send_message(f"{m.e('cross')} Limit reached (3 messages). Wait for the owner to reply.", ephemeral=True)
         owner = i.client.get_user(m.OWNER_ID) or await i.client.fetch_user(m.OWNER_ID)
         if not owner: return await i.response.send_message(f"{m.e('cross')} Cannot reach owner.", ephemeral=True)
-        emb = FeedbackEmbed(title=f"{m.e('bell')} New Contact from {i.user}", description=self.message.value,
-            colour=m.GOLD, timestamp=datetime.now(timezone.utc))
-        emb.add_field(name="User ID", value=str(uid), inline=True)
-        emb.add_field(name="Server", value=i.guild.name if i.guild else "DM", inline=True)
-        emb.set_footer(text=f"Use Reply button or !contact reply {uid}")
         try:
-            await owner.send(embed=emb, view=ContactView(uid, str(i.user)))
+            view = ContactView(
+                uid, str(i.user), self.message.value, i.guild.name if i.guild else 'DM')
+            await owner.send(view=view, allowed_mentions=discord.AllowedMentions.none())
             m.db_ticket_inc(uid)
             remaining = max(0, 3 - (cnt or 0) - 1)
             await i.response.send_message(f"{m.e('check')} Message #{(cnt or 0) + 1}/3 sent! {remaining} remaining.", ephemeral=True)
         except Exception as ex:
             await i.response.send_message(f"{m.e('cross')} Failed: {ex}", ephemeral=True)
 
-# ═══════ WELCOME ═══════
-class WelcomeSetupView(discord.ui.View):
+class OpenTicketView(discord.ui.LayoutView):
+    """User-side support instructions with the ticket button inside the card."""
     def __init__(self):
         super().__init__(timeout=None)
+        self.heading_display = discord.ui.TextDisplay(f"# {m.e('mosque')} Contact TazkirahBot Owner")
+        self.intro_display = discord.ui.TextDisplay(
+            '*Have a question, suggestion, or issue? Send a message directly to the bot owner.*')
+        self.steps_display = discord.ui.TextDisplay(
+            '**How it works**\n1. Click **Open Ticket** below\n2. Type your message\n3. The owner will reply to you in DMs')
+        self.footer_display = discord.ui.TextDisplay(
+            f'-# Your message is private • TazkirahBot Support • {FEEDBACK_NOTE}')
+        self.open_button = discord.ui.Button(
+            label='Open Ticket', emoji=m.pe('share') or '↗', style=discord.ButtonStyle.primary,
+            custom_id='contact_open')
+        self.open_button.callback = self.on_open
+        self.action_row = discord.ui.ActionRow(self.open_button)
+        self.container = discord.ui.Container(
+            self.heading_display,
+            self.intro_display,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.steps_display,
+            self.action_row,
+            self.footer_display,
+            accent_colour=m.GOLD)
+        self.add_item(self.container)
 
-    @discord.ui.button(label="Quran", emoji=m.pe("quran"), style=discord.ButtonStyle.primary, custom_id="welcome_quran")
-    async def quran_btn(self, i, btn): await i.response.send_message(f"{m.e('quran')} `/quran 17 9` — Saheeh International.", ephemeral=True)
+    async def on_open(self, interaction):
+        await interaction.response.send_modal(ContactModal())
 
-    @discord.ui.button(label="Tafsir", emoji=m.pe("book"), style=discord.ButtonStyle.primary, custom_id="welcome_tafsir")
-    async def tafsir_btn(self, i, btn): await i.response.send_message(f"{m.e('book')} `/tafsir 2 255 en` — Ibn Kathir English, with 10 editions.", ephemeral=True)
 
-    @discord.ui.button(label="Reminder", emoji=m.pe("play"), style=discord.ButtonStyle.success, custom_id="welcome_reminder")
-    async def reminder_btn(self, i, btn): await i.response.send_message(f"{m.e('mosque')} `!reminder` — watch a short reminder; use {m.e('bmsave')} to save it.", ephemeral=True)
+# ═══════ WELCOME ═══════
+class WelcomeSetupView(discord.ui.LayoutView):
+    """Persistent welcome guide with quick-start buttons inside its V2 card."""
+    def __init__(self, guild_name='your server', inviter_mention=None, include_banner=False):
+        super().__init__(timeout=None)
+        self.guild_name = guild_name
+        self.inviter_mention = inviter_mention
+        self.heading_display = discord.ui.TextDisplay('')
+        self.intro_display = discord.ui.TextDisplay('')
+        self.quickstart_display = discord.ui.TextDisplay('')
+        self.features_display = discord.ui.TextDisplay('')
+        self.footer_display = discord.ui.TextDisplay('')
+        self.quran_button = discord.ui.Button(
+            label='Quran', emoji=m.pe('quran'), style=discord.ButtonStyle.primary,
+            custom_id='welcome_quran')
+        self.tafsir_button = discord.ui.Button(
+            label='Tafsir', emoji=m.pe('book'), style=discord.ButtonStyle.primary,
+            custom_id='welcome_tafsir')
+        self.reminder_button = discord.ui.Button(
+            label='Reminder', emoji=m.pe('play'), style=discord.ButtonStyle.success,
+            custom_id='welcome_reminder')
+        self.dhikr_button = discord.ui.Button(
+            label='Dhikr', emoji=m.pe('sparkle'), style=discord.ButtonStyle.success,
+            custom_id='welcome_dhikr')
+        self.admin_button = discord.ui.Button(
+            label='Admin Setup', emoji=m.pe('crown'), style=discord.ButtonStyle.secondary,
+            custom_id='welcome_admin')
+        self.quran_button.callback = self.on_quran
+        self.tafsir_button.callback = self.on_tafsir
+        self.reminder_button.callback = self.on_reminder
+        self.dhikr_button.callback = self.on_dhikr
+        self.admin_button.callback = self.on_admin
+        self.quickstart_row = discord.ui.ActionRow(
+            self.quran_button, self.tafsir_button, self.reminder_button, self.dhikr_button)
+        self.admin_row = discord.ui.ActionRow(self.admin_button)
+        self._render()
+        children = [
+            self.heading_display,
+            self.intro_display,
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.quickstart_display,
+            self.features_display,
+        ]
+        if include_banner:
+            children.append(discord.ui.MediaGallery(
+                discord.MediaGalleryItem('attachment://welcome.gif', description='TazkirahBot welcome banner')))
+        children.extend([
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            self.quickstart_row,
+            self.admin_row,
+            self.footer_display,
+        ])
+        self.container = discord.ui.Container(*children, accent_colour=m.GOLD)
+        self.add_item(self.container)
 
-    @discord.ui.button(label="Dhikr", emoji=m.pe("sparkle"), style=discord.ButtonStyle.success, custom_id="welcome_dhikr")
-    async def dhikr_btn(self, i, btn): await i.response.send_message(f"{m.e('sparkle')} `/dhikr` — read a sourced daily dhikr.", ephemeral=True)
+    def _render(self):
+        guild = discord.utils.escape_markdown(str(self.guild_name or 'your server'))[:150]
+        self.heading_display.content = f'# {m.e("mosque")} Welcome to {m.BOT_NAME}!'
+        greeting = f'\n> Welcome {self.inviter_mention}!' if self.inviter_mention else ''
+        self.intro_display.content = (
+            f'*Alhamdulillah — authentic Islamic reminders from Quran & Sunnah, now in **{guild}**.*'
+            f'{greeting}')
+        prefix = m.PREFIX
+        self.quickstart_display.content = '\n'.join([
+            '**Quick start**',
+            f"{m.e('play')} `{prefix}reminder` — Islamic short video",
+            f"{m.e('star')} `{prefix}hadith Bukhari 1` — authentic hadith",
+            f"{m.e('quran')} `{prefix}quran 17:9` — Quran with audio",
+            f"{m.e('book')} `{prefix}tafsir 2 255 en` — tafsir",
+            f"{m.e('sparkle')} `{prefix}dhikr` — random dhikr",
+            f"{m.e('chart')} `{prefix}stats` — bot statistics",
+        ])
+        self.features_display.content = '\n'.join([
+            '**Features**',
+            f"{m.e('mic')} 8 reciters + audio  •  {m.e('book')} 10 tafsir editions",
+            f"{m.e('language')} 12 translations  •  {m.e('bmsave')} Bookmarks + titles",
+            f"{m.e('clock')} Automated daily reminders, Quran & Hadith",
+        ])
+        self.footer_display.content = f'-# JazakAllah Khair for inviting me • {m.BOT_NAME} • {FEEDBACK_NOTE}'
 
-    @discord.ui.button(label="Admin Setup", emoji=m.pe("crown"), style=discord.ButtonStyle.secondary, custom_id="welcome_admin", row=1)
-    async def admin_btn(self, i, btn):
-        if not i.user.guild_permissions.administrator: return await i.response.send_message(f"{m.e('cross')} Admins only.", ephemeral=True)
-        await i.response.send_message(f"{m.e('crown')} **Admin:** `/dailychannel` `/quranchannel` `/hadithchannel`", ephemeral=True)
+    async def on_quran(self, interaction):
+        await interaction.response.send_message(
+            f"{m.e('quran')} `/quran 17 9` — Saheeh International.", ephemeral=True)
+
+    async def on_tafsir(self, interaction):
+        await interaction.response.send_message(
+            f"{m.e('book')} `/tafsir 2 255 en` — Ibn Kathir English, with 10 editions.", ephemeral=True)
+
+    async def on_reminder(self, interaction):
+        await interaction.response.send_message(
+            f"{m.e('mosque')} `!reminder` — watch a short reminder; use {m.e('bmsave')} to save it.",
+            ephemeral=True)
+
+    async def on_dhikr(self, interaction):
+        await interaction.response.send_message(
+            f"{m.e('sparkle')} `/dhikr` — read a sourced daily dhikr.", ephemeral=True)
+
+    async def on_admin(self, interaction):
+        if not interaction.user.guild_permissions.administrator:
+            return await interaction.response.send_message(f"{m.e('cross')} Admins only.", ephemeral=True)
+        await interaction.response.send_message(
+            f"{m.e('crown')} **Admin:** `/dailychannel` `/quranchannel` `/hadithchannel`",
+            ephemeral=True)
 
 
 # ═══════ SETUP ALL COMMANDS ═══════
@@ -1252,7 +1495,7 @@ def setup_commands(bot):
                 description=cooldown_message(next_review), colour=m.GOLD),
                 allowed_mentions=discord.AllowedMentions.none())
         view = FeedbackView(ctx.author.id)
-        await ctx.send(embed=view.embed(), view=view)
+        await ctx.send(view=view, allowed_mentions=discord.AllowedMentions.none())
 
     # ─── OWNER-ONLY SERVER INVENTORY ───
     @bot.command(name="servers")
@@ -1548,7 +1791,7 @@ def setup_commands(bot):
     async def p_dkr(ctx):
         if not _DHIKR: return await ctx.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Error", description="Dhikr database not found.", colour=m.RED))
         d = random.choice(_DHIKR)
-        await ctx.send(embed=_dhikr_embed(d), view=DhikrView())
+        await ctx.send(view=DhikrView(d), allowed_mentions=discord.AllowedMentions.none())
 
     @bot.tree.command(name="dhikr", description="Read a sourced random dhikr")
     @m.USER_APP
@@ -1557,7 +1800,7 @@ def setup_commands(bot):
         await i.response.defer()
         if not _DHIKR: return await i.followup.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Error", description="Dhikr database not found.", colour=m.RED))
         d = random.choice(_DHIKR)
-        await i.followup.send(embed=_dhikr_embed(d), view=DhikrView())
+        await i.followup.send(view=DhikrView(d), allowed_mentions=discord.AllowedMentions.none())
 
     # ─── RANDOM HADITH ───
     @bot.command(name="rhadith", aliases=["rh"])
@@ -1673,18 +1916,18 @@ def setup_commands(bot):
                 return await ctx.send(embed=FeedbackEmbed(title=f"{m.e('check')} Renamed", description=f"**{new_title}**", colour=m.GREEN))
         a = await ack(ctx, "Loading bookmarks...")
         b = bms[0]; fp = await asyncio.get_event_loop().run_in_executor(None, yt_dl, b["vid"])
-        emb = _bm_send_embed(ctx.author.id, b, 0, len(bms))
-        emb.add_field(name=f"{m.e('play')} Source", value=f"[@{b['channel']}]({b['url']})")
         try: await a.delete()
         except: pass
         if fp and os.path.exists(fp) and 500 < os.path.getsize(fp) < 25000000:
-            view = BookmarksView(ctx.author.id, ctx.author.id, 0)
-            await ctx.send(embed=emb, file=discord.File(fp, f"bm_{b['vid']}.mp4"), view=view)
+            filename = f"bm_{b['vid']}.mp4"
+            view = BookmarksView(ctx.author.id, ctx.author.id, 0, attachment_name=filename)
+            await ctx.send(view=view, file=discord.File(fp, filename),
+                           allowed_mentions=discord.AllowedMentions.none())
         else:
-            # Separate the plain URL (auto-embeds video) from the embed (info + buttons)
+            # Keep the raw URL on its own message so Discord can auto-embed the video.
             url_msg = await ctx.send(content=m.koutube_url(b["url"]))
             view = BookmarksView(ctx.author.id, ctx.author.id, 0, url_msg=url_msg)
-            await ctx.send(embed=emb, view=view)
+            await ctx.send(view=view, allowed_mentions=discord.AllowedMentions.none())
         try:
             if fp and os.path.exists(fp): os.remove(fp)
         except: pass
@@ -1698,15 +1941,15 @@ def setup_commands(bot):
         bms = m.db_bm_all(i.user.id)
         if not bms: return await i.followup.send(embed=FeedbackEmbed(title="Your bookmarks", description=f"No reminders saved yet.\nUse `/reminder` and click {m.e('bmsave')} to save one.", colour=m.BLUE))
         b = bms[0]; fp = await asyncio.get_event_loop().run_in_executor(None, yt_dl, b["vid"])
-        emb = _bm_send_embed(i.user.id, b, 0, len(bms))
-        emb.add_field(name=f"{m.e('play')} Source", value=f"[@{b['channel']}]({b['url']})")
         if fp and os.path.exists(fp) and 500 < os.path.getsize(fp) < 25000000:
-            view = BookmarksView(i.user.id, i.user.id, 0)
-            await i.followup.send(embed=emb, file=discord.File(fp, f"bm_{b['vid']}.mp4"), view=view)
+            filename = f"bm_{b['vid']}.mp4"
+            view = BookmarksView(i.user.id, i.user.id, 0, attachment_name=filename)
+            await i.followup.send(view=view, file=discord.File(fp, filename),
+                                  allowed_mentions=discord.AllowedMentions.none())
         else:
             url_msg = await i.followup.send(content=m.koutube_url(b["url"]))
             view = BookmarksView(i.user.id, i.user.id, 0, url_msg=url_msg)
-            await i.followup.send(embed=emb, view=view)
+            await i.followup.send(view=view, allowed_mentions=discord.AllowedMentions.none())
         try:
             if fp and os.path.exists(fp): os.remove(fp)
         except: pass
@@ -1732,19 +1975,8 @@ def setup_commands(bot):
         if not m.db_ticket_open(ctx.author.id):
             return await ctx.reply(f"{m.e('cross')} You already have an open ticket. Wait for the owner to reply.", delete_after=10)
         try:
-            emb = FeedbackEmbed(title=f"{m.e('mosque')} Contact TazkirahBot Owner",
-                description="*Have a question, suggestion, or issue? Send a message directly to the bot owner.*", colour=m.GOLD)
-            emb.add_field(name=f"{m.e('info')} How it works", value="1. Click **Open Ticket** below\n2. Type your message\n3. The owner will reply to you in DMs", inline=False)
-            emb.set_footer(text="Your message is private • TazkirahBot Support")
-
-            class OpenTicketView(discord.ui.View):
-                def __init__(self):
-                    super().__init__(timeout=None)
-                @discord.ui.button(label="Open Ticket", emoji=m.pe("share") or "↗", style=discord.ButtonStyle.primary, custom_id="contact_open")
-                async def open_ticket(self2, si: discord.Interaction, btn):
-                    await si.response.send_modal(ContactModal())
-
-            await ctx.author.send(embed=emb, view=OpenTicketView())
+            await ctx.author.send(
+                view=OpenTicketView(), allowed_mentions=discord.AllowedMentions.none())
             await ctx.reply(f"{m.e('check')} Check your DMs! I have sent you the contact panel.", delete_after=10)
         except discord.Forbidden:
             m.db_ticket_close(ctx.author.id)
@@ -2055,33 +2287,44 @@ def setup_commands(bot):
     async def s_ping(i: discord.Interaction): await i.response.send_message(embed=FeedbackEmbed(title=f"{m.e('check')} Pong!", description=f"**{round(bot.latency * 1000)}ms**", colour=m.GREEN))
 
     # ─── ADD / INVITE ───
-    def _add_embed_view():
+    def _add_view():
         perms = discord.Permissions(view_channel=True, send_messages=True, embed_links=True,
                                     attach_files=True, read_message_history=True,
                                     add_reactions=True, use_external_emojis=True)
         cid = bot.user.id
-        server_url = f"https://discord.com/oauth2/authorize?client_id={cid}&permissions={perms.value}&integration_type=0&scope=bot+applications.commands"
-        user_url = f"https://discord.com/oauth2/authorize?client_id={cid}&integration_type=1&scope=applications.commands"
-        nl = chr(10)
-        emb = FeedbackEmbed(title=f"{m.e('mosque')} Add TazkirahBot",
-            description="*Authentic Islamic reminders, Quran, Hadith & Tafsir — anywhere on Discord.*", colour=m.GOLD,
-            timestamp=datetime.now(timezone.utc))
-        emb.add_field(name=f"{m.e('shield')} Add to a Server", value="Full features + daily automated reminders, Quran & Hadith channels.", inline=False)
-        emb.add_field(name=f"{m.e('sparkle')} Install as Personal App", value="Use `/reminder` `/quran` `/hadith` `/tafsir` `/dhikr` — in your DMs, group chats, or any server!", inline=False)
-        emb.set_footer(text="JazakAllah Khair • TazkirahBot")
-        view = discord.ui.View(timeout=None)
-        view.add_item(discord.ui.Button(label="Add to Server", emoji=m.pe("mosque") or "⌂", style=discord.ButtonStyle.link, url=server_url))
-        view.add_item(discord.ui.Button(label="Install as App", emoji=m.pe("info") or "i", style=discord.ButtonStyle.link, url=user_url))
-        return emb, view
+        server_url = (f"https://discord.com/oauth2/authorize?client_id={cid}&permissions={perms.value}"
+                      "&integration_type=0&scope=bot+applications.commands")
+        user_url = (f"https://discord.com/oauth2/authorize?client_id={cid}"
+                    "&integration_type=1&scope=applications.commands")
+        view = discord.ui.LayoutView(timeout=None)
+        actions = discord.ui.ActionRow(
+            discord.ui.Button(label='Add to Server', emoji=m.pe('mosque') or '⌂',
+                              style=discord.ButtonStyle.link, url=server_url),
+            discord.ui.Button(label='Install as App', emoji=m.pe('info') or 'i',
+                              style=discord.ButtonStyle.link, url=user_url))
+        container = discord.ui.Container(
+            discord.ui.TextDisplay(f"# {m.e('mosque')} Add TazkirahBot"),
+            discord.ui.TextDisplay(
+                '*Authentic Islamic reminders, Quran, Hadith & Tafsir — anywhere on Discord.*'),
+            discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
+            discord.ui.TextDisplay(
+                f"**{m.e('shield')} Add to a Server**\nFull features + daily automated reminders, Quran and Hadith channels."),
+            discord.ui.TextDisplay(
+                f"**{m.e('sparkle')} Install as Personal App**\nUse `/reminder` `/quran` `/hadith` `/tafsir` `/dhikr` in DMs, group chats, or any server."),
+            actions,
+            discord.ui.TextDisplay(f'-# JazakAllah Khair • TazkirahBot • {FEEDBACK_NOTE}'),
+            accent_colour=m.GOLD)
+        view.add_item(container)
+        return view
 
     @bot.command(name="add", aliases=["invite"])
     async def p_add(ctx):
-        emb, view = _add_embed_view()
-        await ctx.send(embed=emb, view=view)
+        view = _add_view()
+        await ctx.send(view=view, allowed_mentions=discord.AllowedMentions.none())
 
     @bot.tree.command(name="add", description="Add TazkirahBot to a server or install the personal app")
     @m.USER_APP
     @m.DM_CTX
     async def s_add(i: discord.Interaction):
-        emb, view = _add_embed_view()
-        await i.response.send_message(embed=emb, view=view)
+        view = _add_view()
+        await i.response.send_message(view=view, allowed_mentions=discord.AllowedMentions.none())
