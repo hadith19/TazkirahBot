@@ -6,22 +6,33 @@ import discord
 import commands
 
 
+def nested_select_placeholders(view):
+    payload = view.to_components()
+    if len(payload) != 1 or payload[0].get('type') != 17:
+        return []
+    return [component.get('placeholder')
+            for row in payload[0].get('components', []) if row.get('type') == 1
+            for component in row.get('components', []) if component.get('type') == 3]
+
+
 class RandomViewTests(unittest.IsolatedAsyncioTestCase):
-    async def test_random_quran_matches_reader_style_and_has_dropdowns(self):
+    async def test_random_quran_matches_reader_style_and_has_in_card_dropdowns(self):
         view = commands.RandomQuranView(1, 1, 'Saheeh International', 'In the name')
-        embed = view.embed()
+        self.assertIsInstance(view, discord.ui.LayoutView)
+        payload = view.to_components()
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(payload[0]['type'], 17)
+        self.assertEqual(nested_select_placeholders(view), ['Translation', 'Listen to a reciter'])
         reference = commands._quran_reference(1, 1, 1, emoji=True)
-        self.assertTrue(embed.description.startswith(f'# Al-Fatihah ({reference})\n\n'))
-        self.assertIn(f'> {commands._number_emoji(1)}. In the name', embed.description)
-        self.assertFalse(embed.fields)
-        self.assertEqual(len(view.to_components()), 3)
-        self.assertEqual(view.trans.row, 0)
-        self.assertEqual(view.listen.row, 1)
-        self.assertEqual(view.prev_btn.row, 2)
+        self.assertTrue(view.heading_display.content.startswith(f'# Al-Fatihah ({reference})'))
+        self.assertIn(f'> {commands._number_emoji(1)}. In the name', view.verse_display.content)
+        self.assertIn('Random verse', view.footer_display.content)
+        self.assertIn('Satisfied or Unsatisfied', view.footer_display.content)
         self.assertTrue(view.prev_btn.disabled)
         self.assertFalse(view.next_btn.disabled)
+        self.assertIn('Arabic', [button.label for button in view.action_row.children])
 
-    async def test_random_quran_arabic_edits_existing_message_and_copy_is_markdown(self):
+    async def test_random_quran_arabic_edits_card_and_copy_is_markdown(self):
         view = commands.RandomQuranView(1, 1, 'Saheeh International', 'English translation')
         interaction = SimpleNamespace(response=SimpleNamespace(defer=AsyncMock(), edit_message=AsyncMock(),
                                                                send_message=AsyncMock()),
@@ -32,11 +43,13 @@ class RandomViewTests(unittest.IsolatedAsyncioTestCase):
         interaction.edit_original_response.assert_awaited_once()
         self.assertEqual(interaction.followup.send.await_count, 0)
         self.assertTrue(view.showing_arabic)
-        self.assertIn('بِسْمِ اللَّهِ', interaction.edit_original_response.await_args.kwargs['embed'].description)
+        self.assertIn('بِسْمِ اللَّهِ', view.verse_display.content)
+        self.assertIs(interaction.edit_original_response.await_args.kwargs['view'], view)
 
         await view.arabic(interaction)
         interaction.response.edit_message.assert_awaited_once()
         self.assertFalse(view.showing_arabic)
+        self.assertIn('English translation', view.verse_display.content)
 
         await view.copy(interaction)
         content = interaction.response.send_message.await_args.args[0]
@@ -44,19 +57,18 @@ class RandomViewTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('> 1. English translation', content)
         self.assertNotIn('```', content)
 
-    async def test_random_hadith_matches_reader_style_and_source_selector(self):
+    async def test_random_hadith_matches_reader_style_and_source_dropdown_is_in_card(self):
         data = {'kind': 'bukhari', 'num': 123, 'source': 'Sahih al-Bukhari', 'book': '',
                 'ref': 'Hadith #123', 'narrator': '', 'text': 'Hadith text',
                 'grade': 'No grading supplied', 'arabic': None}
         view = commands.RHadithView(data)
-        embed = view.embed()
-        self.assertTrue(embed.description.startswith(
-            f"# Sahih al-Bukhari — Hadith #{commands._number_emoji(123)}\n\n"))
-        self.assertIn('> Hadith text', embed.description)
-        self.assertFalse(embed.fields)
-        self.assertEqual(len(view.to_components()), 2)
-        self.assertEqual(view.source_select.row, 0)
-        self.assertEqual(view.reroll_btn.row, 1)
+        self.assertIsInstance(view, discord.ui.LayoutView)
+        payload = view.to_components()
+        self.assertEqual(len(payload), 1)
+        self.assertEqual(nested_select_placeholders(view), ['Hadith source'])
+        self.assertTrue(view.heading_display.content.startswith(
+            f"# Sahih al-Bukhari — Hadith #{commands._number_emoji(123)}"))
+        self.assertIn('> Hadith text', view.body_display.content)
         self.assertTrue(view.source_select.options[0].default)
 
         selected = {'kind': 'riyad', 'num': 5, 'source': 'Riyad as-Salihin', 'book': 'Book of Sincerity',
@@ -70,7 +82,9 @@ class RandomViewTests(unittest.IsolatedAsyncioTestCase):
             await view.on_source(interaction)
         self.assertEqual(view.source_mode, 'riyad')
         self.assertEqual(view.d['source'], 'Riyad as-Salihin')
-        self.assertEqual(len(interaction.edit_original_response.await_args.kwargs['embed'].fields), 2)
+        self.assertIn('Book of Sincerity', view.metadata_display.content)
+        self.assertIn('Sahih — Agreed upon', view.metadata_display.content)
+        self.assertIs(interaction.edit_original_response.await_args.kwargs['view'], view)
         self.assertTrue(view.source_select.options[2].default)
 
     async def test_random_hadith_arabic_toggle_and_copy(self):
@@ -87,7 +101,7 @@ class RandomViewTests(unittest.IsolatedAsyncioTestCase):
         interaction.edit_original_response.assert_awaited_once()
         self.assertEqual(interaction.followup.send.await_count, 0)
         self.assertTrue(view.showing_arabic)
-        self.assertIn('نَصٌّ عَرَبِيٌّ', interaction.edit_original_response.await_args.kwargs['embed'].description)
+        self.assertIn('نَصٌّ عَرَبِيٌّ', view.body_display.content)
 
         await view.arabic(interaction)
         interaction.response.edit_message.assert_awaited_once()

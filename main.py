@@ -265,9 +265,10 @@ def koutube_url(url):
 # ═══════ BOT SETUP ═══════
 class FeedbackContext(commands.Context):
     async def send(self, content=None, **kwargs):
-        # Embeds carry the prompt in their footer. For plain text, append it to
-        # the message; preserve bare video URLs for Discord's automatic preview.
-        if not kwargs.get('embed') and not kwargs.get('embeds'):
+        # Embeds and Components V2 cards carry the prompt in their footer. For
+        # plain text, append it; preserve bare video URLs for Discord previews.
+        if (not kwargs.get('embed') and not kwargs.get('embeds')
+                and not isinstance(kwargs.get('view'), discord.ui.LayoutView)):
             content = add_note(content)
         return await super().send(content, **kwargs)
 
