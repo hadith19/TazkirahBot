@@ -50,6 +50,15 @@ class NewUITests(unittest.IsolatedAsyncioTestCase):
         interaction.response.defer.assert_awaited_once()
         self.assertIs(interaction.edit_original_response.await_args.kwargs['view'], view)
 
+    async def test_gold_quran_digits_are_adjacent_custom_emojis(self):
+        gold_reference = (
+            f"{main.e('num2')}{main.e('num2')}:{main.e('num3')}{main.e('num8')}")
+        self.assertEqual(commands._quran_reference(22, 38, 38, emoji=True), gold_reference)
+        self.assertNotIn(' ', gold_reference)
+        view = commands.RandomQuranView(22, 38, 'Saheeh International', 'Allah defends the believers.')
+        self.assertIn(gold_reference, view.heading_display.content)
+        self.assertIn(f"> {main.e('num3')}{main.e('num8')}.", view.verse_display.content)
+
     async def test_quran_arabic_edits_same_card_and_toggles_back(self):
         view = commands.QuranLayout(1, 1, 1, 'Saheeh International', [(1, 'In the name')])
         interaction = SimpleNamespace(response=SimpleNamespace(defer=AsyncMock(), edit_message=AsyncMock()),

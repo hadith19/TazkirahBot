@@ -36,6 +36,15 @@ def build_number(key, digit):
  position = ((size - width) / 2 - bounds[0], (size - height) / 2 - bounds[1])
  draw.text(position, digit, font=font, fill=GOLD)
  image = image.resize((128, 128), Image.Resampling.LANCZOS).convert('RGBA')
+ # Discord renders every custom emoji in its own fixed inline box. Expand the
+ # numeral inside that box to reduce the transparent side gutters between digits.
+ bbox = image.getchannel('A').getbbox()
+ glyph = image.crop(bbox)
+ expanded_width = min(110, round(glyph.width * 1.32))
+ glyph = glyph.resize((expanded_width, glyph.height), Image.Resampling.LANCZOS)
+ compact = Image.new('RGBA', (128, 128), (0, 0, 0, 0))
+ compact.alpha_composite(glyph, ((128 - expanded_width) // 2, (128 - glyph.height) // 2))
+ image = compact
  rgb = tuple(int(GOLD[index:index + 2].lstrip('#'), 16) for index in (1, 3, 5))
  pixels = image.load()
  for y in range(128):

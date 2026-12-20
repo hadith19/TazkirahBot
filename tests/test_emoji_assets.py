@@ -34,6 +34,13 @@ class GoldEmojiAssetTests(unittest.TestCase):
         self.assertNotIn('teal', pngs)
         self.assertEqual({f'num{i}' for i in range(10)}, {name for name in pngs if name.startswith('num')})
 
+    def test_gold_digit_glyphs_fill_more_of_each_emoji_for_tighter_spacing(self):
+        for digit in range(10):
+            image = Image.open(ASSETS / f'num{digit}.png').convert('RGBA')
+            self.assertEqual(image.size, (128, 128))
+            bounds = image.getchannel('A').getbbox()
+            self.assertGreaterEqual(bounds[2] - bounds[0], 90)
+
     def test_every_visible_icon_pixel_is_the_same_pure_gold(self):
         icons = sorted(ASSETS.glob('*.png'))
         self.assertEqual(len(icons), 48)
