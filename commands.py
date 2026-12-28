@@ -1,5 +1,5 @@
 """TazkirahBot — All commands: Hadith, Quran, Tafsir, Dhikr, Bookmarks, Contact, Channels, Daily, Stats, Help, Ping"""
-import os, io, re, json, random, asyncio, logging, sqlite3
+import os, io, re, json, random, asyncio, logging, sqlite3, urllib.parse
 from datetime import datetime, timezone
 import discord
 from ui_helpers import FeedbackEmbed, add_note, FEEDBACK_NOTE, divider
@@ -71,6 +71,218 @@ def fetch_hadith(coll, num, edition=None):
     grades = h.get("grades", [])
     gs = chr(10).join(g["name"] + ": " + g["grade"] for g in grades) if grades else "No grading supplied — check the source"
     return {"book": d["metadata"]["name"], "num": h["hadithnumber"], "text": h.get("text", "")[:2000], "grades": gs}
+
+# ─── HADITH EXPLANATION (HadeethEnc English sharh) ───
+HE_BASE = "https://hadeethenc.com/api/v1"
+_EXPL_CACHE = {}
+# Normalized Arabic collection-name fragments used to verify a HadeethEnc
+# candidate's reference, e.g. "صحيح البخاري (1/ 6) (1)" -> number 1.
+_HE_REF_NAMES = {
+    "bukhari": ("صحيح البخاري",),
+    "muslim": ("صحيح مسلم",),
+    "abudawud": ("ابو داود", "داود"),
+    "tirmidhi": ("الترمذي",),
+    "nasai": ("النسائي",),
+    "ibnmajah": ("ابن ماجه",),
+    "malik": ("موطا مالك", "الموطا", "موطا"),
+    "nawawi": ("الاربعين", "النوويه"),
+}
+
+
+def _norm_ar(text):
+    """Normalize Arabic for matching: drop tashkeel/tatweel, unify letterforms."""
+    t = re.sub(r"[\u064B-\u065F\u0670\u0640]", "", str(text or ""))
+    t = re.sub(r"[^\u0600-\u06FF\s]", " ", t)
+    t = re.sub(r"[أإآٱ]", "ا", t)
+    t = t.replace("ى", "ي").replace("ة", "ه")
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def _norm_ref(text):
+    """Normalize a HadeethEnc reference string, keeping digits and parentheses."""
+    t = re.sub(r"[\u064B-\u065F\u0670\u0640]", "", str(text or ""))
+    t = t.translate({0x660 + i: ord("0") + i for i in range(10)} |
+                    {0x6F0 + i: ord("0") + i for i in range(10)})
+    t = re.sub(r"[أإآٱ]", "ا", t)
+    t = t.replace("ى", "ي").replace("ة", "ه")
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def _ar_matn(text):
+    """Reduce Arabic hadith text to its matn (drop isnad, attribution tails)."""
+    t = _norm_ar(text)
+    cut = max(t.rfind("صلي الله عليه وسلم"), t.rfind("عليه وسلم"))
+    if cut < 0:
+        for marker in ("قال رسول الله", "رسول الله قال", "قال النبي", "النبي قال"):
+            cut = max(cut, t.rfind(marker))
+    if cut >= 0:
+        # skip past the marker phrase itself
+        for key in ("صلي الله عليه وسلم", "عليه وسلم", "قال رسول الله",
+                    "رسول الله قال", "قال النبي", "النبي قال"):
+            i = t.find(key, cut)
+            if i >= 0:
+                t = t[i + len(key):]
+                break
+    i = t.rfind(" رواه ")
+    if i > len(t) // 2:
+        t = t[:i]
+    return t.strip(' ,،؛:"\'')
+
+
+def _word_jaccard(a, b):
+    A, B = set(str(a).split()), set(str(b).split())
+    return len(A & B) / max(1, len(A | B))
+
+
+def _he_ref_number(ref, coll):
+    """Hadith number cited for `coll` in a HadeethEnc reference, or None."""
+    names = _HE_REF_NAMES.get(coll)
+    if not names:
+        return None
+    r = _norm_ref(ref)
+    for name in names:
+        m = re.search(re.escape(name) + r"((?:\s*[،,؛:]?\s*\([^()]*\))+)", r)
+        if m:
+            nums = re.findall(r"\((\d+)\)", m.group(1))
+            if nums:
+                return int(nums[-1])
+    return None
+
+
+def _slice_phrases(words, sizes=(12, 8, 6, 5)):
+    out = []
+    starts = {0, len(words) // 4, len(words) // 3, len(words) // 2}
+    for size in sizes:
+        for st in sorted(starts | {max(0, len(words) - size)}):
+            chunk = words[st:st + size]
+            if len(chunk) == size:
+                ph = " ".join(chunk)
+                if ph not in out:
+                    out.append(ph)
+    return out
+
+
+def _he_search_ids(phrases, language, limit=14):
+    ids = []
+    for ph in phrases:
+        if not (3 <= len(ph) <= 120):
+            continue
+        url = HE_BASE + "/hadeeths/search?" + urllib.parse.urlencode(
+            {"phrase": ph, "language": language})
+        res = m.http_get(url)
+        if isinstance(res, list):
+            for row in res[:5]:
+                hid = row.get("id") if isinstance(row, dict) else None
+                if hid and hid not in ids:
+                    ids.append(hid)
+        if len(ids) >= limit:
+            break
+    return ids[:limit]
+
+
+def _he_one(hid, language):
+    url = HE_BASE + "/hadeeths/one?" + urllib.parse.urlencode(
+        {"id": hid, "language": language})
+    d = m.http_get(url)
+    return d if isinstance(d, dict) else None
+
+
+def _hadith_english_fallback(coll, num):
+    """Complete English text for collections where the fawaz edition has gaps."""
+    if coll not in {"bukhari", "muslim", "abudawud", "tirmidhi", "ibnmajah"}:
+        return ""
+    d = m.http_get(f"https://hadithapi.pages.dev/api/{coll}/{num}")
+    if isinstance(d, dict):
+        return f"{d.get('header') or ''} {d.get('hadith_english') or ''}".strip()
+    return ""
+
+
+def _find_hadith_explanation(coll, num, arabic_text=None, english_text=None):
+    matn = _ar_matn(arabic_text) if arabic_text else ""
+    if len(matn.split()) < 4 and coll in HMAP:
+        edition = HMAP[coll].replace("eng-", "ara-")
+        d = m.http_get(f"https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/{edition}/{num}.json")
+        if d and d.get("hadiths"):
+            matn = _ar_matn(d["hadiths"][0].get("text"))
+    matched_id, best, best_cont = None, None, None
+    matn_words = set(matn.split())
+    if len(matn.split()) >= 4:
+        for hid in _he_search_ids(_slice_phrases(matn.split()), "ar"):
+            one = _he_one(hid, "ar")
+            if not one:
+                continue
+            if coll in _HE_REF_NAMES and _he_ref_number(one.get("reference"), coll) == num:
+                matched_id = hid
+                break
+            cand_matn = _ar_matn(one.get("hadeeth"))
+            j = _word_jaccard(matn, cand_matn)
+            if best is None or j > best[0]:
+                best = (j, hid)
+            cand_words = set(cand_matn.split())
+            cont = len(matn_words & cand_words) / max(1, len(cand_words))
+            if best_cont is None or cont > best_cont[0]:
+                best_cont = (cont, hid)
+    if matched_id is None and best and best[0] >= 0.45:
+        matched_id = best[1]
+    if matched_id is None and best_cont and best_cont[0] >= 0.75:
+        matched_id = best_cont[1]
+    if matched_id is None and coll in _HE_REF_NAMES:
+        # Arabic unavailable (e.g. Sahih Muslim gaps): search in English but
+        # only accept a candidate whose reference number verifies exactly.
+        english_text = english_text or _hadith_english_fallback(coll, num)
+        words = re.sub(r"\s+", " ", re.sub(r"[^a-zA-Z0-9\s]", " ", str(english_text or "")).lower()).strip().split()
+        if len(words) >= 5:
+            for hid in _he_search_ids(_slice_phrases(words), "en", limit=10):
+                one = _he_one(hid, "ar")
+                if one and _he_ref_number(one.get("reference"), coll) == num:
+                    matched_id = hid
+                    break
+    if matched_id is None:
+        return None
+    en = _he_one(matched_id, "en")
+    if not en or not str(en.get("explanation") or "").strip():
+        return None
+    hints = en.get("hints")
+    hints = [str(h).strip() for h in hints if str(h).strip()] if isinstance(hints, list) else []
+    return {"id": matched_id, "text": str(en["explanation"]).strip(),
+            "grade": str(en.get("grade") or "").strip(),
+            "attribution": str(en.get("attribution") or "").strip(),
+            "hints": hints}
+
+
+def fetch_hadith_explanation(coll, num, arabic_text=None, english_text=None):
+    """English explanation of a hadith from HadeethEnc, matched by Arabic text.
+
+    `coll` is an HMAP key ("bukhari", ...) or "riyad" for Riyad as-Salihin
+    (reference verification is then skipped). Returns a dict with text/grade/
+    attribution/hints, or None when no confident match is found.
+    """
+    coll = str(coll or "").lower()
+    try:
+        num = int(num)
+    except (TypeError, ValueError):
+        return None
+    key = (coll, num)
+    if key in _EXPL_CACHE:
+        return _EXPL_CACHE[key]
+    result = _find_hadith_explanation(coll, num, arabic_text, english_text)
+    if result:
+        _EXPL_CACHE[key] = result
+    return result
+
+
+def _format_explanation(data):
+    text = str(data.get("text") or "").strip()
+    if len(text) > 2600:
+        text = text[:2600].rsplit(" ", 1)[0].rstrip() + "…"
+    lines = [f"**{m.e('book')} Explanation**", text]
+    hints = [h for h in (data.get("hints") or []) if str(h).strip()][:5]
+    if hints:
+        lines.append("**Key points**\n" + "\n".join(f"- {h}" for h in hints))
+    meta = " • ".join(x for x in (data.get("grade"), data.get("attribution")) if x)
+    lines.append(f"-# {meta + ' • ' if meta else ''}Explanation: HadeethEnc.com")
+    return "\n\n".join(lines)
+
 
 def parse_qref(q):
     mt = re.match(r"(\d+)[:\s](\d+)(?:-(\d+))?", q.strip())
@@ -464,6 +676,8 @@ class HadithLayout(discord.ui.LayoutView):
         self.coll, self.num, self.hd = coll.lower(), num, hd
         self.arabic_hd = None
         self.showing_arabic = False
+        self.explanation_data = None
+        self.showing_explanation = False
         self.collection_select = discord.ui.Select(
             placeholder='Hadith collection',
             options=[discord.SelectOption(label=name, value=value, default=value == self.coll)
@@ -475,18 +689,22 @@ class HadithLayout(discord.ui.LayoutView):
         self.collection_row = discord.ui.ActionRow(self.collection_select)
         self.arabic_btn = discord.ui.Button(label='Arabic', emoji=m.pe('language') or '文',
                                              style=discord.ButtonStyle.secondary)
+        self.expl_btn = discord.ui.Button(label='Explanation', emoji=m.pe('book') or '📖',
+                                          style=discord.ButtonStyle.secondary)
         self.copy_btn = discord.ui.Button(label='Copy', emoji=m.pe('copy') or '▣',
                                            style=discord.ButtonStyle.secondary)
-        self.arabic_btn.callback, self.copy_btn.callback = self.arabic, self.copy
-        self.action_row = discord.ui.ActionRow(self.arabic_btn, self.copy_btn)
+        self.arabic_btn.callback, self.expl_btn.callback, self.copy_btn.callback = self.arabic, self.toggle_explanation, self.copy
+        self.action_row = discord.ui.ActionRow(self.arabic_btn, self.expl_btn, self.copy_btn)
         self.heading_display = discord.ui.TextDisplay('')
         self.body_display = discord.ui.TextDisplay('')
+        self.explanation_display = discord.ui.TextDisplay('')
         self.details_display = discord.ui.TextDisplay('')
         self.footer_display = discord.ui.TextDisplay('')
         self.container = discord.ui.Container(
             self.heading_display,
             discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
             self.body_display,
+            self.explanation_display,
             self.details_display,
             divider(),
             self.collection_row,
@@ -501,13 +719,18 @@ class HadithLayout(discord.ui.LayoutView):
         book = current.get('book') or 'Hadith'
         self.heading_display.content = f"# {book} — Hadith #{_number_emoji(current['num'])}"
         self.body_display.content = _blockquote(current.get('text', '')[:3600])
+        if self.showing_explanation and self.explanation_data:
+            self.explanation_display.content = _format_explanation(self.explanation_data)[:3900]
+        else:
+            self.explanation_display.content = '\u200b'
         details = []
         if self.coll not in {'bukhari', 'muslim'}:
             grading = str(self.hd.get('grades') or '').strip() or 'No grading supplied by the source.'
             details.append(f"**{m.e('shield')} Grading**\n{grading[:1024]}")
         self.details_display.content = '\n\n'.join(details) or '\u200b'
         language = 'Arabic' if self.showing_arabic else 'English'
-        self.footer_display.content = f'-# {language} • Choose a collection or action below • {FEEDBACK_NOTE}'
+        expl_note = ' • Explanation shown' if self.showing_explanation else ''
+        self.footer_display.content = f'-# {language}{expl_note} • Choose a collection or action below • {FEEDBACK_NOTE}'
 
     async def on_collection(self, interaction):
         selected = self.collection_select.values[0]
@@ -524,6 +747,9 @@ class HadithLayout(discord.ui.LayoutView):
         self.arabic_hd = None
         self.showing_arabic = False
         self.arabic_btn.label = 'Arabic'
+        self.explanation_data = None
+        self.showing_explanation = False
+        self.expl_btn.label = 'Explanation'
         for option in self.collection_select.options:
             option.default = option.value == selected
         self._render()
@@ -552,6 +778,26 @@ class HadithLayout(discord.ui.LayoutView):
         heading = f"{current.get('book') or 'Hadith'} — Hadith #{current['num']}"
         payload = _copy_payload(heading, _quote_verses([(1, current.get('text', ''))]))
         await interaction.response.send_message(payload, ephemeral=True)
+
+    async def toggle_explanation(self, interaction):
+        if self.showing_explanation:
+            self.showing_explanation = False
+            self.expl_btn.label = 'Explanation'
+            self._render()
+            return await interaction.response.edit_message(view=self)
+        await interaction.response.defer()
+        if self.explanation_data is None:
+            arabic_text = (self.arabic_hd or {}).get('text') if self.showing_arabic else None
+            data = await asyncio.to_thread(fetch_hadith_explanation, self.coll, self.num,
+                                           arabic_text, self.hd.get('text', ''))
+            if not data:
+                return await interaction.followup.send(
+                    add_note('No English explanation was found for this hadith right now.'), ephemeral=True)
+            self.explanation_data = data
+        self.showing_explanation = True
+        self.expl_btn.label = 'Hide explanation'
+        self._render()
+        await interaction.edit_original_response(view=self)
 
 
 # ═══════ RANDOM HADITH ═══════
@@ -620,6 +866,8 @@ class RHadithView(discord.ui.LayoutView):
         self.source_mode = 'random'
         self.showing_arabic = False
         self.arabic_text = None
+        self.explanation_data = None
+        self.showing_explanation = False
         self.source_select = discord.ui.Select(
             placeholder='Hadith source',
             options=[
@@ -635,18 +883,23 @@ class RHadithView(discord.ui.LayoutView):
                                              style=discord.ButtonStyle.secondary)
         self.copy_btn = discord.ui.Button(label='Copy', emoji=m.pe('copy') or '▣',
                                            style=discord.ButtonStyle.secondary)
+        self.expl_btn = discord.ui.Button(label='Explanation', emoji=m.pe('book') or '📖',
+                                          style=discord.ButtonStyle.secondary)
         self.reroll_btn.callback = self.reroll
         self.arabic_btn.callback = self.arabic
+        self.expl_btn.callback = self.toggle_explanation
         self.copy_btn.callback = self.copy
-        self.action_row = discord.ui.ActionRow(self.reroll_btn, self.arabic_btn, self.copy_btn)
+        self.action_row = discord.ui.ActionRow(self.reroll_btn, self.arabic_btn, self.expl_btn, self.copy_btn)
         self.heading_display = discord.ui.TextDisplay('')
         self.body_display = discord.ui.TextDisplay('')
+        self.explanation_display = discord.ui.TextDisplay('')
         self.metadata_display = discord.ui.TextDisplay('')
         self.footer_display = discord.ui.TextDisplay('')
         self.container = discord.ui.Container(
             self.heading_display,
             discord.ui.Separator(visible=False, spacing=discord.SeparatorSpacing.large),
             self.body_display,
+            self.explanation_display,
             self.metadata_display,
             divider(),
             self.source_row,
@@ -665,6 +918,10 @@ class RHadithView(discord.ui.LayoutView):
         if self.d.get('narrator') and not self.showing_arabic:
             quote = f"> *{self.d['narrator']}*\n{quote}"
         self.body_display.content = quote[:3900]
+        if self.showing_explanation and self.explanation_data:
+            self.explanation_display.content = _format_explanation(self.explanation_data)[:3900]
+        else:
+            self.explanation_display.content = '\u200b'
         details = []
         if self.d.get('book'):
             details.append(f"**Book / chapter**\n{str(self.d['book'])[:1024]}")
@@ -691,6 +948,9 @@ class RHadithView(discord.ui.LayoutView):
         self.showing_arabic = False
         self.arabic_text = None
         self.arabic_btn.label = 'Arabic'
+        self.explanation_data = None
+        self.showing_explanation = False
+        self.expl_btn.label = 'Explanation'
         self._set_source_default(source)
         self._render()
         await interaction.edit_original_response(view=self)
@@ -738,6 +998,27 @@ class RHadithView(discord.ui.LayoutView):
         if self.d.get('narrator') and not self.showing_arabic:
             body = f"> *{self.d['narrator']}*\n{body}"
         await interaction.response.send_message(_copy_payload(heading, body), ephemeral=True)
+
+    async def toggle_explanation(self, interaction):
+        if self.showing_explanation:
+            self.showing_explanation = False
+            self.expl_btn.label = 'Explanation'
+            self._render()
+            return await interaction.response.edit_message(view=self)
+        await interaction.response.defer()
+        if self.explanation_data is None:
+            coll = 'bukhari' if self.d.get('kind') == 'bukhari' else 'riyad'
+            arabic_text = self.arabic_text or self.d.get('arabic') or ''
+            data = await asyncio.to_thread(fetch_hadith_explanation, coll, self.d.get('num'),
+                                           arabic_text, self.d.get('text', ''))
+            if not data:
+                return await interaction.followup.send(
+                    add_note('No English explanation was found for this hadith right now.'), ephemeral=True)
+            self.explanation_data = data
+        self.showing_explanation = True
+        self.expl_btn.label = 'Hide explanation'
+        self._render()
+        await interaction.edit_original_response(view=self)
 
 
 # ═══════ RANDOM QURAN ═══════

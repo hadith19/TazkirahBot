@@ -58,8 +58,8 @@ For a personal installation, run `!add` or `/add` and choose **Install as App**.
 | `!mushaf` | `/mushaf` | Choose a Mushaf edition and view a scanned page. |
 | `!video` | `/video` | Choose a surah, reciter and up to five consecutive ayahs, then create an MP4. |
 | `!quiz` | `/quiz` | Configure and play an Islamic multiple-choice quiz. |
-| `!hadith bukhari 1` (`!hd`) | `/hadith` | Look up a hadith by collection and number; Arabic and copy buttons. |
-| `!rhadith` (`!rh`) | `/rhadith` | Random result from Sahih al-Bukhari or Riyad as-Salihin. |
+| `!hadith bukhari 1` (`!hd`) | `/hadith` | Look up a hadith by collection and number; Arabic, explanation and copy buttons. |
+| `!rhadith` (`!rh`) | `/rhadith` | Random result from Sahih al-Bukhari or Riyad as-Salihin, with Arabic, explanation and copy buttons. |
 | `!tafsir 2 255` | `/tafsir` | Arabic or English tafsir, with pagination for long text. |
 | `!dhikr` (`!dz`, `!azkar`, `!dhikir`) | `/dhikr` | Random dhikr with Arabic, transliteration, meaning and source. |
 | `!fatwa conditions of Islam` | `/fatwa` | Search related English fatwas; choose a result and read its source. |
@@ -161,7 +161,7 @@ See [SELF_HOSTING.md](SELF_HOSTING.md) for installation, migrating an old databa
 
 ## 🌐 External services
 
-Depending on the feature, the bot uses Discord, YouTube/yt-dlp, alquran.cloud, the Fawaz Ahmed Quran and hadith datasets, Quran.com, quranapi.pages.dev, EveryAyah, al-fatawa.com, Sunnah.com search through the Jina reader, [Know Your Creed](https://know-your-creed.surge.sh/) and [Noor Quran APIs](https://noor-quran-reader-2026.surge.sh/api/) (Mushaf pages, quiz questions and video rendering). These are third-party services and may change or be unavailable.
+Depending on the feature, the bot uses Discord, YouTube/yt-dlp, alquran.cloud, the Fawaz Ahmed Quran and hadith datasets, Quran.com, quranapi.pages.dev, EveryAyah, al-fatawa.com, Sunnah.com search through the Jina reader, HadeethEnc (English hadith explanations), [Know Your Creed](https://know-your-creed.surge.sh/) and [Noor Quran APIs](https://noor-quran-reader-2026.surge.sh/api/) (Mushaf pages, quiz questions and video rendering). These are third-party services and may change or be unavailable.
 
 ### UI and custom emoji
 
