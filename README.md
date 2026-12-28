@@ -108,7 +108,7 @@ Set `OWNER_ID` to the owner's Discord user ID. The owner is separate from a serv
 
 The tafsir selector includes seven Arabic options (Al-Muyassar, Al-Jalalayn, Al-Qurtubi, Ibn Abbas/Tanwir, Al-Waseet, Al-Baghawi and Ibn Kathir) and three English options (Ibn Kathir, Maarif Ul Quran and Tazkirul Quran).
 
-Optionally, the bot can fetch hadiths from **our own full sunnah.com API** (`sunnah_api/`, self-hosted with the complete 15-collection dataset — no API key needed): set `SUNNAH_API_URL` and `/hadith` uses it first for English and Arabic, falling back to the public datasets automatically. See [`sunnah_api/README.md`](sunnah_api/README.md) or start it with `docker compose --profile sunnah-api up -d`.
+Hadith lookups use the complete public sunnah.com dataset hosted on GitHub (`sunnah_index.json` maps hadith numbers to its per-book JSON files, fetched via jsDelivr at runtime — nothing to build or host), falling back to the Fawaz Ahmed dataset if a hadith is missing there.
 
 `!rhadith` chooses between Bukhari and Riyad as-Salihin and prefers entries marked as agreed upon when selecting from Riyad. **Not every Riyad result is independently verified as Sahih by the bot**: check the displayed reference and grading. More generally, verify religious content and translations with their sources.
 
@@ -163,7 +163,7 @@ See [SELF_HOSTING.md](SELF_HOSTING.md) for installation, migrating an old databa
 
 ## 🌐 External services
 
-Depending on the feature, the bot uses Discord, YouTube/yt-dlp, alquran.cloud, the Fawaz Ahmed Quran and hadith datasets, Quran.com, quranapi.pages.dev, EveryAyah, al-fatawa.com, Sunnah.com search through the Jina reader, our optional self-hosted sunnah.com API (`sunnah_api/`), HadeethEnc (English hadith explanations), [Know Your Creed](https://know-your-creed.surge.sh/) and [Noor Quran APIs](https://noor-quran-reader-2026.surge.sh/api/) (Mushaf pages, quiz questions and video rendering). These are third-party services and may change or be unavailable.
+Depending on the feature, the bot uses Discord, YouTube/yt-dlp, alquran.cloud, the Fawaz Ahmed Quran and hadith datasets, Quran.com, quranapi.pages.dev, EveryAyah, al-fatawa.com, Sunnah.com search through the Jina reader, the sunnah.com dataset on GitHub (CheeseWithSauce/HadithsJSONFormat), HadeethEnc (English hadith explanations), [Know Your Creed](https://know-your-creed.surge.sh/) and [Noor Quran APIs](https://noor-quran-reader-2026.surge.sh/api/) (Mushaf pages, quiz questions and video rendering). These are third-party services and may change or be unavailable.
 
 ### UI and custom emoji
 

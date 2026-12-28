@@ -1,5 +1,5 @@
 """TazkirahBot — All commands: Hadith, Quran, Tafsir, Dhikr, Bookmarks, Contact, Channels, Daily, Stats, Help, Ping"""
-import os, io, re, json, random, asyncio, logging, sqlite3, urllib.parse
+import os, io, re, json, random, asyncio, logging, sqlite3, urllib.parse, pathlib
 from datetime import datetime, timezone
 import discord
 from ui_helpers import FeedbackEmbed, add_note, FEEDBACK_NOTE, divider
@@ -62,18 +62,17 @@ TAFSIR_OPTIONS = [
     ("Tazkirul Quran (English)", "en.tazkirul"),
 ]
 
-SUNNAH_API_SLUGS = {"bukhari": "bukhari", "muslim": "muslim", "abudawud": "abudawud",
-                    "tirmidhi": "tirmidhi", "nasai": "nasai", "ibnmajah": "ibnmajah",
-                    "malik": "malik", "nawawi": "nawawi40"}
-SUNNAH_API_TITLES = {"bukhari": "Sahih al-Bukhari", "muslim": "Sahih Muslim",
-                     "abudawud": "Sunan Abi Dawud", "tirmidhi": "Jami` at-Tirmidhi",
-                     "nasai": "Sunan an-Nasa'i", "ibnmajah": "Sunan Ibn Majah",
-                     "malik": "Muwatta Malik", "nawawi": "An-Nawawi's 40 Hadith"}
-
-
-def _sunnah_api_base():
-    """Base URL of our self-hosted sunnah.com API (sunnah_api/), '' when unset."""
-    return (getattr(m, "SUNNAH_API_URL", "") or os.environ.get("SUNNAH_API_URL", "")).strip().rstrip("/")
+SUNNAH_TITLES = {"bukhari": "Sahih al-Bukhari", "muslim": "Sahih Muslim",
+                 "abudawud": "Sunan Abi Dawud", "tirmidhi": "Jami` at-Tirmidhi",
+                 "nasai": "Sunan an-Nasa'i", "ibnmajah": "Sunan Ibn Majah",
+                 "malik": "Muwatta Malik", "nawawi": "An-Nawawi's 40 Hadith"}
+SUNNAH_DIRS = {"bukhari": "bukhari", "muslim": "muslim", "abudawud": "abudawud",
+               "tirmidhi": "tirmidhi", "nasai": "nasai", "ibnmajah": "ibnmajah",
+               "malik": "malik", "nawawi": "forty"}
+_SUNNAH_INDEX = None
+_SUNNAH_BOOK_CACHE = {}
+_SUNNAH_TRAILING_NUMBER = re.compile(r"(\d[\d\s,\-a-zA-Z]*)$")
+_SUNNAH_REF_LIKE = re.compile(r"(Sahih al-Bukhari|Sahih Muslim|Sunan Abi Dawud|Jami` at-Tirmidhi|Sunan an-Nasa'i|Sunan Ibn Majah) [\d]")
 
 
 def _hadith_number_token(value):
@@ -84,33 +83,109 @@ def _hadith_number_token(value):
     return int(token) if token.isdigit() else token
 
 
-def _sunnah_api_hadith(coll, num, lang="en"):
-    """Fetch one hadith from our custom sunnah.com API; None when unavailable."""
-    base = _sunnah_api_base()
-    slug = SUNNAH_API_SLUGS.get(str(coll or "").lower())
-    if not base or not slug or num is None:
+def _load_sunnah_index():
+    global _SUNNAH_INDEX
+    if _SUNNAH_INDEX is None:
+        try:
+            _SUNNAH_INDEX = json.loads(
+                (pathlib.Path(__file__).parent / "sunnah_index.json").read_text(encoding="utf-8-sig"))
+        except Exception:
+            _SUNNAH_INDEX = {}
+    return _SUNNAH_INDEX
+
+
+def _sunnah_book_entries(slug, meta):
+    """Book file entries from the sunnah.com GitHub dataset (jsDelivr), cached."""
+    key = (slug, meta["f"])
+    if key not in _SUNNAH_BOOK_CACHE:
+        base = str(_load_sunnah_index().get("base")
+                   or "https://cdn.jsdelivr.net/gh/CheeseWithSauce/HadithsJSONFormat@main/Sunnah").rstrip("/")
+        raw = m.http_get(f"{base}/{SUNNAH_DIRS[slug]}/{meta['f']}", raw=True)
+        entries = None
+        if raw:
+            try:  # some upstream files carry UTF-8 BOM(s)
+                entries = json.loads(raw.decode("utf-8-sig").lstrip("﻿"))
+            except Exception:
+                entries = None
+        _SUNNAH_BOOK_CACHE[key] = entries if isinstance(entries, list) else []
+    return _SUNNAH_BOOK_CACHE[key]
+
+
+def _sunnah_entry_number(entry, coll, meta):
+    if coll == "malik":
+        try:
+            return str(int(meta.get("offset", 0)) + int(entry.get("id")))
+        except (TypeError, ValueError):
+            return ""
+    if coll == "nawawi":
+        return str(entry.get("id") or "")
+    m = re.search(r"Reference\s*:\s*(.+?)\s+In-book reference", str(entry.get("reference") or ""))
+    head = m.group(1) if m else str(entry.get("reference") or "")
+    m2 = _SUNNAH_TRAILING_NUMBER.search(head.strip())
+    return m2.group(1).strip() if m2 else str(entry.get("id") or "")
+
+
+def _sunnah_entry_grade(entry):
+    g = str(entry.get("grade") or "").strip()
+    m = re.match(r"Grade\s*:\s*(.*)", g, re.S)
+    if m:
+        text = re.split(r"[\u0600-\u06FF]", m.group(1))[0].strip(" :")
+        return text or "No grading supplied — check the source"
+    if _SUNNAH_REF_LIKE.match(g):
+        return "No grading supplied — check the source"
+    return g or "No grading supplied — check the source"
+
+
+def _sunnah_dataset_hadith(coll, num, lang="en"):
+    """Hadith from the public sunnah.com dataset on GitHub (via jsDelivr).
+
+    The dataset is the complete sunnah.com corpus (Arabic + English +
+    gradings, lettered Muslim numbers included), stored one JSON file per
+    book; sunnah_index.json maps hadith numbers to book files.
+    """
+    coll = str(coll or "").lower()
+    token = _hadith_number_token(num)
+    if token is None or coll not in SUNNAH_DIRS:
         return None
-    path = urllib.parse.quote(str(num).strip(), safe="")
-    d = m.http_get(f"{base}/v1/collections/{slug}/hadiths/{path}")
-    if not isinstance(d, dict) or d.get("error") or not d.get("hadith"):
+    files = (_load_sunnah_index().get("collections") or {}).get(coll) or []
+    if not files:
         return None
-    entry = next((h for h in d["hadith"] if isinstance(h, dict) and h.get("lang") == lang), d["hadith"][0])
-    if not isinstance(entry, dict):
-        return None
-    grades = [g for g in entry.get("grades") or [] if isinstance(g, dict) and g.get("grade")]
-    gs = chr(10).join(f"{g.get('graded_by', '')}: {g['grade']}".lstrip(": ") for g in grades) \
-        or "No grading supplied — check the source"
-    return {"book": SUNNAH_API_TITLES.get(str(coll).lower(), d.get("collection") or "Hadith"),
-            "num": d.get("hadithNumber", num), "text": str(entry.get("body") or "").strip(), "grades": gs}
+    leading_match = re.match(r"\d+", str(token))
+    leading = int(leading_match.group()) if leading_match else 0
+    cand = [i for i, meta in enumerate(files) if meta["lo"] <= leading <= meta["hi"]]
+    order = list(cand)
+    for i in cand:
+        order += [i - 1, i + 1, i - 2, i + 2]
+    if not cand:
+        prev = max([i for i, m in enumerate(files) if m["hi"] < leading], default=None)
+        nxt = min([i for i, m in enumerate(files) if m["lo"] > leading], default=None)
+        order = [x for x in (prev, nxt,
+                             prev - 1 if prev is not None else None,
+                             nxt + 1 if nxt is not None else None) if x is not None]
+    wanted = re.sub(r"\s+", "", str(token)).lower()
+    for i in dict.fromkeys(order):
+        if not 0 <= i < len(files):
+            continue
+        meta = files[i]
+        for entry in _sunnah_book_entries(coll, meta):
+            if not isinstance(entry, dict):
+                continue
+            display = _sunnah_entry_number(entry, coll, meta)
+            parts = {re.sub(r"\s+", "", p).lower() for p in re.split(r"[,\-]", display)}
+            if re.sub(r"\s+", "", display).lower() == wanted or wanted in parts:
+                body = entry.get("arabic") if lang == "ar" else entry.get("english")
+                return {"book": SUNNAH_TITLES.get(coll, "Hadith"), "num": display or token,
+                        "text": str(body or "").strip(), "grades": _sunnah_entry_grade(entry)}
+    return None
 
 
 def fetch_hadith(coll, num, edition=None):
     key = HMAP.get(coll.lower())
     if not key: return None
-    # Prefer our self-hosted sunnah.com API (full data incl. lettered numbers
+    # Prefer the complete sunnah.com dataset on GitHub (lettered numbers
     # and the Sahih Muslim Arabic the fawaz edition lacks); fall back below.
     lang = "ar" if edition and edition.startswith("ara-") else "en"
-    custom = _sunnah_api_hadith(coll, num, lang)
+    custom = _sunnah_dataset_hadith(coll, num, lang)
     if custom and str(custom.get("text") or "").strip(): return custom
     d = m.http_get(f"https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/{edition or key}/{num}.json")
     if not d or not d.get("hadiths"): return None
@@ -236,7 +311,7 @@ def _he_one(hid, language):
 
 def _hadith_english_fallback(coll, num):
     """Complete English text for collections where the fawaz edition has gaps."""
-    custom = _sunnah_api_hadith(coll, num, "en")
+    custom = _sunnah_dataset_hadith(coll, num, "en")
     if custom and str(custom.get("text") or "").strip():
         return custom["text"]
     if coll not in {"bukhari", "muslim", "abudawud", "tirmidhi", "ibnmajah"}:
@@ -250,7 +325,7 @@ def _hadith_english_fallback(coll, num):
 def _find_hadith_explanation(coll, num, arabic_text=None, english_text=None):
     matn = _ar_matn(arabic_text) if arabic_text else ""
     if len(matn.split()) < 4 and coll in HMAP:
-        custom = _sunnah_api_hadith(coll, num, "ar")
+        custom = _sunnah_dataset_hadith(coll, num, "ar")
         if custom:
             matn = _ar_matn(custom.get("text"))
     if len(matn.split()) < 4 and coll in HMAP:
