@@ -62,9 +62,56 @@ TAFSIR_OPTIONS = [
     ("Tazkirul Quran (English)", "en.tazkirul"),
 ]
 
+SUNNAH_API_SLUGS = {"bukhari": "bukhari", "muslim": "muslim", "abudawud": "abudawud",
+                    "tirmidhi": "tirmidhi", "nasai": "nasai", "ibnmajah": "ibnmajah",
+                    "malik": "malik", "nawawi": "nawawi40"}
+SUNNAH_API_TITLES = {"bukhari": "Sahih al-Bukhari", "muslim": "Sahih Muslim",
+                     "abudawud": "Sunan Abi Dawud", "tirmidhi": "Jami` at-Tirmidhi",
+                     "nasai": "Sunan an-Nasa'i", "ibnmajah": "Sunan Ibn Majah",
+                     "malik": "Muwatta Malik", "nawawi": "An-Nawawi's 40 Hadith"}
+
+
+def _sunnah_api_base():
+    """Base URL of our self-hosted sunnah.com API (sunnah_api/), '' when unset."""
+    return (getattr(m, "SUNNAH_API_URL", "") or os.environ.get("SUNNAH_API_URL", "")).strip().rstrip("/")
+
+
+def _hadith_number_token(value):
+    """Normalize a hadith number ('1', '8a', '8 a') or return None if invalid."""
+    token = re.sub(r"\s+", "", str(value or "")).lower()
+    if not re.fullmatch(r"\d{1,7}[a-z]?", token):
+        return None
+    return int(token) if token.isdigit() else token
+
+
+def _sunnah_api_hadith(coll, num, lang="en"):
+    """Fetch one hadith from our custom sunnah.com API; None when unavailable."""
+    base = _sunnah_api_base()
+    slug = SUNNAH_API_SLUGS.get(str(coll or "").lower())
+    if not base or not slug or num is None:
+        return None
+    path = urllib.parse.quote(str(num).strip(), safe="")
+    d = m.http_get(f"{base}/v1/collections/{slug}/hadiths/{path}")
+    if not isinstance(d, dict) or d.get("error") or not d.get("hadith"):
+        return None
+    entry = next((h for h in d["hadith"] if isinstance(h, dict) and h.get("lang") == lang), d["hadith"][0])
+    if not isinstance(entry, dict):
+        return None
+    grades = [g for g in entry.get("grades") or [] if isinstance(g, dict) and g.get("grade")]
+    gs = chr(10).join(f"{g.get('graded_by', '')}: {g['grade']}".lstrip(": ") for g in grades) \
+        or "No grading supplied — check the source"
+    return {"book": SUNNAH_API_TITLES.get(str(coll).lower(), d.get("collection") or "Hadith"),
+            "num": d.get("hadithNumber", num), "text": str(entry.get("body") or "").strip(), "grades": gs}
+
+
 def fetch_hadith(coll, num, edition=None):
     key = HMAP.get(coll.lower())
     if not key: return None
+    # Prefer our self-hosted sunnah.com API (full data incl. lettered numbers
+    # and the Sahih Muslim Arabic the fawaz edition lacks); fall back below.
+    lang = "ar" if edition and edition.startswith("ara-") else "en"
+    custom = _sunnah_api_hadith(coll, num, lang)
+    if custom and str(custom.get("text") or "").strip(): return custom
     d = m.http_get(f"https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/{edition or key}/{num}.json")
     if not d or not d.get("hadiths"): return None
     h = d["hadiths"][0]
@@ -189,6 +236,9 @@ def _he_one(hid, language):
 
 def _hadith_english_fallback(coll, num):
     """Complete English text for collections where the fawaz edition has gaps."""
+    custom = _sunnah_api_hadith(coll, num, "en")
+    if custom and str(custom.get("text") or "").strip():
+        return custom["text"]
     if coll not in {"bukhari", "muslim", "abudawud", "tirmidhi", "ibnmajah"}:
         return ""
     d = m.http_get(f"https://hadithapi.pages.dev/api/{coll}/{num}")
@@ -199,6 +249,10 @@ def _hadith_english_fallback(coll, num):
 
 def _find_hadith_explanation(coll, num, arabic_text=None, english_text=None):
     matn = _ar_matn(arabic_text) if arabic_text else ""
+    if len(matn.split()) < 4 and coll in HMAP:
+        custom = _sunnah_api_hadith(coll, num, "ar")
+        if custom:
+            matn = _ar_matn(custom.get("text"))
     if len(matn.split()) < 4 and coll in HMAP:
         edition = HMAP[coll].replace("eng-", "ara-")
         d = m.http_get(f"https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/{edition}/{num}.json")
@@ -261,7 +315,9 @@ def fetch_hadith_explanation(coll, num, arabic_text=None, english_text=None):
     try:
         num = int(num)
     except (TypeError, ValueError):
-        return None
+        num = _hadith_number_token(num)
+        if num is None:
+            return None
     key = (coll, num)
     if key in _EXPL_CACHE:
         return _EXPL_CACHE[key]
@@ -743,7 +799,7 @@ class HadithLayout(discord.ui.LayoutView):
             return await interaction.followup.send(
                 add_note(f"Hadith #{self.num} is unavailable in that collection."), ephemeral=True)
         self.coll, self.hd = selected, data
-        self.num = int(data['num'])
+        self.num = _hadith_number_token(data['num']) or data['num']
         self.arabic_hd = None
         self.showing_arabic = False
         self.arabic_btn.label = 'Arabic'
@@ -1958,27 +2014,31 @@ def setup_commands(bot):
     @bot.command(name="hadith", aliases=["hd"])
     async def p_had(ctx, *, q=""):
         p = q.strip().split()
-        if len(p) < 2 or not p[1].isdigit() or p[0].lower() not in HMAP:
-            return await ctx.send(embed=FeedbackEmbed(title=f"{m.e('star')} Hadith", description="`!hadith Bukhari 1`", colour=m.GOLD)
+        number = _hadith_number_token(p[1]) if len(p) > 1 else None
+        if len(p) < 2 or number is None or p[0].lower() not in HMAP:
+            return await ctx.send(embed=FeedbackEmbed(title=f"{m.e('star')} Hadith", description="`!hadith Bukhari 1` or `!hadith Muslim 8a`", colour=m.GOLD)
                 .add_field(name=f"{m.e('book')} Collections", value=", ".join(k.title() for k in HMAP)))
         a = await ack(ctx, f"Fetching Hadith {p[0].title()} #{p[1]}...")
-        d = await asyncio.to_thread(fetch_hadith, p[0], p[1])
+        d = await asyncio.to_thread(fetch_hadith, p[0], number)
         try: await a.delete()
         except: pass
         if not d: return await ctx.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Not Found", colour=m.RED))
-        view = HadithLayout(p[0].lower(), int(p[1]), d)
+        view = HadithLayout(p[0].lower(), number, d)
         await ctx.send(view=view, allowed_mentions=discord.AllowedMentions.none())
 
     @bot.tree.command(name="hadith", description="Get a hadith by collection and number")
     @m.USER_APP
     @m.DM_CTX
-    @app_commands.describe(collection="Hadith collection", number="Hadith number")
+    @app_commands.describe(collection="Hadith collection", number="Hadith number, e.g. 1 or 8a")
     @app_commands.choices(collection=[app_commands.Choice(name=k.title(), value=k) for k in HMAP])
-    async def s_had(i: discord.Interaction, collection: app_commands.Choice[str], number: int):
+    async def s_had(i: discord.Interaction, collection: app_commands.Choice[str], number: str):
+        token = _hadith_number_token(number)
+        if token is None:
+            return await i.response.send_message(embed=FeedbackEmbed(title=f"{m.e('cross')} Invalid", description="Use a hadith number like `1` or `8a`.", colour=m.RED), ephemeral=True)
         await i.response.defer()
-        d = await asyncio.to_thread(fetch_hadith, collection.value, number)
+        d = await asyncio.to_thread(fetch_hadith, collection.value, token)
         if not d: return await i.followup.send(embed=FeedbackEmbed(title=f"{m.e('cross')} Not Found", colour=m.RED))
-        view = HadithLayout(collection.value, number, d)
+        view = HadithLayout(collection.value, token, d)
         await i.followup.send(view=view, allowed_mentions=discord.AllowedMentions.none())
 
     # ─── QURAN ───

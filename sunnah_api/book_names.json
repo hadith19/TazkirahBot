@@ -1,0 +1,2452 @@
+{
+ "abudawud": {
+  "1": [
+   "Purification (Kitab Al-Taharah)",
+   "كتاب الطهارة"
+  ],
+  "10": [
+   "The Book of Lost and Found Items",
+   "كتاب اللقطة"
+  ],
+  "11": [
+   "The Rites of Hajj (Kitab Al-Manasik Wa'l-Hajj)",
+   "كتاب المناسك"
+  ],
+  "12": [
+   "Marriage (Kitab Al-Nikah)",
+   "كتاب النكاح"
+  ],
+  "13": [
+   "Divorce (Kitab Al-Talaq)",
+   "كتاب الطلاق"
+  ],
+  "14": [
+   "Fasting (Kitab Al-Siyam)",
+   "كتاب الصوم"
+  ],
+  "15": [
+   "Jihad (Kitab Al-Jihad)",
+   "كتاب الجهاد"
+  ],
+  "16": [
+   "Sacrifice (Kitab Al-Dahaya)",
+   "كتاب الضحايا"
+  ],
+  "17": [
+   "Game (Kitab Al-Said)",
+   "كتاب الصيد"
+  ],
+  "18": [
+   "Wills (Kitab Al-Wasaya)",
+   "كتاب الوصايا"
+  ],
+  "19": [
+   "Shares of Inheritance (Kitab Al-Fara'id)",
+   "كتاب الفرائض"
+  ],
+  "2": [
+   "Prayer (Kitab Al-Salat)",
+   "كتاب الصلاة"
+  ],
+  "20": [
+   "Tribute, Spoils, and Rulership (Kitab Al-Kharaj, Wal-Fai' Wal-Imarah)",
+   "كتاب الخراج والإمارة والفىء"
+  ],
+  "21": [
+   "Funerals (Kitab Al-Jana'iz)",
+   "كتاب الجنائز"
+  ],
+  "22": [
+   "Oaths and Vows (Kitab Al-Aiman Wa Al-Nudhur)",
+   "كتاب الأيمان والنذور"
+  ],
+  "23": [
+   "Commercial Transactions (Kitab Al-Buyu)",
+   "كتاب البيوع"
+  ],
+  "24": [
+   "Wages (Kitab Al-Ijarah)",
+   "كتاب الإجارة"
+  ],
+  "25": [
+   "The Office of the Judge (Kitab Al-Aqdiyah)",
+   "كتاب الأقضية"
+  ],
+  "26": [
+   "Knowledge (Kitab Al-Ilm)",
+   "كتاب العلم"
+  ],
+  "27": [
+   "Drinks (Kitab Al-Ashribah)",
+   "كتاب الأشربة"
+  ],
+  "28": [
+   "Foods (Kitab Al-At'imah)",
+   "كتاب الأطعمة"
+  ],
+  "29": [
+   "Medicine (Kitab Al-Tibb)",
+   "كتاب الطب"
+  ],
+  "3": [
+   "The Book Of The Prayer For Rain (Kitab al-Istisqa')",
+   "كتاب الاستسقاء"
+  ],
+  "30": [
+   "Divination and Omens (Kitab Al-Kahanah Wa Al-Tatayyur)",
+   "كتاب الكهانة و التطير"
+  ],
+  "31": [
+   "The Book of Manumission of Slaves",
+   "كتاب العتق"
+  ],
+  "32": [
+   "Dialects and Readings of the Qur'an (Kitab Al-Huruf Wa Al-Qira'at)",
+   "كتاب الحروف والقراءات"
+  ],
+  "33": [
+   "Hot Baths (Kitab Al-Hammam)",
+   "كتاب الحمَّام"
+  ],
+  "34": [
+   "Clothing (Kitab Al-Libas)",
+   "كتاب اللباس"
+  ],
+  "35": [
+   "Combing the Hair (Kitab Al-Tarajjul)",
+   "كتاب الترجل"
+  ],
+  "36": [
+   "Signet-Rings (Kitab Al-Khatam)",
+   "كتاب الخاتم"
+  ],
+  "37": [
+   "Trials and Fierce Battles (Kitab Al-Fitan Wa Al-Malahim)",
+   "كتاب الفتن والملاحم"
+  ],
+  "38": [
+   "The Promised Deliverer (Kitab Al-Mahdi)",
+   "كتاب المهدى"
+  ],
+  "39": [
+   "Battles (Kitab Al-Malahim)",
+   "كتاب الملاحم"
+  ],
+  "4": [
+   "Prayer (Kitab Al-Salat): Detailed Rules of Law about the Prayer during Journey",
+   "كتاب صلاة السفر"
+  ],
+  "40": [
+   "Prescribed Punishments (Kitab Al-Hudud)",
+   "كتاب الحدود"
+  ],
+  "41": [
+   "Types of Blood-Wit (Kitab Al-Diyat)",
+   "كتاب الديات"
+  ],
+  "42": [
+   "Model Behavior of the Prophet (Kitab Al-Sunnah)",
+   "كتاب السنة"
+  ],
+  "43": [
+   "General Behavior (Kitab Al-Adab)",
+   "كتاب الأدب"
+  ],
+  "5": [
+   "Prayer (Kitab Al-Salat): Voluntary Prayers",
+   "كتاب التطوع"
+  ],
+  "6": [
+   "Prayer (Kitab Al-Salat): Detailed Injunctions about Ramadan",
+   "كتاب شهر رمضان"
+  ],
+  "7": [
+   "Prayer (Kitab Al-Salat): Prostration while reciting the Qur'an",
+   "كتاب سجود القرآن"
+  ],
+  "8": [
+   "Prayer (Kitab Al-Salat): Detailed Injunctions about Witr",
+   "كتاب الوتر"
+  ],
+  "9": [
+   "Zakat (Kitab Al-Zakat)",
+   "كتاب الزكاة"
+  ]
+ },
+ "adab": {
+  "1": [
+   "Parents",
+   "كتاب الْوَالِدَيْنِ"
+  ],
+  "10": [
+   "Supervision",
+   "كتاب الرعاية"
+  ],
+  "11": [
+   "Good Conduct",
+   "كتاب الْمَعْرُوفِ"
+  ],
+  "12": [
+   "Cheerfulness Towards People",
+   "كتاب الِانْبِسَاطِ إِلَى النَّاسِ"
+  ],
+  "13": [
+   "Consultation",
+   "كتاب الْمَشُورَةِ"
+  ],
+  "14": [
+   "Excellence in Character",
+   "كتاب حسن الخلق"
+  ],
+  "15": [
+   "Cursing",
+   "كتاب اللعن"
+  ],
+  "16": [
+   "Praise",
+   "كتاب المدح"
+  ],
+  "17": [
+   "Visitation",
+   "كتاب الزِّيَارَةِ"
+  ],
+  "18": [
+   "The Elderly",
+   "كتاب الأكَابِرِ"
+  ],
+  "19": [
+   "Children",
+   "كتاب الصَّغِيرِ"
+  ],
+  "2": [
+   "Ties of Kinship",
+   "كتاب صِلَةِ الرَّحِمِ"
+  ],
+  "20": [
+   "Mercy",
+   "كتاب رَحْمَةِ"
+  ],
+  "21": [
+   "Social Behaviour",
+   "كتاب ذات البين"
+  ],
+  "22": [
+   "Abandonment",
+   "كتاب الهجر"
+  ],
+  "23": [
+   "Advising",
+   "كتاب الإشارة"
+  ],
+  "24": [
+   "Disparaging",
+   "كتاب السِّبَابِ"
+  ],
+  "25": [
+   "Extravagance in Building",
+   "كتاب السَّرَفِ فِي  الْبِنَاءِ"
+  ],
+  "26": [
+   "Compassion",
+   "كتاب الرِّفْقِ"
+  ],
+  "27": [
+   "Attending to this world",
+   "كتاب الاعتناء بالدنيا"
+  ],
+  "28": [
+   "Injustice",
+   "كتاب الظُّلْم"
+  ],
+  "29": [
+   "Visiting the Ill",
+   "كتاب عيادة المرضى"
+  ],
+  "3": [
+   "Mawlas (Clients of Manumission)",
+   "كتاب مَوَالِي"
+  ],
+  "30": [
+   "General Behavior",
+   "كتاب التصرف العام"
+  ],
+  "31": [
+   "Supplication",
+   "كتاب الدعاء"
+  ],
+  "32": [
+   "Guests and Spending",
+   "كتاب الضيف والنفقة"
+  ],
+  "33": [
+   "Sayings",
+   "كتاب الأقوال"
+  ],
+  "34": [
+   "Names",
+   "كتاب الأسْمَاءِ"
+  ],
+  "35": [
+   "Kunyas",
+   "كتاب  الكُنْيَةِ"
+  ],
+  "36": [
+   "Poetry",
+   "كتاب الشِّعْرِ"
+  ],
+  "37": [
+   "Words",
+   "كتاب الْكَلامِ"
+  ],
+  "38": [
+   "Consequences",
+   "كتاب عاقبة الأمور"
+  ],
+  "39": [
+   "Omens",
+   "كتاب الطيرة"
+  ],
+  "4": [
+   "Looking after girls",
+   "كتاب عول البنات"
+  ],
+  "40": [
+   "Sneezing and Yawning",
+   "كتاب الْعُطَاسَ والتثاؤب"
+  ],
+  "41": [
+   "Gestures",
+   "كتاب الحركات"
+  ],
+  "42": [
+   "Greetings",
+   "كتاب السَّلامِ"
+  ],
+  "43": [
+   "Asking Permission",
+   "كتاب الاسْتِئْذَانُ"
+  ],
+  "44": [
+   "The People of the Book",
+   "كتاب أَهْلِ الْكِتَابِ"
+  ],
+  "45": [
+   "Letters",
+   "كتاب الرَّسَائِلِ‏"
+  ],
+  "46": [
+   "Gatherings",
+   "كتاب الْمَجَالِسِ"
+  ],
+  "47": [
+   "Behaviour with people",
+   "كتاب تعامل الناس"
+  ],
+  "48": [
+   "Sitting and lying down",
+   "باب الجلوس والاستلقاء"
+  ],
+  "49": [
+   "Mornings and evenings",
+   "كتاب الصباح والمساء"
+  ],
+  "5": [
+   "Looking after children",
+   "كتاب رعاية الأولاد"
+  ],
+  "50": [
+   "Sleep and night lodging",
+   "كتاب النوم والمبيت"
+  ],
+  "51": [
+   "Animals",
+   "كتاب الْبَهَائِمِ"
+  ],
+  "52": [
+   "Midday Naps",
+   "كتاب الْقَائِلَةِ"
+  ],
+  "53": [
+   "Circumcision",
+   "كتاب الْخِتَانِ"
+  ],
+  "54": [
+   "Betting and similar pastimes",
+   "كتاب القمار ونحوه"
+  ],
+  "55": [
+   "Recognition",
+   "كتاب المعرفة"
+  ],
+  "56": [
+   "Meddling and Harshness",
+   "كتاب الفضول والجفاء"
+  ],
+  "57": [
+   "Anger",
+   "كتاب الْغَضَبِ"
+  ],
+  "6": [
+   "Neighbours",
+   "كتاب الْجَارِ"
+  ],
+  "7": [
+   "Generosity and Orphans",
+   "كتاب الْكَرَمِ وَ يَتِيمٌ"
+  ],
+  "8": [
+   "Children's Death",
+   "كتاب موت الأولاد"
+  ],
+  "9": [
+   "Being a master",
+   "كتاب الملكة"
+  ]
+ },
+ "ahmad": {
+  "1": [
+   "Musnad Abu Bakr as-Siddiq (ra)",
+   "مُسْنَدُ أَبِي بَكْرٍ الصِّدِّيقِ رَضِيَ اللَّهُ عَنْهُ"
+  ],
+  "2": [
+   "Musnad `Umar b. al-Khattab (ra)",
+   "مُسْنَدِ عُمَرَ بْنِ الْخَطَّابِ رَضِيَ اللَّهُ عَنْهُ"
+  ],
+  "3": [
+   "The Hadeeth of Saqeefah",
+   "حَدِيثُ السَّقِيفَةِ"
+  ],
+  "31": [
+   "",
+   "حَدِيثُ أَبِي رِمْثَةَ عَنْ النَّبِيَّ رَضِيَ اللَّهُ عَنْهُ"
+  ],
+  "4": [
+   "Musnad Uthman ibn Affan",
+   "مُسْنَدُ عُثْمَانَ بْنِ عَفَّانَ رَضِيَ اللَّهُ عَنْهُ"
+  ],
+  "5": [
+   "Musnad 'Ali Ibn Abi Talib",
+   "وَمِنْ مُسْنَدِ عَلِيِّ بْنِ أَبِي طَالِبٍ رَضِيَ اللَّهُ عَنْهُ"
+  ],
+  "6": [
+   "Musnad of Abu Muhammad Talhah bin 'Ubaidullah",
+   "مُسْنَدُ أَبِي مُحَمَّدٍ طَلْحَةَ بْنِ عُبَيْدِ اللَّهِ رَضِيَ اللَّهُ تَعَالَى عَنْهُ"
+  ],
+  "7": [
+   "The Musnad of az-Zubair bin al-'Awwam",
+   "مُسْنَدُ الزُّبَيْرِ بْنِ الْعَوَّامِ رَضِيَ اللَّهُ عَنْهُ"
+  ]
+ },
+ "bukhari": {
+  "1": [
+   "Revelation",
+   "كتاب بدء الوحى"
+  ],
+  "10": [
+   "Call to Prayers (Adhaan)",
+   "كتاب الأذان"
+  ],
+  "11": [
+   "Friday Prayer",
+   "كتاب الجمعة"
+  ],
+  "12": [
+   "Fear Prayer",
+   "كتاب صلاة الخوف"
+  ],
+  "13": [
+   "The Two Festivals (Eids)",
+   "كتاب العيدين"
+  ],
+  "14": [
+   "Witr Prayer",
+   "كتاب الوتر"
+  ],
+  "15": [
+   "Invoking Allah for Rain (Istisqaa)",
+   "كتاب الاستسقاء"
+  ],
+  "16": [
+   "Eclipses",
+   "كتاب الكسوف"
+  ],
+  "17": [
+   "Prostration During Recital of Qur'an",
+   "كتاب سجود القرآن"
+  ],
+  "18": [
+   "Shortening the Prayers (At-Taqseer)",
+   "كتاب التقصير"
+  ],
+  "19": [
+   "Prayer at Night (Tahajjud)",
+   "كتاب التهجد"
+  ],
+  "2": [
+   "Belief",
+   "كتاب الإيمان"
+  ],
+  "20": [
+   "Virtues of Prayer at Masjid Makkah and Madinah",
+   "كتاب فضل الصلاة فى مسجد مكة والمدينة"
+  ],
+  "21": [
+   "Actions while Praying",
+   "كتاب العمل فى الصلاة"
+  ],
+  "22": [
+   "Forgetfulness in Prayer",
+   "كتاب السهو"
+  ],
+  "23": [
+   "Funerals (Al-Janaa'iz)",
+   "كتاب الجنائز"
+  ],
+  "24": [
+   "Obligatory Charity Tax (Zakat)",
+   "كتاب الزكاة"
+  ],
+  "25": [
+   "Hajj (Pilgrimage)",
+   "كتاب الحج"
+  ],
+  "26": [
+   "`Umrah (Minor pilgrimage)",
+   "كتاب العمرة"
+  ],
+  "27": [
+   "Pilgrims Prevented from Completing the Pilgrimage",
+   "كتاب المحصر"
+  ],
+  "28": [
+   "Penalty of Hunting while on Pilgrimage",
+   "كتاب جزاء الصيد"
+  ],
+  "29": [
+   "Virtues of Madinah",
+   "كتاب فضائل المدينة"
+  ],
+  "3": [
+   "Knowledge",
+   "كتاب العلم"
+  ],
+  "30": [
+   "Fasting",
+   "كتاب الصوم"
+  ],
+  "31": [
+   "Praying at Night in Ramadaan (Taraweeh)",
+   "كتاب صلاة التراويح"
+  ],
+  "32": [
+   "Virtues of the Night of Qadr",
+   "كتاب فضل ليلة القدر"
+  ],
+  "33": [
+   "Retiring to a Mosque for Remembrance of Allah (I'tikaf)",
+   "كتاب الاعتكاف"
+  ],
+  "34": [
+   "Sales and Trade",
+   "كتاب البيوع"
+  ],
+  "35": [
+   "Sales in which a Price is paid for Goods to be Delivered Later (As-Salam)",
+   "كتاب السلم"
+  ],
+  "36": [
+   "Shuf'a",
+   "كتاب الشفعة"
+  ],
+  "37": [
+   "Hiring",
+   "كتاب الإجارة"
+  ],
+  "38": [
+   "Transferance of a Debt from One Person to Another (Al-Hawaala)",
+   "كتاب الحوالات"
+  ],
+  "39": [
+   "Kafalah",
+   "كتاب الكفالة"
+  ],
+  "4": [
+   "Ablutions (Wudu')",
+   "كتاب الوضوء"
+  ],
+  "40": [
+   "Representation, Authorization, Business by Proxy",
+   "كتاب الوكالة"
+  ],
+  "41": [
+   "Agriculture",
+   "كتاب المزارعة"
+  ],
+  "42": [
+   "Distribution of Water",
+   "كتاب المساقاة"
+  ],
+  "43": [
+   "Loans, Payment of Loans, Freezing of Property, Bankruptcy",
+   "كتاب فى الاستقراض"
+  ],
+  "44": [
+   "Khusoomaat",
+   "كتاب الخصومات"
+  ],
+  "45": [
+   "Lost Things Picked up by Someone (Luqatah)",
+   "كتاب فى اللقطة"
+  ],
+  "46": [
+   "Oppressions",
+   "كتاب المظالم"
+  ],
+  "47": [
+   "Partnership",
+   "كتاب الشركة"
+  ],
+  "48": [
+   "Mortgaging",
+   "كتاب الرهن"
+  ],
+  "49": [
+   "Manumission of Slaves",
+   "كتاب العتق"
+  ],
+  "5": [
+   "Bathing (Ghusl)",
+   "كتاب الغسل"
+  ],
+  "50": [
+   "Makaatib",
+   "كتاب المكاتب"
+  ],
+  "51": [
+   "Gifts",
+   "كتاب الهبة وفضلها والتحريض عليها"
+  ],
+  "52": [
+   "Witnesses",
+   "كتاب الشهادات"
+  ],
+  "53": [
+   "Peacemaking",
+   "كتاب الصلح"
+  ],
+  "54": [
+   "Conditions",
+   "كتاب الشروط"
+  ],
+  "55": [
+   "Wills and Testaments (Wasaayaa)",
+   "كتاب الوصايا"
+  ],
+  "56": [
+   "Fighting for the Cause of Allah (Jihaad)",
+   "كتاب الجهاد والسير"
+  ],
+  "57": [
+   "One-fifth of Booty to the Cause of Allah (Khumus)",
+   "كتاب فرض الخمس"
+  ],
+  "58": [
+   "Jizyah and Mawaada'ah",
+   "كتاب الجزية والموادعة"
+  ],
+  "59": [
+   "Beginning of Creation",
+   "كتاب بدء الخلق"
+  ],
+  "6": [
+   "Menstrual Periods",
+   "كتاب الحيض"
+  ],
+  "60": [
+   "Prophets",
+   "كتاب أحاديث الأنبياء"
+  ],
+  "61": [
+   "Virtues and Merits of the Prophet (pbuh) and his Companions",
+   "كتاب المناقب"
+  ],
+  "62": [
+   "Companions of the Prophet",
+   "كتاب فضائل أصحاب النبى صلى الله عليه وسلم"
+  ],
+  "63": [
+   "Merits of the Helpers in Madinah (Ansaar)",
+   "كتاب مناقب الأنصار"
+  ],
+  "64": [
+   "Military Expeditions led by the Prophet (pbuh) (Al-Maghaazi)",
+   "كتاب المغازى"
+  ],
+  "65": [
+   "Prophetic Commentary on the Qur'an (Tafseer of the Prophet (pbuh))",
+   "كتاب التفسير"
+  ],
+  "66": [
+   "Virtues of the Qur'an",
+   "كتاب فضائل القرآن"
+  ],
+  "67": [
+   "Wedlock, Marriage (Nikaah)",
+   "كتاب النكاح"
+  ],
+  "68": [
+   "Divorce",
+   "كتاب الطلاق"
+  ],
+  "69": [
+   "Supporting the Family",
+   "كتاب النفقات"
+  ],
+  "7": [
+   "Rubbing hands and feet with dust (Tayammum)",
+   "كتاب التيمم"
+  ],
+  "70": [
+   "Food, Meals",
+   "كتاب الأطعمة"
+  ],
+  "71": [
+   "Sacrifice on Occasion of Birth (`Aqiqa)",
+   "كتاب العقيقة"
+  ],
+  "72": [
+   "Hunting, Slaughtering",
+   "كتاب الذبائح والصيد"
+  ],
+  "73": [
+   "Al-Adha Festival Sacrifice (Adaahi)",
+   "كتاب الأضاحي"
+  ],
+  "74": [
+   "Drinks",
+   "كتاب الأشربة"
+  ],
+  "75": [
+   "Patients",
+   "كتاب المرضى"
+  ],
+  "76": [
+   "Medicine",
+   "كتاب الطب"
+  ],
+  "77": [
+   "Dress",
+   "كتاب اللباس"
+  ],
+  "78": [
+   "Good Manners and Form (Al-Adab)",
+   "كتاب الأدب"
+  ],
+  "79": [
+   "Asking Permission",
+   "كتاب الاستئذان"
+  ],
+  "8": [
+   "Prayers (Salat)",
+   "كتاب الصلاة"
+  ],
+  "80": [
+   "Invocations",
+   "كتاب الدعوات"
+  ],
+  "81": [
+   "To make the Heart Tender (Ar-Riqaq)",
+   "كتاب الرقاق"
+  ],
+  "82": [
+   "Divine Will (Al-Qadar)",
+   "كتاب القدر"
+  ],
+  "83": [
+   "Oaths and Vows",
+   "كتاب الأيمان والنذور"
+  ],
+  "84": [
+   "Expiation for Unfulfilled Oaths",
+   "كتاب كفارات الأيمان"
+  ],
+  "85": [
+   "Laws of Inheritance (Al-Faraa'id)",
+   "كتاب الفرائض"
+  ],
+  "86": [
+   "Limits and Punishments set by Allah (Hudood)",
+   "كتاب الحدود"
+  ],
+  "87": [
+   "Blood Money (Ad-Diyat)",
+   "كتاب الديات"
+  ],
+  "88": [
+   "Apostates",
+   "كتاب استتابة المرتدين والمعاندين وقتالهم"
+  ],
+  "89": [
+   "(Statements made under) Coercion",
+   "كتاب الإكراه"
+  ],
+  "9": [
+   "Times of the Prayers",
+   "كتاب مواقيت الصلاة"
+  ],
+  "90": [
+   "Tricks",
+   "كتاب الحيل"
+  ],
+  "91": [
+   "Interpretation of Dreams",
+   "كتاب التعبير"
+  ],
+  "92": [
+   "Afflictions and the End of the World",
+   "كتاب الفتن"
+  ],
+  "93": [
+   "Judgments (Ahkaam)",
+   "كتاب الأحكام"
+  ],
+  "94": [
+   "Wishes",
+   "كتاب التمنى"
+  ],
+  "95": [
+   "Accepting Information Given by a Truthful Person",
+   "كتاب أخبار الآحاد"
+  ],
+  "96": [
+   "Holding Fast to the Qur'an and Sunnah",
+   "كتاب الاعتصام بالكتاب والسنة"
+  ],
+  "97": [
+   "Oneness, Uniqueness of Allah (Tawheed)",
+   "كتاب التوحيد"
+  ]
+ },
+ "bulugh": {
+  "1": [
+   "The Book of Purification",
+   "كتاب الطهارة"
+  ],
+  "10": [
+   "Hudud",
+   "كتاب الحدود"
+  ],
+  "11": [
+   "Jihad",
+   "كتاب الجهاد"
+  ],
+  "12": [
+   "Food",
+   "كتاب الأطعمة"
+  ],
+  "13": [
+   "Oaths and Vows",
+   "كتاب الأيمان والنذور"
+  ],
+  "14": [
+   "Judgments",
+   "كتاب القضاء"
+  ],
+  "15": [
+   "Emancipation",
+   "كتاب العتق"
+  ],
+  "16": [
+   "The Comprehensive Book",
+   "كتاب الجامع"
+  ],
+  "2": [
+   "The Book of Prayer",
+   "كتاب الصلاة"
+  ],
+  "3": [
+   "Funerals",
+   "كتاب الجنائز"
+  ],
+  "4": [
+   "The Book of Zakah",
+   "كتاب الزكاة"
+  ],
+  "5": [
+   "Fasting",
+   "كتاب الصيام"
+  ],
+  "6": [
+   "Hajj",
+   "كتاب الحج"
+  ],
+  "7": [
+   "Business Transactions",
+   "كتاب البيوع"
+  ],
+  "8": [
+   "Marriage",
+   "كتاب النكاح"
+  ],
+  "9": [
+   "Crimes (Qisas or Retaliation)",
+   "كتاب الجنايات"
+  ]
+ },
+ "darimi": {
+  "1": [
+   "",
+   "كِتَاب الطَّهَارَةِ"
+  ],
+  "10": [
+   "",
+   "وَمِنْ كِتَابِ الرُّؤْيَا"
+  ],
+  "11": [
+   "",
+   "وَمِنْ كِتَابِ النِّكَاحِ"
+  ],
+  "12": [
+   "",
+   "وَمِنْ كِتَابِ الطَّلَاقِ"
+  ],
+  "13": [
+   "",
+   "وَمِنْ كِتَابِ الْحُدُودِ"
+  ],
+  "14": [
+   "",
+   "وَمِنْ كِتَابِ النُّذُورِ وَالْأَيْمَانِ"
+  ],
+  "15": [
+   "",
+   "وَمِنْ كِتَابِ الدِّيَاتِ"
+  ],
+  "16": [
+   "",
+   "كِتَاب الْجِهَادِ"
+  ],
+  "17": [
+   "",
+   "وَمِنْ كِتَابِ السِّيَرِ"
+  ],
+  "18": [
+   "",
+   "وَمِنْ كِتَابِ الْبُيُوعِ"
+  ],
+  "19": [
+   "",
+   "وَمِنْ كِتَابِ الِاسْتِئْذَانِ"
+  ],
+  "2": [
+   "",
+   "كِتَاب الصَّلَاةِ"
+  ],
+  "20": [
+   "",
+   "وَمِنْ كِتَابِ الرِّقَاقِ"
+  ],
+  "21": [
+   "",
+   "مِنْ كِتَابِ الْفَرَائِضِ"
+  ],
+  "22": [
+   "",
+   "مِنْ كِتَابِ الْوَصَايَا"
+  ],
+  "23": [
+   "",
+   "وَمِنْ كِتَابِ فَضَائِلِ الْقُرْآنِ"
+  ],
+  "3": [
+   "",
+   "مِنْ كِتَابِ الزَّكَاةِ"
+  ],
+  "4": [
+   "",
+   "وَمِنْ كِتَابِ الصَّوْمِ"
+  ],
+  "5": [
+   "",
+   "مِنْ كِتَابِ الْمَنَاسِكِ"
+  ],
+  "6": [
+   "",
+   "مِنْ كِتَابِ الْأَضَاحِيِّ"
+  ],
+  "7": [
+   "",
+   "وَمِنْ كِتَابِ الصَّيْدِ"
+  ],
+  "8": [
+   "",
+   "وَمِنْ كِتَابِ الْأَطْعِمَةِ"
+  ],
+  "9": [
+   "",
+   "وَمِنْ كِتَابِ الْأَشْرِبَةِ"
+  ],
+  "introduction": [
+   "",
+   "سنن الدارمي"
+  ]
+ },
+ "forty": {
+  "1": [
+   "Forty Hadith of an-Nawawi",
+   "الأربعون النووية"
+  ],
+  "2": [
+   "Forty Hadith Qudsi",
+   "الحديث القدسي"
+  ],
+  "3": [
+   "Forty Hadith of Shah Waliullah Dehlawi",
+   "أربعون شاه ولي الله الدهلوي"
+  ]
+ },
+ "ibnmajah": {
+  "1": [
+   "The Book of Purification and its Sunnah",
+   "كتاب الطهارة وسننها"
+  ],
+  "10": [
+   "The Chapters on Divorce",
+   "كتاب الطلاق"
+  ],
+  "11": [
+   "The Chapters on Expiation",
+   "كتاب الكفارات"
+  ],
+  "12": [
+   "The Chapters on Business Transactions",
+   "كتاب التجارات"
+  ],
+  "13": [
+   "The Chapters on Rulings",
+   "كتاب الأحكام"
+  ],
+  "14": [
+   "The Chapters on Gifts",
+   "كتاب الهبات"
+  ],
+  "15": [
+   "The Chapters on Charity",
+   "كتاب الصدقات"
+  ],
+  "16": [
+   "The Chapters on Pawning",
+   "كتاب الرهون"
+  ],
+  "17": [
+   "The Chapters on Pre-emption",
+   "كتاب الشفعة"
+  ],
+  "18": [
+   "The Chapters on Lost Property",
+   "كتاب اللقطة"
+  ],
+  "19": [
+   "The Chapters on Manumission (of Slaves)",
+   "كتاب العتق"
+  ],
+  "2": [
+   "The Book of the Prayer",
+   "كتاب الصلاة"
+  ],
+  "20": [
+   "The Chapters on Legal Punishments",
+   "كتاب الحدود"
+  ],
+  "21": [
+   "The Chapters on Blood Money",
+   "كتاب الديات"
+  ],
+  "22": [
+   "The Chapters on Wills",
+   "كتاب الوصايا"
+  ],
+  "23": [
+   "Chapters on Shares of Inheritance",
+   "كتاب الفرائض"
+  ],
+  "24": [
+   "The Chapters on Jihad",
+   "كتاب الجهاد"
+  ],
+  "25": [
+   "Chapters on Hajj Rituals",
+   "كتاب المناسك"
+  ],
+  "26": [
+   "Chapters on Sacrifices",
+   "كتاب الأضاحي"
+  ],
+  "27": [
+   "Chapters on Slaughtering",
+   "كتاب الذبائح"
+  ],
+  "28": [
+   "Chapters on Hunting",
+   "كتاب الصيد"
+  ],
+  "29": [
+   "Chapters on Food",
+   "كتاب الأطعمة"
+  ],
+  "3": [
+   "The Book of the Adhan and the Sunnah Regarding It",
+   "كتاب الأذان والسنة فيها"
+  ],
+  "30": [
+   "Chapters on Drinks",
+   "كتاب الأشربة"
+  ],
+  "31": [
+   "Chapters on Medicine",
+   "كتاب الطب"
+  ],
+  "32": [
+   "Chapters on Dress",
+   "كتاب اللباس"
+  ],
+  "33": [
+   "Etiquette",
+   "كتاب الأدب"
+  ],
+  "34": [
+   "Supplication",
+   "كتاب الدعاء"
+  ],
+  "35": [
+   "Interpretation of Dreams",
+   "كتاب تعبير الرؤيا"
+  ],
+  "36": [
+   "Tribulations",
+   "كتاب الفتن"
+  ],
+  "37": [
+   "Zuhd",
+   "كتاب الزهد"
+  ],
+  "4": [
+   "The Book On The Mosques And The Congregations",
+   "كتاب المساجد والجماعات"
+  ],
+  "5": [
+   "Establishing the Prayer and the Sunnah Regarding Them",
+   "كتاب إقامة الصلاة والسنة فيها"
+  ],
+  "6": [
+   "Chapters Regarding Funerals",
+   "كتاب الجنائز"
+  ],
+  "7": [
+   "Fasting",
+   "كتاب الصيام"
+  ],
+  "8": [
+   "The Chapters Regarding Zakat",
+   "كتاب الزكاة"
+  ],
+  "9": [
+   "The Chapters on Marriage",
+   "كتاب النكاح"
+  ],
+  "introduction": [
+   "The Book of the Sunnah",
+   "كتاب المقدمة"
+  ]
+ },
+ "malik": {
+  "1": [
+   "The Times of Prayer",
+   "كتاب وقوت الصلاة"
+  ],
+  "10": [
+   "The Two 'Ids",
+   "كتاب العيدين"
+  ],
+  "11": [
+   "The Fear Prayer",
+   "كتاب صلاة الخوف"
+  ],
+  "12": [
+   "The Eclipse Prayer",
+   "كتاب صلاة الكسوف"
+  ],
+  "13": [
+   "Asking for Rain",
+   "كتاب الاستسقاء"
+  ],
+  "14": [
+   "The Qibla",
+   "كتاب القبلة"
+  ],
+  "15": [
+   "The Qur'an",
+   "كتاب القرآن"
+  ],
+  "16": [
+   "Burials",
+   "كتاب الجنائز"
+  ],
+  "17": [
+   "Zakat",
+   "كتاب الزكاة"
+  ],
+  "18": [
+   "Fasting",
+   "كتاب الصيام"
+  ],
+  "19": [
+   "I'tikaf in Ramadan",
+   "كتاب الاعتكاف"
+  ],
+  "2": [
+   "Purity",
+   "كتاب الطهارة"
+  ],
+  "20": [
+   "Hajj",
+   "كتاب الحج"
+  ],
+  "21": [
+   "Jihad",
+   "كتاب الجهاد"
+  ],
+  "22": [
+   "Vows and Oaths",
+   "كتاب النذور والأيمان"
+  ],
+  "23": [
+   "Sacrificial Animals",
+   "كتاب الضحايا"
+  ],
+  "24": [
+   "Slaughtering Animals",
+   "كتاب الذبائح"
+  ],
+  "25": [
+   "Game",
+   "كتاب الصيد"
+  ],
+  "26": [
+   "The 'Aqiqa",
+   "كتاب العقيقة"
+  ],
+  "27": [
+   "Fara'id",
+   "كتاب الفرائض"
+  ],
+  "28": [
+   "Marriage",
+   "كتاب النكاح"
+  ],
+  "29": [
+   "Divorce",
+   "كتاب الطلاق"
+  ],
+  "3": [
+   "Prayer",
+   "كتاب الصلاة"
+  ],
+  "30": [
+   "Suckling",
+   "كتاب الرضاع"
+  ],
+  "31": [
+   "Business Transactions",
+   "كتاب البيوع"
+  ],
+  "32": [
+   "Qirad",
+   "كتاب القراض"
+  ],
+  "33": [
+   "Sharecropping",
+   "كتاب المساقاة"
+  ],
+  "34": [
+   "Renting Land",
+   "كتاب كراء الأرض"
+  ],
+  "35": [
+   "Pre-emption in Property",
+   "كتاب الشفعة"
+  ],
+  "36": [
+   "Judgements",
+   "كتاب الأقضية"
+  ],
+  "37": [
+   "Wills and Testaments",
+   "كتاب الوصية"
+  ],
+  "38": [
+   "Setting Free and Wala'",
+   "كتاب العتق والولاء"
+  ],
+  "39": [
+   "The Mukatab",
+   "كتاب المكاتب"
+  ],
+  "4": [
+   "Forgetfulness in Prayer",
+   "كتاب السهو"
+  ],
+  "40": [
+   "The Mudabbar",
+   "كتاب المدبر"
+  ],
+  "41": [
+   "Hudud",
+   "كتاب الحدود"
+  ],
+  "42": [
+   "Drinks",
+   "كتاب الأشربة"
+  ],
+  "43": [
+   "Blood-Money",
+   "كتاب العقول"
+  ],
+  "44": [
+   "The Oath of Qasama",
+   "كتاب القسامة"
+  ],
+  "45": [
+   "Madina",
+   "كتاب الْمَدِينَةِ"
+  ],
+  "46": [
+   "The Decree",
+   "كتاب القدر"
+  ],
+  "47": [
+   "Good Character",
+   "كتاب حسن الخلق"
+  ],
+  "48": [
+   "Dress",
+   "كتاب اللباس"
+  ],
+  "49": [
+   "The Description of the Prophet, may Allah Bless Him and Grant Him Peace",
+   "كتاب صفة النبى صلى الله عليه وسلم"
+  ],
+  "5": [
+   "Jumu'a",
+   "كتاب الجمعة"
+  ],
+  "50": [
+   "The Evil Eye",
+   "كتاب العين"
+  ],
+  "51": [
+   "Hair",
+   "كتاب الشعر"
+  ],
+  "52": [
+   "Visions",
+   "كتاب الرؤيا"
+  ],
+  "53": [
+   "Greetings",
+   "كتاب السلام"
+  ],
+  "54": [
+   "General Subjects",
+   "كتاب الاستئذان"
+  ],
+  "55": [
+   "The Oath of Allegiance",
+   "كتاب البيعة"
+  ],
+  "56": [
+   "Speech",
+   "كتاب الكلام"
+  ],
+  "57": [
+   "Jahannam",
+   "كتاب جهنم"
+  ],
+  "58": [
+   "Sadaqa",
+   "كتاب الصدقة"
+  ],
+  "59": [
+   "Knowledge",
+   "كتاب العلم"
+  ],
+  "6": [
+   "Prayer in Ramadan",
+   "كتاب الصلاة فى رمضان"
+  ],
+  "60": [
+   "The Supplication of the Unjustly Wronged",
+   "كتاب دعوة المظلوم"
+  ],
+  "61": [
+   "The Names of the Prophet, may Allah Bless Him and Grant Him Peace",
+   "كتاب أسماء النبى صلى الله عليه وسلم"
+  ],
+  "7": [
+   "Tahajjud",
+   "كتاب صلاة الليل"
+  ],
+  "8": [
+   "Prayer in Congregation",
+   "كتاب صلاة الجماعة"
+  ],
+  "9": [
+   "Shortening the Prayer",
+   "كتاب قصر الصلاة فى السفر"
+  ]
+ },
+ "mishkat": {
+  "1": [
+   "Faith",
+   "كتاب الإيمان"
+  ],
+  "10": [
+   "The Rites of Pilgrimage",
+   "كتاب المناسك"
+  ],
+  "11": [
+   "Business Transactions",
+   "كتاب البيوع"
+  ],
+  "12": [
+   "Inheritance and Wills",
+   "كتاب الفرائض والوصايا"
+  ],
+  "13": [
+   "Marriage",
+   "كتاب النكاح"
+  ],
+  "14": [
+   "Emancipation",
+   "كتاب العتق"
+  ],
+  "15": [
+   "Oaths and Vows",
+   "كتاب الإيمان والنذور"
+  ],
+  "16": [
+   "Retaliation",
+   "كتاب القصاص"
+  ],
+  "17": [
+   "Prescribed Punishments",
+   "كتاب الحدود"
+  ],
+  "18": [
+   "The Offices of Commander and Qadi",
+   "كتاب الإمارة والقضاء"
+  ],
+  "19": [
+   "Jihad",
+   "كتاب الجهاد"
+  ],
+  "2": [
+   "Knowledge",
+   "كتاب العلم"
+  ],
+  "20": [
+   "Game and Animals Which May Be Slaughtered",
+   "كتاب الصيد والذبائح"
+  ],
+  "21": [
+   "Foods",
+   "كتاب الأطعمة"
+  ],
+  "22": [
+   "Clothing",
+   "كتاب اللباس"
+  ],
+  "23": [
+   "Medicine and Spells",
+   "كتاب الطب والرقى"
+  ],
+  "24": [
+   "Visions",
+   "كتاب الرؤيا"
+  ],
+  "3": [
+   "Purification",
+   "كتاب الطهارة"
+  ],
+  "4": [
+   "Prayer",
+   "كتاب الصلاة"
+  ],
+  "5": [
+   "Funerals",
+   "كتاب الجنائز"
+  ],
+  "6": [
+   "Zakat",
+   "كتاب الزكاة"
+  ],
+  "7": [
+   "Fasting",
+   "كتاب الصوم"
+  ],
+  "8": [
+   "The Excellent Qualities of the Qur'an",
+   "كتاب فضائل القرآن"
+  ],
+  "9": [
+   "Supplications",
+   "كتاب الدعوات"
+  ],
+  "introduction": [
+   "Author's Introduction",
+   "مقدمة المؤلف"
+  ]
+ },
+ "muslim": {
+  "1": [
+   "The Book of Faith",
+   "كتاب الإيمان"
+  ],
+  "10": [
+   "The Book of Prayer - Eclipses",
+   "كتاب الكسوف"
+  ],
+  "11": [
+   "The Book of Prayer - Funerals",
+   "كتاب الجنائز"
+  ],
+  "12": [
+   "The Book of Zakat",
+   "كتاب الزكاة"
+  ],
+  "13": [
+   "The Book of Fasting",
+   "كتاب الصيام"
+  ],
+  "14": [
+   "The Book of I'tikaf",
+   "كتاب الاعتكاف"
+  ],
+  "15": [
+   "The Book of Pilgrimage",
+   "كتاب الحج"
+  ],
+  "16": [
+   "The Book of Marriage",
+   "كتاب النكاح"
+  ],
+  "17": [
+   "The Book of Suckling",
+   "كتاب الرضاع"
+  ],
+  "18": [
+   "The Book of Divorce",
+   "كتاب الطلاق"
+  ],
+  "19": [
+   "The Book of Invoking Curses",
+   "كتاب اللعان"
+  ],
+  "2": [
+   "The Book of Purification",
+   "كتاب الطهارة"
+  ],
+  "20": [
+   "The Book of Emancipating Slaves",
+   "كتاب العتق"
+  ],
+  "21": [
+   "The Book of Transactions",
+   "كتاب البيوع"
+  ],
+  "22": [
+   "The Book of Musaqah",
+   "كتاب المساقاة"
+  ],
+  "23": [
+   "The Book of the Rules of Inheritance",
+   "كتاب الفرائض"
+  ],
+  "24": [
+   "The Book of Gifts",
+   "كتاب الهبات"
+  ],
+  "25": [
+   "The Book of Wills",
+   "كتاب الوصية"
+  ],
+  "26": [
+   "The Book of Vows",
+   "كتاب النذر"
+  ],
+  "27": [
+   "The Book of Oaths",
+   "كتاب الأيمان"
+  ],
+  "28": [
+   "The Book of Oaths, Muharibin, Qasas (Retaliation), and Diyat (Blood Money)",
+   "كتاب القسامة والمحاربين والقصاص والديات"
+  ],
+  "29": [
+   "The Book of Legal Punishments",
+   "كتاب الحدود"
+  ],
+  "3": [
+   "The Book of Menstruation",
+   "كتاب الحيض"
+  ],
+  "30": [
+   "The Book of Judicial Decisions",
+   "كتاب الأقضية"
+  ],
+  "31": [
+   "The Book of Lost Property",
+   "كتاب اللقطة"
+  ],
+  "32": [
+   "The Book of Jihad and Expeditions",
+   "كتاب الجهاد والسير"
+  ],
+  "33": [
+   "The Book on Government",
+   "كتاب الإمارة"
+  ],
+  "34": [
+   "The Book of Hunting, Slaughter, and what may be Eaten",
+   "كتاب الصيد والذبائح وما يؤكل من الحيوان"
+  ],
+  "35": [
+   "The Book of Sacrifices",
+   "كتاب الأضاحى"
+  ],
+  "36": [
+   "The Book of Drinks",
+   "كتاب الأشربة"
+  ],
+  "37": [
+   "The Book of Clothes and Adornment",
+   "كتاب اللباس والزينة"
+  ],
+  "38": [
+   "The Book of Manners and Etiquette",
+   "كتاب الآداب"
+  ],
+  "39": [
+   "The Book of Greetings",
+   "كتاب السلام"
+  ],
+  "4": [
+   "The Book of Prayers",
+   "كتاب الصلاة"
+  ],
+  "40": [
+   "The Book Concerning the Use of Correct Words",
+   "كتاب الألفاظ من الأدب وغيرها"
+  ],
+  "41": [
+   "The Book of Poetry",
+   "كتاب الشعر"
+  ],
+  "42": [
+   "The Book of Dreams",
+   "كتاب الرؤيا"
+  ],
+  "43": [
+   "The Book of Virtues",
+   "كتاب الفضائل"
+  ],
+  "44": [
+   "The Book of the Merits of the Companions",
+   "كتاب فضائل الصحابة رضى الله تعالى عنهم"
+  ],
+  "45": [
+   "The Book of Virtue, Enjoining Good Manners, and Joining of the Ties of Kinship",
+   "كتاب البر والصلة والآداب"
+  ],
+  "46": [
+   "The Book of Destiny",
+   "كتاب القدر"
+  ],
+  "47": [
+   "The Book of Knowledge",
+   "كتاب العلم"
+  ],
+  "48": [
+   "The Book Pertaining to the Remembrance of Allah, Supplication, Repentance and Seeking Forgiveness",
+   "كتاب الذكر والدعاء والتوبة والاستغفار"
+  ],
+  "49": [
+   "The Book of Heart-Melting Traditions",
+   "كتاب الرقاق"
+  ],
+  "5": [
+   "The Book of Mosques and Places of Prayer",
+   "كتاب الْمَسَاجِدِ وَمَوَاضِعِ الصَّلاَةِ"
+  ],
+  "50": [
+   "The Book of Repentance",
+   "كتاب التوبة"
+  ],
+  "51": [
+   "Characteristics of The Hypocrites And Rulings Concerning Them",
+   "كتاب صفات المنافقين وأحكامهم"
+  ],
+  "52": [
+   "Characteristics of the Day of Judgment, Paradise, and Hell",
+   "كتاب صفة القيامة والجنة والنار"
+  ],
+  "53": [
+   "The Book of Paradise, its Description, its Bounties and its Inhabitants",
+   "كتاب الجنة وصفة نعيمها وأهلها"
+  ],
+  "54": [
+   "The Book of Tribulations and Portents of the Last Hour",
+   "كتاب الفتن وأشراط الساعة"
+  ],
+  "55": [
+   "The Book of Zuhd and Softening of Hearts",
+   "كتاب الزهد والرقائق"
+  ],
+  "56": [
+   "The Book of Commentary on the Qur'an",
+   "كتاب التفسير"
+  ],
+  "6": [
+   "The Book of Prayer - Travellers",
+   "كتاب صلاة المسافرين وقصرها"
+  ],
+  "7": [
+   "The Book of Prayer - Friday",
+   "كتاب الجمعة"
+  ],
+  "8": [
+   "The Book of Prayer - Two Eids",
+   "كتاب صلاة العيدين"
+  ],
+  "9": [
+   "The Book of Prayer - Rain",
+   "كتاب صلاة الاستسقاء‏"
+  ],
+  "introduction": [
+   "Introduction",
+   "المقدمة"
+  ]
+ },
+ "nasai": {
+  "1": [
+   "The Book of Purification",
+   "كتاب الطهارة"
+  ],
+  "10": [
+   "The Book of Leading the Prayer (Al-Imamah)",
+   "كتاب الإمامة"
+  ],
+  "11": [
+   "The Book of the Commencement of the Prayer",
+   "كتاب الافتتاح"
+  ],
+  "12": [
+   "The Book of The At-Tatbiq (Clasping One's Hands Together)",
+   "كتاب التطبيق"
+  ],
+  "13": [
+   "The Book of Forgetfulness (In Prayer)",
+   "كتاب السهو"
+  ],
+  "14": [
+   "The Book of Jumu'ah (Friday Prayer)",
+   "كتاب الجمعة"
+  ],
+  "15": [
+   "The Book of Shortening the Prayer When Traveling",
+   "كتاب تقصير الصلاة فى السفر"
+  ],
+  "16": [
+   "The Book of Eclipses",
+   "كتاب الكسوف"
+  ],
+  "17": [
+   "The Book of Praying for Rain (Al-Istisqa')",
+   "كتاب الاستسقاء"
+  ],
+  "18": [
+   "The Book of the Fear Prayer",
+   "كتاب صلاة الخوف"
+  ],
+  "19": [
+   "The Book of the Prayer for the Two 'Eids",
+   "كتاب صلاة العيدين"
+  ],
+  "2": [
+   "The Book of Water",
+   "كتاب المياه"
+  ],
+  "20": [
+   "The Book of Qiyam Al-Lail (The Night Prayer) and Voluntary Prayers During the Day",
+   "كتاب قيام الليل وتطوع النهار"
+  ],
+  "21": [
+   "The Book of Funerals",
+   "كتاب الجنائز"
+  ],
+  "22": [
+   "The Book of Fasting",
+   "كتاب الصيام"
+  ],
+  "23": [
+   "The Book of Zakah",
+   "كتاب الزكاة"
+  ],
+  "24": [
+   "The Book of Hajj",
+   "كتاب مناسك الحج"
+  ],
+  "25": [
+   "The Book of Jihad",
+   "كتاب الجهاد"
+  ],
+  "26": [
+   "The Book of Marriage",
+   "كتاب النكاح"
+  ],
+  "27": [
+   "The Book of Divorce",
+   "كتاب الطلاق"
+  ],
+  "28": [
+   "The Book of Horses, Races and Shooting",
+   "كتاب الخيل"
+  ],
+  "29": [
+   "The Book of Endowments",
+   "كتاب الإحباس"
+  ],
+  "3": [
+   "The Book of Menstruation and Istihadah",
+   "كتاب الحيض والاستحاضة"
+  ],
+  "30": [
+   "The Book of Wills",
+   "كتاب الوصايا"
+  ],
+  "31": [
+   "The Book of Presents",
+   "كتاب النحل"
+  ],
+  "32": [
+   "The Book of Gifts",
+   "كتاب الهبة"
+  ],
+  "33": [
+   "The Book of ar-Ruqba",
+   "كتاب الرقبى"
+  ],
+  "34": [
+   "The Book of 'Umra",
+   "كتاب العمرى"
+  ],
+  "35": [
+   "The Book of Oaths and Vows",
+   "كتاب الأيمان والنذور"
+  ],
+  "36": [
+   "The Book of the Kind Treatment of Women",
+   "كتاب عشرة النساء"
+  ],
+  "37": [
+   "The Book of Fighting [The Prohibition of Bloodshed]",
+   "كتاب تحريم الدم"
+  ],
+  "38": [
+   "The Book of Distribution of Al-Fay'",
+   "كتاب قسم الفىء"
+  ],
+  "39": [
+   "The Book of al-Bay'ah",
+   "كتاب البيعة"
+  ],
+  "4": [
+   "The Book of Ghusl and Tayammum",
+   "كتاب الغسل والتيمم"
+  ],
+  "40": [
+   "The Book of al-'Aqiqah",
+   "كتاب العقيقة"
+  ],
+  "41": [
+   "The Book of al-Fara' and al-'Atirah",
+   "كتاب الفرع والعتيرة"
+  ],
+  "42": [
+   "The Book of Hunting and Slaughtering",
+   "كتاب الصيد والذبائح"
+  ],
+  "43": [
+   "The Book of ad-Dahaya (Sacrifices)",
+   "كتاب الضحايا"
+  ],
+  "44": [
+   "The Book of Financial Transactions",
+   "كتاب البيوع"
+  ],
+  "45": [
+   "The Book of Oaths (qasamah), Retaliation and Blood Money",
+   "كتاب القسامة"
+  ],
+  "46": [
+   "The Book of Cutting off the Hand of the Thief",
+   "كتاب قطع السارق"
+  ],
+  "47": [
+   "The Book Of Faith and its Signs",
+   "كتاب الإيمان وشرائعه"
+  ],
+  "48": [
+   "The Book of Adornment",
+   "كتاب الزينة من السنن"
+  ],
+  "49": [
+   "The Book of the Etiquette of Judges",
+   "كتاب آداب القضاة"
+  ],
+  "5": [
+   "The Book of Salah",
+   "كتاب الصلاة"
+  ],
+  "50": [
+   "The Book of Seeking Refuge with Allah",
+   "كتاب الاستعاذة"
+  ],
+  "51": [
+   "The Book of Drinks",
+   "كتاب الأشربة"
+  ],
+  "6": [
+   "The Book of the Times (of Prayer)",
+   "كتاب المواقيت"
+  ],
+  "7": [
+   "The Book of the Adhan (The Call to Prayer)",
+   "كتاب الأذان"
+  ],
+  "8": [
+   "The Book of the Masjids",
+   "كتاب المساجد"
+  ],
+  "9": [
+   "The Book of the Qiblah",
+   "كتاب القبلة"
+  ]
+ },
+ "riyadussalihin": {
+  "1": [
+   "The Book of Good Manners",
+   "كتاب الأدب"
+  ],
+  "10": [
+   "The Book of Hajj",
+   "كتاب الحج"
+  ],
+  "11": [
+   "The Book of Jihad",
+   "كتاب الجهاد"
+  ],
+  "12": [
+   "The Book of Knowledge",
+   "كتاب العلم"
+  ],
+  "13": [
+   "The Book of Praise and Gratitude to Allah",
+   "كتاب حمد الله تعالى وشكره"
+  ],
+  "14": [
+   "The Book of Supplicating Allah to Exalt the Mention of Allah's Messenger",
+   "كتاب الصلاة على رسول الله صلى الله عليه وسلم"
+  ],
+  "15": [
+   "The Book of the Remembrance of Allah",
+   "كتاب الأذكار"
+  ],
+  "16": [
+   "The Book of Du'a (Supplications)",
+   "كتاب الدعوات"
+  ],
+  "17": [
+   "The Book of the Prohibited actions",
+   "كتاب الأمور المنهي عنها"
+  ],
+  "18": [
+   "The Book of Miscellaneous ahadith of Significant Values",
+   "كتاب المنثورات والملح"
+  ],
+  "19": [
+   "The Book of Forgiveness",
+   "كتاب الاستغفار"
+  ],
+  "2": [
+   "The Book About the Etiquette of Eating",
+   "كتـــــاب أدب الطعام"
+  ],
+  "3": [
+   "The Book of Dress",
+   "كتــــاب اللباس"
+  ],
+  "4": [
+   "The Book of the Etiquette of Sleeping, Lying and Sitting etc",
+   "كتاب آداب النوم"
+  ],
+  "5": [
+   "The Book of Greetings",
+   "كتاب السلام"
+  ],
+  "6": [
+   "The Book of Visiting the Sick",
+   "كتاب عيادة المريض وتشييع الميت والصلاة عليه وحضور دفنه"
+  ],
+  "7": [
+   "The Book of Etiquette of Traveling",
+   "كتاب آداب السفر"
+  ],
+  "8": [
+   "The Book of Virtues",
+   "كتاب الفضائل"
+  ],
+  "9": [
+   "The Book of I'tikaf",
+   "كتاب الاعتكاف"
+  ],
+  "introduction": [
+   "The Book of Miscellany",
+   "كتاب المقدمات"
+  ]
+ },
+ "shamail": {
+  "1": [
+   "The Noble Features Of Rasoolullah",
+   "باب ما جاء في خلق رسول الله صلى الله عليه وسلم"
+  ],
+  "10": [
+   "The Shoes Of Rasoolullah",
+   "باب ماجاء في نعل رسول الله صلى الله عليه وسلم"
+  ],
+  "11": [
+   "The Mubarak Ring Of Rasoolullah",
+   "باب ما جاء في ذكر خاتم رسول الله صلى الله عليه وسلم"
+  ],
+  "12": [
+   "Stating That Rasoolullah Wore The Ring On His Right Hand",
+   "باب ماجاء في تختم رسول الله صلى الله عليه وسلم"
+  ],
+  "13": [
+   "The Sword Of Rasoolullah",
+   "باب ماجاء في صفة سَيْفِ رَسُولِ اللهِ صلى الله عليه وسلم"
+  ],
+  "14": [
+   "The Armor Of Rasoolullah",
+   "باب ماجاء في صفة درع رَسُولِ اللهِصلى الله عليه وسلم"
+  ],
+  "15": [
+   "The Helmet Of Rasoolullah",
+   "باب ما جاء في صفة مغفر رسول الله صلى الله عليه وسلم"
+  ],
+  "16": [
+   "The Turban Of Rasoolullah",
+   "باب ما جاء في عمامة رسول الله صلى الله عليه وسلم"
+  ],
+  "17": [
+   "The Lungi Of Rasoolullah",
+   "باب ما جاء في صفة إزار رسول الله صلى الله عليه وسلم"
+  ],
+  "18": [
+   "The Walking Of Rasoolullah",
+   "باب ما جاء في مشية رسول الله صلى الله عليه وسلم"
+  ],
+  "19": [
+   "The Qinaa Of Rasoolullah",
+   "باب ما جاء في تقنع رسول الله صلى الله عليه وسلم"
+  ],
+  "2": [
+   "Seal Of Nubuwwah (Prophethood) Of Rasoolullah",
+   "باب ما جاء في خاتم النبوة"
+  ],
+  "20": [
+   "The Sitting Of Rasoolullah",
+   "باب ما جاء في جلسته صلى الله عليه وسلم"
+  ],
+  "21": [
+   "The Pillow Of Rasoolullah",
+   "باب ما جاء في تكأة رسول الله صلى الله عليه وسلم"
+  ],
+  "22": [
+   "Rasoolullah Leaning On Something Other Than a Pillow",
+   "باب ما جاء في اتكاء رسول الله صلى الله عليه وسلم"
+  ],
+  "23": [
+   "Description Of The Eating Of Rasoolullah",
+   "باب ما جاء في أكل رسول الله صلى الله عليه وسلم"
+  ],
+  "24": [
+   "The Bread Of Rasoolullah",
+   "باب ما جاء في صفة خبز رسول الله صلى الله عليه وسلم"
+  ],
+  "25": [
+   "What Rasoolullah Would Eat with Bread",
+   "ما جاء في إدام رسول الله صلى الله عليه وسلم"
+  ],
+  "26": [
+   "Rasoolullah Performing Wudu At The Time Of Eating",
+   "باب ما جاء في صفة وضوء رسول الله صلى الله عليه وسلم عند الطعام"
+  ],
+  "27": [
+   "The Words That Of Rasoolullah Said Before and After Eating",
+   "باب ما جاء في قول رسول الله صلى الله عليه وسلم قبل الطعام وعند الفراغ منه"
+  ],
+  "28": [
+   "The Cup Of Rasoolullah",
+   "باب ما جاء في قدح رسول الله صلى الله عليه وسلم"
+  ],
+  "29": [
+   "The Fruits Eaten By Rasoolullah",
+   "باب ما جاء في صفة فاكهة رسول الله صلى الله عليه وسلم"
+  ],
+  "3": [
+   "The Mubarak Hair Of Rasoolullah",
+   "-باب ما جاء في شعر رسول الله صلى الله عليه وسلم"
+  ],
+  "30": [
+   "Description Of The Things Rasoolullah Drank",
+   "باب ما جاء في صفة شراب رسول الله صلى الله عليه وسلم"
+  ],
+  "31": [
+   "Hadith Describing The Manner Rasoolullah Drank",
+   "باب ما جاء في شرب رسول الله صلى الله عليه وسلم"
+  ],
+  "32": [
+   "Rasoolullah Using 'Itr",
+   "باب ما جاء في تعطررسول الله صلى الله عليه وسلم"
+  ],
+  "33": [
+   "The Speech Of rasoolullah",
+   "باب كيف كان كلام رسول الله صلى الله عليه وسلم"
+  ],
+  "34": [
+   "The Laughing Of Rasoolullah",
+   "باب ما جاء في ضحك رسول الله صلى الله عليه وسلم"
+  ],
+  "35": [
+   "Description Of The Joking Of Rasoolullah",
+   "باب ما جاء في صفة مزاح رسول الله صلى الله عليه وسلم"
+  ],
+  "36": [
+   "Description Of The Saying Of Rasoolullah On Poetry",
+   "باب ما جاء في صفة كلام رسول الله صلى الله عليه وسلم في الشعر"
+  ],
+  "37": [
+   "Story Telling Of Rasoolullah At Night",
+   "باب ما جاء في كلام رسول الله صلى الله عليه وسلم في السمر"
+  ],
+  "38": [
+   "Hadith of Umm Zar`",
+   "حديث أم زرع"
+  ],
+  "39": [
+   "The Sleeping Of Rasoolullah",
+   "باب في صفة نوم رسول الله صلى الله عليه وسلم في السمر"
+  ],
+  "4": [
+   "The Combing Of The Hair Of Rasoolullah",
+   "باب ما جاء في ترجل رسول الله صلى الله عليه وسلم"
+  ],
+  "40": [
+   "Worship And Devotion Of Rasoolullah",
+   "باب ما جاء في عبادة النبي صلى الله عليه وسلم"
+  ],
+  "41": [
+   "Salaatut Duha (Chaast Prayers)",
+   "باب صلاة الضحى"
+  ],
+  "42": [
+   "Sayyidina Rasoolullah Performing Nawaafil At Home",
+   "باب صلاة التطوع في البيت"
+  ],
+  "43": [
+   "The Fasting Of Sayyidina Rasoolullah",
+   "باب ماجاء في صوم رسول الله صلى الله عليه وسلم"
+  ],
+  "44": [
+   "The Recital Of Sayyidina Rasoolullah",
+   "باب ماجاء في قراءة رسول الله صلى الله عليه وسلم"
+  ],
+  "45": [
+   "The Weeping Of Sayyidina Rasoolullah",
+   "باب ماجاء في بكاء رسول الله صلى الله عليه وسلم"
+  ],
+  "46": [
+   "Narrations Of The Bed Of Sayyidina Rasoolullah",
+   "باب ماجاء في فراش رسول الله صلى الله عليه وسلم"
+  ],
+  "47": [
+   "The Humbleness Of Sayyidina Rasoolullah",
+   "باب ماجاء في تواضع رسول الله صلى الله عليه وسلم"
+  ],
+  "48": [
+   "Noble Character And Habits Of Sayyidina Rasoolullah",
+   "باب ماجاء في خلق رسول الله صلى الله عليه وسلم"
+  ],
+  "49": [
+   "Modesty Of Sayyidina Rasoolullah",
+   "باب ماجاء في حياء رسول الله صلى الله عليه وسلم"
+  ],
+  "5": [
+   "Appearing Of The White Hair Of Rasoolullah",
+   "باب ما جاء في شيب رسول الله صلى الله عليه وسلم"
+  ],
+  "50": [
+   "Hajaamah (Cupping-Cautering) Of Sayyidina Rasoolullah",
+   "باب ماجاء في حجامة رسول الله صلى الله عليه وسلم"
+  ],
+  "51": [
+   "The Names Of Sayyidina Rasoolullah",
+   "باب ماجاء في أسماء رسول الله صلى الله عليه وسلم"
+  ],
+  "52": [
+   "The Living Of Sayyidina Rasoolullah",
+   "باب ماجاء في عيش رسول الله صلى الله عليه وسلم"
+  ],
+  "53": [
+   "The Noble Age Of Sayyidina Rasoolullah",
+   "باب ماجاء في سن رسول الله صلى الله عليه وسلم"
+  ],
+  "54": [
+   "The Death Of Sayyidina Rasoolullah",
+   "باب ماجاء في وفاة رسول الله صلى الله عليه وسلم"
+  ],
+  "55": [
+   "The Legacy Of Sayyidina Rasoolullah",
+   "باب ماجاء في ميراث رسول الله صلى الله عليه وسلم"
+  ],
+  "56": [
+   "The Seeing Of Rasoolullah In a Dream",
+   "باب ماجاء في رؤية رسول الله صلى الله عليه وسلم"
+  ],
+  "6": [
+   "Rasoolullah Using a Dye",
+   "باب ما جاء في خضاب رسول الله صلى الله عليه وسلم"
+  ],
+  "7": [
+   "Kuhl Of Rasoolullah",
+   "باب ما جاء في كُحل رسول الله صلى الله عليه وسلم"
+  ],
+  "8": [
+   "The Dressing Of Rasoolullah",
+   "باب ما جاء في لباس رسول الله صلى الله عليه وسلم"
+  ],
+  "9": [
+   "The Khuff (Leather Socks) Of Rasoolullah",
+   "باب ما جاء في خف رسول الله صلى الله عليه وسلم"
+  ]
+ },
+ "tirmidhi": {
+  "1": [
+   "The Book on Purification",
+   "كتاب الطهارة عن رسول الله صلى الله عليه وسلم"
+  ],
+  "10": [
+   "The Book on Jana''iz (Funerals)",
+   "كتاب الجنائز عن رسول الله صلى الله عليه وسلم"
+  ],
+  "11": [
+   "The Book on Marriage",
+   "كتاب النكاح عن رسول الله صلى الله عليه وسلم"
+  ],
+  "12": [
+   "The Book on Suckling",
+   "كتاب الرضاع"
+  ],
+  "13": [
+   "The Book on Divorce and Li'an",
+   "كتاب الطلاق واللعان عن رسول الله صلى الله عليه وسلم"
+  ],
+  "14": [
+   "The Book on Business",
+   "كتاب البيوع عن رسول الله صلى الله عليه وسلم"
+  ],
+  "15": [
+   "The Chapters On Judgements From The Messenger of Allah",
+   "كتاب الأحكام عن رسول الله صلى الله عليه وسلم"
+  ],
+  "16": [
+   "The Book on Blood Money",
+   "كتاب الديات عن رسول الله صلى الله عليه وسلم"
+  ],
+  "17": [
+   "The Book on Legal Punishments (Al-Hudud)",
+   "كتاب الحدود عن رسول الله صلى الله عليه وسلم"
+  ],
+  "18": [
+   "The Book on Hunting",
+   "كتاب الصيد والذبائح عن رسول الله صلى الله عليه وسلم"
+  ],
+  "19": [
+   "The Book on Sacrifices",
+   "كتاب الأضاحى عن رسول الله صلى الله عليه وسلم"
+  ],
+  "2": [
+   "The Book on Salat (Prayer)",
+   "كتاب الصلاة"
+  ],
+  "20": [
+   "The Book on Vows and Oaths",
+   "كتاب النذور والأيمان عن رسول الله صلى الله عليه وسلم"
+  ],
+  "21": [
+   "The Book on Military Expeditions",
+   "كتاب السير عن رسول الله صلى الله عليه وسلم"
+  ],
+  "22": [
+   "The Book on Virtues of Jihad",
+   "كتاب فضائل الجهاد عن رسول الله صلى الله عليه وسلم"
+  ],
+  "23": [
+   "The Book on Jihad",
+   "كتاب الجهاد عن رسول الله صلى الله عليه وسلم"
+  ],
+  "24": [
+   "The Book on Clothing",
+   "كتاب اللباس"
+  ],
+  "25": [
+   "The Book on Food",
+   "كتاب الأطعمة عن رسول الله صلى الله عليه وسلم"
+  ],
+  "26": [
+   "The Book on Drinks",
+   "كتاب الأشربة عن رسول الله صلى الله عليه وسلم"
+  ],
+  "27": [
+   "Chapters on Righteousness And Maintaining Good Relations With Relatives",
+   "كتاب البر والصلة عن رسول الله صلى الله عليه وسلم"
+  ],
+  "28": [
+   "Chapters on Medicine",
+   "كتاب الطب عن رسول اللَّهِ صلى الله عليه وسلم"
+  ],
+  "29": [
+   "Chapters On Inheritance",
+   "كتاب الفرائض عن رسول الله صلى الله عليه وسلم"
+  ],
+  "3": [
+   "The Book on Al-Witr",
+   "أَبْوَابُ الْوِتْرِ"
+  ],
+  "30": [
+   "Chapters On Wasaya (Wills and Testament)",
+   "كتاب الوصايا عن رسول الله صلى الله عليه وسلم"
+  ],
+  "31": [
+   "Chapters On Wala' And Gifts",
+   "كتاب الولاء والهبة عن رسول الله صلى الله عليه وسلم"
+  ],
+  "32": [
+   "Chapters On Al-Qadar",
+   "كتاب القدر عن رسول الله صلى الله عليه وسلم"
+  ],
+  "33": [
+   "Chapters On Al-Fitan",
+   "كتاب الفتن عن رسول الله صلى الله عليه وسلم"
+  ],
+  "34": [
+   "Chapters On Dreams",
+   "كتاب الرؤيا عن رسول الله صلى الله عليه وسلم"
+  ],
+  "35": [
+   "Chapters On Witnesses",
+   "كتاب الشهادات عن رسول الله صلى الله عليه وسلم"
+  ],
+  "36": [
+   "Chapters On Zuhd",
+   "كتاب الزهد عن رسول الله صلى الله عليه وسلم"
+  ],
+  "37": [
+   "Chapters on the description of the Day of Judgement, Ar-Riqaq, and Al-Wara'",
+   "كتاب صفة القيامة والرقائق والورع عن رسول الله صلى الله"
+  ],
+  "38": [
+   "Chapters on the description of Paradise",
+   "كتاب صفة الجنة عن رسول الله صلى الله عليه وسلم"
+  ],
+  "39": [
+   "The Book on the Description of Hellfire",
+   "كتاب صفة جهنم عن رسول الله صلى الله عليه وسلم"
+  ],
+  "4": [
+   "The Book on the Day of Friday",
+   "كِتَاب الْجُمُعَةِ عَنْ رَسُولِ اللَّهِ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ"
+  ],
+  "40": [
+   "The Book on Faith",
+   "كتاب الإيمان عن رسول الله صلى الله عليه وسلم"
+  ],
+  "41": [
+   "Chapters on Knowledge",
+   "كتاب العلم عن رسول الله صلى الله عليه وسلم"
+  ],
+  "42": [
+   "Chapters on Seeking Permission",
+   "كتاب الاستئذان والآداب عن رسول الله صلى الله عليه وسلم"
+  ],
+  "43": [
+   "Chapters on Manners",
+   "كتاب الأدب عن رسول الله صلى الله عليه وسلم"
+  ],
+  "44": [
+   "Chapters on Parables",
+   "كتاب الأمثال عن رسول الله صلى الله عليه وسلم"
+  ],
+  "45": [
+   "Chapters on The Virtues of the Qur'an",
+   "كتاب ثواب القرآن عن رسول الله صلى الله عليه وسلم"
+  ],
+  "46": [
+   "Chapters on Recitation",
+   "كتاب القراءات عن رسول الله صلى الله عليه وسلم"
+  ],
+  "47": [
+   "Chapters on Tafsir",
+   "كتاب تفسير القرآن عن رسول الله صلى الله عليه وسلم"
+  ],
+  "48": [
+   "Chapters on Supplication",
+   "كتاب الدعوات عن رسول الله صلى الله عليه وسلم"
+  ],
+  "49": [
+   "Chapters on Virtues",
+   "كتاب المناقب عن رسول الله صلى الله عليه وسلم"
+  ],
+  "5": [
+   "The Book on the Two Eids",
+   "أَبْوَابُ الْعِيدَيْنِ عَنْ رَسُولِ اللَّهِ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ"
+  ],
+  "6": [
+   "The Book on Traveling",
+   "أَبْوَابُ السَّفَرِ"
+  ],
+  "7": [
+   "The Book on Zakat",
+   "كتاب الزكاة عن رسول الله صلى الله عليه وسلم"
+  ],
+  "8": [
+   "The Book on Fasting",
+   "كتاب الصوم عن رسول الله صلى الله عليه وسلم"
+  ],
+  "9": [
+   "The Book on Hajj",
+   "كتاب الحج عن رسول الله صلى الله عليه وسلم"
+  ]
+ }
+}

@@ -58,7 +58,7 @@ For a personal installation, run `!add` or `/add` and choose **Install as App**.
 | `!mushaf` | `/mushaf` | Choose a Mushaf edition and view a scanned page. |
 | `!video` | `/video` | Choose a surah, reciter and up to five consecutive ayahs, then create an MP4. |
 | `!quiz` | `/quiz` | Configure and play an Islamic multiple-choice quiz. |
-| `!hadith bukhari 1` (`!hd`) | `/hadith` | Look up a hadith by collection and number; Arabic, explanation and copy buttons. |
+| `!hadith bukhari 1` (`!hd`) | `/hadith` | Look up a hadith by collection and number (lettered numbers like `Muslim 8a` supported); Arabic, explanation and copy buttons. |
 | `!rhadith` (`!rh`) | `/rhadith` | Random result from Sahih al-Bukhari or Riyad as-Salihin, with Arabic, explanation and copy buttons. |
 | `!tafsir 2 255` | `/tafsir` | Arabic or English tafsir, with pagination for long text. |
 | `!dhikr` (`!dz`, `!azkar`, `!dhikir`) | `/dhikr` | Random dhikr with Arabic, transliteration, meaning and source. |
@@ -107,6 +107,8 @@ Set `OWNER_ID` to the owner's Discord user ID. The owner is separate from a serv
 `!quran` accepts a single verse or a range of up to 10 verses. The translation dropdown currently includes Saheeh International, Mustafa Khattab, Hilali & Khan, Abdel Haleem, Pickthall, Qarai, Ahmed Ali, Arberry, Asad, Dawood and Sarwar. The reciter selector offers nine reciters.
 
 The tafsir selector includes seven Arabic options (Al-Muyassar, Al-Jalalayn, Al-Qurtubi, Ibn Abbas/Tanwir, Al-Waseet, Al-Baghawi and Ibn Kathir) and three English options (Ibn Kathir, Maarif Ul Quran and Tazkirul Quran).
+
+Optionally, the bot can fetch hadiths from **our own full sunnah.com API** (`sunnah_api/`, self-hosted with the complete 15-collection dataset — no API key needed): set `SUNNAH_API_URL` and `/hadith` uses it first for English and Arabic, falling back to the public datasets automatically. See [`sunnah_api/README.md`](sunnah_api/README.md) or start it with `docker compose --profile sunnah-api up -d`.
 
 `!rhadith` chooses between Bukhari and Riyad as-Salihin and prefers entries marked as agreed upon when selecting from Riyad. **Not every Riyad result is independently verified as Sahih by the bot**: check the displayed reference and grading. More generally, verify religious content and translations with their sources.
 
@@ -161,7 +163,7 @@ See [SELF_HOSTING.md](SELF_HOSTING.md) for installation, migrating an old databa
 
 ## 🌐 External services
 
-Depending on the feature, the bot uses Discord, YouTube/yt-dlp, alquran.cloud, the Fawaz Ahmed Quran and hadith datasets, Quran.com, quranapi.pages.dev, EveryAyah, al-fatawa.com, Sunnah.com search through the Jina reader, HadeethEnc (English hadith explanations), [Know Your Creed](https://know-your-creed.surge.sh/) and [Noor Quran APIs](https://noor-quran-reader-2026.surge.sh/api/) (Mushaf pages, quiz questions and video rendering). These are third-party services and may change or be unavailable.
+Depending on the feature, the bot uses Discord, YouTube/yt-dlp, alquran.cloud, the Fawaz Ahmed Quran and hadith datasets, Quran.com, quranapi.pages.dev, EveryAyah, al-fatawa.com, Sunnah.com search through the Jina reader, our optional self-hosted sunnah.com API (`sunnah_api/`), HadeethEnc (English hadith explanations), [Know Your Creed](https://know-your-creed.surge.sh/) and [Noor Quran APIs](https://noor-quran-reader-2026.surge.sh/api/) (Mushaf pages, quiz questions and video rendering). These are third-party services and may change or be unavailable.
 
 ### UI and custom emoji
 

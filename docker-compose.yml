@@ -11,9 +11,26 @@ services:
       - YTDLP_PATH=/usr/local/bin/yt-dlp
       - DENO_PATH=/root/.deno/bin/deno
       - DB_PATH=/app/data/reminders.db
+      - SUNNAH_API_URL=${SUNNAH_API_URL:-}
     volumes:
       - ./data:/app/data
       - /tmp:/tmp
     mem_limit: 512m
     memswap_limit: 512m
     cpu_shares: 256
+
+  # Optional: our custom full sunnah.com API. Start with:
+  #   docker compose --profile sunnah-api up -d
+  # and set SUNNAH_API_URL=http://sunnah-api:8000 in the bot's environment.
+  sunnah-api:
+    profiles: ["sunnah-api"]
+    build: ./sunnah_api
+    container_name: tazkirah-sunnah-api
+    restart: unless-stopped
+    environment:
+      - SUNNAH_HOST=0.0.0.0
+      - SUNNAH_PORT=8000
+    ports:
+      - "127.0.0.1:${SUNNAH_API_PORT:-8000}:8000"
+    volumes:
+      - ./sunnah_api/data:/app/data
