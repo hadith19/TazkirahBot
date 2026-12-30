@@ -36,7 +36,10 @@ def make_audio_url(rec, surah, ayah):
 
 HMAP = {"bukhari": "eng-bukhari", "muslim": "eng-muslim", "abudawud": "eng-abudawud",
         "tirmidhi": "eng-tirmidhi", "nasai": "eng-nasai", "ibnmajah": "eng-ibnmajah",
-        "malik": "eng-malik", "nawawi": "eng-nawawi"}
+        "malik": "eng-malik", "nawawi": "eng-nawawi", "ahmad": "eng-ahmed",
+        "shamail": "eng-shamail", "riyad": "eng-riyad", "adab": "eng-adab",
+        "bulugh": "eng-bulugh", "mishkat": "eng-mishkat", "qudsi": "eng-qudsi",
+        "dehlawi": "eng-dehlawi"}
 TRANSLATIONS = {"Saheeh International": "en.sahih", "Mustafa Khattab": "eng-mustafakhattaba",
     "Hilali & Khan": "eng-muhammadtaqiudd", "Abdel Haleem": "eng-abdelhaleem",
     "Pickthall": "eng-mohammedmarmadu",
@@ -65,14 +68,21 @@ TAFSIR_OPTIONS = [
 SUNNAH_TITLES = {"bukhari": "Sahih al-Bukhari", "muslim": "Sahih Muslim",
                  "abudawud": "Sunan Abi Dawud", "tirmidhi": "Jami` at-Tirmidhi",
                  "nasai": "Sunan an-Nasa'i", "ibnmajah": "Sunan Ibn Majah",
-                 "malik": "Muwatta Malik", "nawawi": "An-Nawawi's 40 Hadith"}
+                 "malik": "Muwatta Malik", "nawawi": "An-Nawawi's 40 Hadith",
+                 "ahmad": "Musnad Ahmad", "shamail": "Ash-Shama'il Al-Muhammadiyah",
+                 "riyad": "Riyad as-Salihin", "adab": "Al-Adab Al-Mufrad",
+                 "bulugh": "Bulugh al-Maram", "mishkat": "Mishkat al-Masabih",
+                 "qudsi": "Al-Arba'un al-Qudsiyyah", "dehlawi": "Forty Hadith of Shah Waliullah"}
 SUNNAH_DIRS = {"bukhari": "bukhari", "muslim": "muslim", "abudawud": "abudawud",
                "tirmidhi": "tirmidhi", "nasai": "nasai", "ibnmajah": "ibnmajah",
-               "malik": "malik", "nawawi": "forty"}
+               "malik": "malik", "nawawi": "forty", "ahmad": "ahmad",
+               "shamail": "shamail", "riyad": "riyadussalihin", "adab": "adab",
+               "bulugh": "bulugh", "mishkat": "mishkat", "qudsi": "forty",
+               "dehlawi": "forty"}
 _SUNNAH_INDEX = None
 _SUNNAH_BOOK_CACHE = {}
 _SUNNAH_TRAILING_NUMBER = re.compile(r"(\d[\d\s,\-a-zA-Z]*)$")
-_SUNNAH_REF_LIKE = re.compile(r"(Sahih al-Bukhari|Sahih Muslim|Sunan Abi Dawud|Jami` at-Tirmidhi|Sunan an-Nasa'i|Sunan Ibn Majah) [\d]")
+_SUNNAH_REF_LIKE = re.compile(r"(Sahih al-Bukhari|Sahih Muslim|Sunan Abi Dawud|Jami` at-Tirmidhi|Sunan an-Nasa'i|Sunan Ibn Majah|Musnad Ahmad|Ash-Shama'il Al-Muhammadiyah|Riyad as-Salihin|Al-Adab Al-Mufrad|Bulugh al-Maram|Mishkat al-Masabih) [\d]")
 
 
 def _hadith_number_token(value):
@@ -117,7 +127,7 @@ def _sunnah_entry_number(entry, coll, meta):
             return str(int(meta.get("offset", 0)) + int(entry.get("id")))
         except (TypeError, ValueError):
             return ""
-    if coll == "nawawi":
+    if coll in {"nawawi", "qudsi", "dehlawi"}:
         return str(entry.get("id") or "")
     m = re.search(r"Reference\s*:\s*(.+?)\s+In-book reference", str(entry.get("reference") or ""))
     head = m.group(1) if m else str(entry.get("reference") or "")
@@ -131,7 +141,7 @@ def _sunnah_entry_grade(entry):
     if m:
         text = re.split(r"[\u0600-\u06FF]", m.group(1))[0].strip(" :")
         return text or "No grading supplied — check the source"
-    if _SUNNAH_REF_LIKE.match(g):
+    if _SUNNAH_REF_LIKE.match(g) or len(g) > 60:  # some datasets stuff prose in here
         return "No grading supplied — check the source"
     return g or "No grading supplied — check the source"
 
@@ -208,6 +218,14 @@ _HE_REF_NAMES = {
     "ibnmajah": ("ابن ماجه",),
     "malik": ("موطا مالك", "الموطا", "موطا"),
     "nawawi": ("الاربعين", "النوويه"),
+    "ahmad": ("مسند احمد",),
+    "shamail": ("الشمائل",),
+    "riyad": ("رياض الصالحين",),
+    "adab": ("الادب المفرد",),
+    "bulugh": ("بلوغ المرام",),
+    "mishkat": ("مشكاه المصابيح",),
+    "qudsi": ("الاربعين القدسيه",),
+    "dehlawi": ("شاه ولي الله",),
 }
 
 
@@ -815,7 +833,11 @@ class HadithLayout(discord.ui.LayoutView):
                      for name, value in (("Bukhari", "bukhari"), ("Muslim", "muslim"),
                                          ("Abu Dawud", "abudawud"), ("Tirmidhi", "tirmidhi"),
                                          ("An-Nasa'i", "nasai"), ("Ibn Majah", "ibnmajah"),
-                                         ("Malik", "malik"), ("An-Nawawi", "nawawi"))])
+                                         ("Malik", "malik"), ("An-Nawawi", "nawawi"),
+                                         ("Musnad Ahmad", "ahmad"), ("Ash-Shama'il", "shamail"),
+                                         ("Riyad as-Salihin", "riyad"), ("Al-Adab Al-Mufrad", "adab"),
+                                         ("Bulugh al-Maram", "bulugh"), ("Mishkat al-Masabih", "mishkat"),
+                                         ("Forty Qudsi", "qudsi"), ("Forty Dehlawi", "dehlawi"))])
         self.collection_select.callback = self.on_collection
         self.collection_row = discord.ui.ActionRow(self.collection_select)
         self.arabic_btn = discord.ui.Button(label='Arabic', emoji=m.pe('language') or '文',
@@ -2105,7 +2127,7 @@ def setup_commands(bot):
     @m.USER_APP
     @m.DM_CTX
     @app_commands.describe(collection="Hadith collection", number="Hadith number, e.g. 1 or 8a")
-    @app_commands.choices(collection=[app_commands.Choice(name=k.title(), value=k) for k in HMAP])
+    @app_commands.choices(collection=[app_commands.Choice(name=SUNNAH_TITLES.get(k, k.title()), value=k) for k in HMAP])
     async def s_had(i: discord.Interaction, collection: app_commands.Choice[str], number: str):
         token = _hadith_number_token(number)
         if token is None:

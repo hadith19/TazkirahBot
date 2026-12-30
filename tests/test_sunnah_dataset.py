@@ -24,12 +24,18 @@ MALIK_BOOK1 = [entry("Arabic/English book reference : Book 1, Hadith 1",
                      "Malik one", "مالك واحد", "", "1")]
 MALIK_BOOK2 = [entry("Arabic/English book reference : Book 2, Hadith 2",
                      "Malik thirty-three", "مالك ثلاثة وثلاثون", "", "2")]
+RIYAD_BOOK = [entry("Reference : Riyad as-Salihin 680 In-book reference : Book 1, Hadith 1",
+                    "Riyad english", "رياض عربي", "", "1")]
+QUDSI_BOOK = [entry("Reference : Hadith 1, 40 Hadith Qudsi",
+                    "Qudsi english", "حديث قدسي", "", "1")]
 
 BOOK_FILES = {
     "a.json": MUSLIM_BOOK1,
     "intro.json": MUSLIM_INTRO,
     "m1.json": MALIK_BOOK1,
     "m2.json": MALIK_BOOK2,
+    "riyad.json": RIYAD_BOOK,
+    "qudsi.json": QUDSI_BOOK,
 }
 
 FIXTURE_INDEX = {
@@ -43,6 +49,8 @@ FIXTURE_INDEX = {
             {"f": "m1.json", "lo": 1, "hi": 31, "n": 31, "offset": 0},
             {"f": "m2.json", "lo": 32, "hi": 40, "n": 9, "offset": 31},
         ],
+        "riyad": [{"f": "riyad.json", "lo": 680, "hi": 700, "n": 1}],
+        "qudsi": [{"f": "qudsi.json", "lo": 1, "hi": 40, "n": 1}],
     },
 }
 
@@ -76,6 +84,8 @@ class SunnahDatasetTests(unittest.TestCase):
         e = entry("", "x", id="2")
         self.assertEqual(commands._sunnah_entry_number(e, "malik", {"offset": 31}), "33")
         self.assertEqual(commands._sunnah_entry_number(e, "nawawi", {}), "2")
+        self.assertEqual(commands._sunnah_entry_number(e, "qudsi", {}), "2")
+        self.assertEqual(commands._sunnah_entry_number(e, "dehlawi", {}), "2")
 
     def test_entry_grade_parsing(self):
         grade = commands._sunnah_entry_grade
@@ -84,6 +94,9 @@ class SunnahDatasetTests(unittest.TestCase):
         self.assertEqual(grade({"grade": "Grade : Sahih (Darussalam)"}), "Sahih (Darussalam)")
         self.assertTrue(grade({"grade": "Sahih al-Bukhari 1"}).startswith("No grading"))
         self.assertTrue(grade({"grade": ""}).startswith("No grading"))
+        # Mishkat-style polluted grade fields (prose stuffed in) fall back too
+        self.assertTrue(grade({"grade": "'Umar b. al-Khattab said: One day when we were with "
+                                        "God's messenger, a man with very white clothing"}).startswith("No grading"))
 
     def test_dataset_lookup_english_arabic_and_letters(self):
         with patch.object(commands, "_load_sunnah_index", return_value=FIXTURE_INDEX), \
@@ -105,6 +118,29 @@ class SunnahDatasetTests(unittest.TestCase):
             self.assertEqual(data["text"], "Malik thirty-three")
             self.assertEqual(data["num"], "33")
             self.assertEqual(data["book"], "Muwatta Malik")
+
+    def test_dataset_lookup_new_collections(self):
+        with patch.object(commands, "_load_sunnah_index", return_value=FIXTURE_INDEX), \
+                patch.object(commands.m, "http_get", fake_http_get):
+            riyad = commands._sunnah_dataset_hadith("riyad", 680, "en")
+            self.assertEqual(riyad["text"], "Riyad english")
+            self.assertEqual(riyad["book"], "Riyad as-Salihin")
+            qudsi = commands._sunnah_dataset_hadith("qudsi", 1, "ar")
+            self.assertEqual(qudsi["text"], "حديث قدسي")
+            self.assertEqual(qudsi["num"], "1")
+
+    def test_new_collections_registered(self):
+        for slug in ("ahmad", "shamail", "riyad", "adab", "bulugh", "mishkat", "qudsi", "dehlawi"):
+            self.assertIn(slug, commands.HMAP)
+            self.assertIn(slug, commands.SUNNAH_DIRS)
+            self.assertIn(slug, commands.SUNNAH_TITLES)
+        view = commands.HadithLayout("ahmad", 1, {"book": "Musnad Ahmad", "num": 1,
+                                                  "text": "x", "grades": ""})
+        values = [o.value for o in view.collection_select.options]
+        self.assertEqual(values[:8], ["bukhari", "muslim", "abudawud", "tirmidhi",
+                                      "nasai", "ibnmajah", "malik", "nawawi"])
+        self.assertIn("riyad", values)
+        self.assertTrue(view.collection_select.options[8].default)
 
     def test_dataset_lookup_miss_returns_none(self):
         with patch.object(commands, "_load_sunnah_index", return_value=FIXTURE_INDEX), \

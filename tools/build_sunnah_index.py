@@ -25,16 +25,25 @@ OUT = Path(__file__).resolve().parent.parent / "sunnah_index.json"
 #   kind "cumul": global number is cumulative across files (entry id is per-book)
 #   kind "id":    global number is the entry id itself (single-file collections)
 COLLECTIONS = {
-    "bukhari": ("bukhari", "ref"),
-    "muslim": ("muslim", "ref"),
-    "abudawud": ("abudawud", "ref"),
-    "tirmidhi": ("tirmidhi", "ref"),
-    "nasai": ("nasai", "ref"),
-    "ibnmajah": ("ibnmajah", "ref"),
-    "malik": ("malik", "cumul"),
-    "nawawi": ("forty", "id"),
+    "bukhari": ("bukhari", "ref", None),
+    "muslim": ("muslim", "ref", None),
+    "abudawud": ("abudawud", "ref", None),
+    "tirmidhi": ("tirmidhi", "ref", None),
+    "nasai": ("nasai", "ref", None),
+    "ibnmajah": ("ibnmajah", "ref", None),
+    "malik": ("malik", "cumul", None),
+    "nawawi": ("forty", "id", "forty_hadith_of_an-nawawi.json"),
+    "ahmad": ("ahmad", "ref", None),
+    "shamail": ("shamail", "ref", None),
+    "riyad": ("riyadussalihin", "ref", None),
+    "adab": ("adab", "ref", None),
+    "bulugh": ("bulugh", "ref", None),
+    "mishkat": ("mishkat", "ref", None),
+    "qudsi": ("forty", "id", "forty_hadith_qudsi.json"),
+    "dehlawi": ("forty", "id", "forty_hadith_of_shah_waliullah_dehlawi.json"),
 }
-NAWAWI_FILE = "forty_hadith_of_an-nawawi.json"
+# Not included: darimi (dataset carries Arabic only, no English), hisn
+# (dataset files are effectively empty) and virtues (not in the dataset).
 
 _TRAILING_NUMBER = re.compile(r"(\d[\d\s,\-a-zA-Z]*)$")
 _LEADING_INT = re.compile(r"\d+")
@@ -87,10 +96,10 @@ def main():
     base = f"https://cdn.jsdelivr.net/gh/CheeseWithSauce/HadithsJSONFormat@{sha}/Sunnah"
     index = {"base": base, "collections": {}}
     try:
-        for slug, (dirname, kind) in COLLECTIONS.items():
+        for slug, (dirname, kind, only_file) in COLLECTIONS.items():
             files = sorted(p.name for p in (src / "Sunnah" / dirname).glob("*.json"))
-            if slug == "nawawi":
-                files = [f for f in files if f == NAWAWI_FILE]
+            if only_file:
+                files = [f for f in files if f == only_file]
             entries_meta, offset, total = [], 0, 0
             for filename in files:
                 data = load_json(src / "Sunnah" / dirname / filename)

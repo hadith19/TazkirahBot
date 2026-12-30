@@ -108,7 +108,7 @@ Set `OWNER_ID` to the owner's Discord user ID. The owner is separate from a serv
 
 The tafsir selector includes seven Arabic options (Al-Muyassar, Al-Jalalayn, Al-Qurtubi, Ibn Abbas/Tanwir, Al-Waseet, Al-Baghawi and Ibn Kathir) and three English options (Ibn Kathir, Maarif Ul Quran and Tazkirul Quran).
 
-Hadith lookups use the complete public sunnah.com dataset hosted on GitHub (`sunnah_index.json` maps hadith numbers to its per-book JSON files, fetched via jsDelivr at runtime — nothing to build or host), falling back to the Fawaz Ahmed dataset if a hadith is missing there.
+Hadith lookups use the complete public sunnah.com dataset hosted on GitHub (`sunnah_index.json` maps hadith numbers to its per-book JSON files, fetched via jsDelivr at runtime — nothing to build or host), falling back to the Fawaz Ahmed dataset if a hadith is missing there. Collections: Sahih al-Bukhari, Sahih Muslim, Sunan Abi Dawud, Jami` at-Tirmidhi, Sunan an-Nasa'i, Sunan Ibn Majah, Muwatta Malik, the Nawawi, Qudsi and Shah Waliullah forties, Musnad Ahmad, Ash-Shama'il, Riyad as-Salihin, Al-Adab Al-Mufrad, Bulugh al-Maram and Mishkat al-Masabih.
 
 `!rhadith` chooses between Bukhari and Riyad as-Salihin and prefers entries marked as agreed upon when selecting from Riyad. **Not every Riyad result is independently verified as Sahih by the bot**: check the displayed reference and grading. More generally, verify religious content and translations with their sources.
 
